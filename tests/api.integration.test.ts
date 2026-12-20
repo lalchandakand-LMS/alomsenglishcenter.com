@@ -1566,14 +1566,25 @@ test('4b. Students cannot self-mark attendance; staff attendance is registered a
   assert.ok(course?.title, 'Expected the seeded IELTS course');
 
   const sessionDate = new Date().toISOString().slice(0, 10);
-  const malformedMode = await apiJson('/api/branch/attendance', {
+  await db.run("UPDATE enrollments SET status = 'active' WHERE user_id = ? AND course_id = ?", [studentUid, 'ielts-band-8-mastery']);
+  const hybridAttendance = await apiJson('/api/branch/attendance', {
     method: 'POST', token: adminToken,
     body: { studentEmail: 'nabila.student@example.com', courseTitle: course.title, sessionDate, mode: 'hybrid', status: 'present' },
+  });
+  assert.equal(hybridAttendance.status, 200, 'hybrid attendance must be accepted');
+  const excusedAttendance = await apiJson('/api/branch/attendance', {
+    method: 'POST', token: adminToken,
+    body: { studentEmail: 'nabila.student@example.com', courseTitle: course.title, sessionDate, mode: 'online', status: 'excused' },
+  });
+  assert.equal(excusedAttendance.status, 200, 'excused attendance must be accepted');
+  const malformedMode = await apiJson('/api/branch/attendance', {
+    method: 'POST', token: adminToken,
+    body: { studentEmail: 'nabila.student@example.com', courseTitle: course.title, sessionDate, mode: 'onsite', status: 'present' },
   });
   assert.equal(malformedMode.status, 400, 'unsupported attendance modes must be rejected instead of silently converted');
   const malformedStatus = await apiJson('/api/branch/attendance', {
     method: 'POST', token: adminToken,
-    body: { studentEmail: 'nabila.student@example.com', courseTitle: course.title, sessionDate, mode: 'online', status: 'excused' },
+    body: { studentEmail: 'nabila.student@example.com', courseTitle: course.title, sessionDate, mode: 'online', status: 'holiday' },
   });
   assert.equal(malformedStatus.status, 400, 'unsupported attendance statuses must be rejected instead of silently converted');
   const malformedTypes = await apiJson('/api/branch/attendance', {

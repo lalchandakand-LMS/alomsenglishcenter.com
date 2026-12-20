@@ -68,6 +68,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '027_support_tickets.sql',
         '028_single_admin_guard.sql',
         '029_trial_bookings.sql',
+        '030_attendance_workflow_fields.sql',
       ]
     );
 
@@ -238,8 +239,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 29);
-    assert.equal(Number(b?.count), 29);
+    assert.equal(Number(a?.count), 30);
+    assert.equal(Number(b?.count), 30);
   } finally {
     await first.close();
     await second.close();
@@ -258,6 +259,10 @@ test('legacy schema with missing additive lesson columns is repaired without rep
 
     // Simulate a pre-ledger production schema whose three additive lesson columns
     // were never installed, while all core tables and other required columns exist.
+    // Also remove columns from the newest additive migration before replaying the ledger.
+    await db.exec('ALTER TABLE attendance_records DROP COLUMN teacher_id');
+    await db.exec('ALTER TABLE attendance_records DROP COLUMN teacher_name');
+    await db.exec('ALTER TABLE attendance_records DROP COLUMN notes');
     await db.exec('DELETE FROM schema_migrations');
     await db.exec('ALTER TABLE courses DROP COLUMN description');
     await db.exec('ALTER TABLE courses DROP COLUMN learning_outcomes_json');
@@ -305,7 +310,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 29);
+    assert.equal(migrations.length, 30);
   } finally {
     await db.close();
   }
@@ -406,6 +411,9 @@ test('legacy Admin databases receive teacher verification columns through idempo
     ]) {
       await db.exec(`ALTER TABLE users DROP COLUMN ${column}`);
     }
+    await db.exec('ALTER TABLE attendance_records DROP COLUMN teacher_id');
+    await db.exec('ALTER TABLE attendance_records DROP COLUMN teacher_name');
+    await db.exec('ALTER TABLE attendance_records DROP COLUMN notes');
     await db.exec('DELETE FROM schema_migrations');
 
     const legacyDb = new Proxy(db, {
@@ -432,7 +440,7 @@ test('legacy Admin databases receive teacher verification columns through idempo
     );
     assert.deepEqual(new Set(classroomTables.map((row) => row.name)), new Set(['live_classroom_members', 'live_classroom_signals']));
     const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
-    assert.equal(Number(total?.count), 29, 'the legacy repair should apply every migration, including trial bookings, support tickets, employee management, and public page visitor analytics');
+    assert.equal(Number(total?.count), 30, 'the legacy repair should apply every migration, including attendance workflow fields, trial bookings, support tickets, employee management, and public page visitor analytics');
     await runMigrations(legacyDb);
     const repeatedTotal = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
     assert.equal(Number(repeatedTotal?.count), Number(total?.count), 're-running migrations must remain idempotent');

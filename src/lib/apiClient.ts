@@ -739,7 +739,7 @@ export const apiClient = {
       }>;
     }>('/api/branch/overview'),
 
-  updateAttendance: (id: string, patch: { sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' }) =>
+  updateAttendance: (id: string, patch: { sessionDate: string; mode: 'online' | 'offline' | 'hybrid'; status: 'present' | 'late' | 'absent' | 'excused'; teacherId?: string; notes?: string }) =>
     request<{ id: string; sessionDate: string; mode: string; status: string }>(
       `/api/admin/attendance/${encodeURIComponent(id)}`,
       { method: 'PATCH', body: JSON.stringify(patch) }
@@ -754,24 +754,26 @@ export const apiClient = {
     studentEmail: string;
     courseTitle: string;
     sessionDate?: string;
-    mode: 'online' | 'offline';
-    status: 'present' | 'late' | 'absent';
+    mode: 'online' | 'offline' | 'hybrid';
+    status: 'present' | 'late' | 'absent' | 'excused';
+    teacherId?: string;
+    notes?: string;
   }) =>
     request<{ id: string; recorded: boolean; updated?: boolean; status?: string; sessionDate?: string }>('/api/branch/attendance', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  getBranchAttendance: (filters: { page?: number; limit?: number; search?: string; status?: 'all' | 'present' | 'late' | 'absent'; mode?: 'all' | 'online' | 'offline'; fromDate?: string; toDate?: string; branchId?: string } = {}) => {
+  getBranchAttendance: (filters: { page?: number; limit?: number; search?: string; status?: 'all' | 'present' | 'late' | 'absent' | 'excused'; mode?: 'all' | 'online' | 'offline' | 'hybrid'; fromDate?: string; toDate?: string; branchId?: string } = {}) => {
     const params = new URLSearchParams({
       page: String(filters.page || 1), limit: String(filters.limit || 25),
       search: filters.search || '', status: filters.status || 'all', mode: filters.mode || 'all',
       fromDate: filters.fromDate || '', toDate: filters.toDate || '',
     });
     if (filters.branchId) params.set('branchId', filters.branchId);
-    return request<{ attendance: Array<{ id: string; studentId: string; studentName: string; studentEmail: string; branchId: string; branchName: string; courseId: string; courseTitle: string; sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent'; recordedBy: string; createdAt: string }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean }>('/api/branch/attendance?' + params.toString());
+    return request<{ attendance: Array<{ id: string; studentId: string; studentName: string; studentEmail: string; branchId: string; branchName: string; courseId: string; courseTitle: string; sessionDate: string; mode: 'online' | 'offline' | 'hybrid'; status: 'present' | 'late' | 'absent' | 'excused'; teacherId?: string; teacherName?: string; notes?: string; recordedBy: string; createdAt: string }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean }>('/api/branch/attendance?' + params.toString());
   },
-  updateBranchAttendance: (id: string, patch: { sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' }) =>
-    request<{ id: string; sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' }>(
+  updateBranchAttendance: (id: string, patch: { sessionDate: string; mode: 'online' | 'offline' | 'hybrid'; status: 'present' | 'late' | 'absent' | 'excused'; teacherId?: string; notes?: string }) =>
+    request<{ id: string; sessionDate: string; mode: 'online' | 'offline' | 'hybrid'; status: 'present' | 'late' | 'absent' | 'excused' }>(
       '/api/branch/attendance/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(patch) }
     ),
   deleteBranchAttendance: (id: string) =>
@@ -904,7 +906,7 @@ export const apiClient = {
     const params = new URLSearchParams({ courseId, page: String(filters.page || 1), limit: String(filters.limit || 100), search: filters.search || '' });
     return request<{ course: { id: string; title: string }; students: Array<{ uid: string; email: string; displayName: string; branchName: string }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean }>('/api/admin/attendance/roster?' + params.toString());
   },
-  getAdminAttendance: (filters: { page: number; limit?: number; search?: string; mode?: 'all' | 'online' | 'offline'; status?: 'all' | 'present' | 'late' | 'absent'; courseTitle?: string }) => {
+  getAdminAttendance: (filters: { page: number; limit?: number; search?: string; mode?: 'all' | 'online' | 'offline' | 'hybrid'; status?: 'all' | 'present' | 'late' | 'absent' | 'excused'; courseTitle?: string }) => {
     const params = new URLSearchParams({
       page: String(filters.page), limit: String(filters.limit || 25), search: filters.search || '',
       mode: filters.mode || 'all', status: filters.status || 'all', courseTitle: filters.courseTitle || 'all',

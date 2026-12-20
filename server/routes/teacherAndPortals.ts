@@ -1226,7 +1226,7 @@ portalsRouter.get(
       const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate : '';
       const toDate = typeof req.query.toDate === 'string' ? req.query.toDate : '';
       const isDate = (value: string) => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(value + 'T00:00:00.000Z').getTime()) && new Date(value + 'T00:00:00.000Z').toISOString().slice(0, 10) === value);
-      if (!['all', 'present', 'late', 'absent'].includes(status) || !['all', 'online', 'offline'].includes(mode) || !isDate(fromDate) || !isDate(toDate) || (fromDate && toDate && fromDate > toDate)) {
+      if (!['all', 'present', 'late', 'absent', 'excused'].includes(status) || !['all', 'online', 'offline', 'hybrid'].includes(mode) || !isDate(fromDate) || !isDate(toDate) || (fromDate && toDate && fromDate > toDate)) {
         res.status(400).json({ error: 'Attendance filters contain an invalid status, mode or date range.' });
         return;
       }
@@ -1257,7 +1257,7 @@ portalsRouter.get(
       const db = getDb();
       const [rows, count] = await Promise.all([
         db.all<Record<string, unknown>>(
-          `SELECT ar.id, ar.student_id, ar.student_name, ar.student_email, ar.branch_id, ar.branch_name, ar.course_id, ar.course_title, ar.session_date, ar.mode, ar.status, ar.recorded_by, ar.created_at
+          `SELECT ar.id, ar.student_id, ar.student_name, ar.student_email, ar.branch_id, ar.branch_name, ar.course_id, ar.course_title, ar.session_date, ar.mode, ar.status, ar.teacher_id, ar.teacher_name, ar.notes, ar.recorded_by, ar.created_at
            FROM attendance_records ar WHERE ${where}
            ORDER BY ar.session_date DESC, ar.created_at DESC, ar.id DESC LIMIT ? OFFSET ?`,
           [...params, limit, offset]
@@ -1273,6 +1273,7 @@ portalsRouter.get(
           branchName: String(row.branch_name || ''), courseId: String(row.course_id || ''),
           courseTitle: String(row.course_title || ''), sessionDate: String(row.session_date || ''),
           mode: String(row.mode || 'offline'), status: String(row.status || 'present'),
+          teacherId: String(row.teacher_id || ''), teacherName: String(row.teacher_name || ''), notes: String(row.notes || ''),
           recordedBy: String(row.recorded_by || ''), createdAt: String(row.created_at || ''),
         })),
         page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)), hasMore: page < Math.ceil(total / limit),
@@ -1288,11 +1289,11 @@ portalsRouter.patch(
   requireRole('branch_manager', 'teacher', 'admin'),
   async (req: AuthenticatedRequest, res) => {
     try {
-      const body = req.body as { sessionDate?: string; mode?: 'online' | 'offline'; status?: 'present' | 'late' | 'absent' };
+      const body = req.body as { sessionDate?: string; mode?: 'online' | 'offline' | 'hybrid'; status?: 'present' | 'late' | 'absent' | 'excused'; teacherId?: string; notes?: string };
       const sessionDate = String(body.sessionDate || '');
       const parsedDate = new Date(sessionDate + 'T00:00:00.000Z');
       const validDate = /^\d{4}-\d{2}-\d{2}$/.test(sessionDate) && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === sessionDate;
-      if (!validDate || !['online', 'offline'].includes(String(body.mode)) || !['present', 'late', 'absent'].includes(String(body.status))) {
+      if (!validDate || !['online', 'offline', 'hybrid'].includes(String(body.mode)) || !['present', 'late', 'absent', 'excused'].includes(String(body.status))) {
         res.status(400).json({ error: 'Valid session date, mode and attendance status are required.' });
         return;
       }
@@ -1309,11 +1310,20 @@ portalsRouter.patch(
         scopeClause = 'ar.branch_id = ?';
         scopeParams.push(branchId);
       }
-      const existing = await db.get<{ id: string; student_id: string | null; course_id: string | null; course_title: string }>(
-        `SELECT ar.id, ar.student_id, ar.course_id, ar.course_title FROM attendance_records ar WHERE ar.id = ? AND ${scopeClause}`,
+      const existing = await db.get<{ id: string; student_id: string | null; course_id: string | null; course_title: string; teacher_id: string | null; teacher_name: string | null; notes: string | null }>(
+        `SELECT ar.id, ar.student_id, ar.course_id, ar.course_title, ar.teacher_id, ar.teacher_name, ar.notes FROM attendance_records ar WHERE ar.id = ? AND ${scopeClause}`,
         [req.params.attendanceId, ...scopeParams]
       );
       if (!existing) { res.status(404).json({ error: 'Attendance record not found in your assigned scope.' }); return; }
+      const teacherId = typeof body.teacherId === 'string' ? body.teacherId.trim() : String(existing.teacher_id || '');
+      if (teacherId.length > 96) { res.status(400).json({ error: 'Invalid teacher selection.' }); return; }
+      const teacherChanged = teacherId !== String(existing.teacher_id || '');
+      const teacher = teacherId && teacherChanged ? await db.get<{ uid: string; display_name: string; active: number; branch_id: string }>("SELECT uid, display_name, active, COALESCE(branch_id, '') AS branch_id FROM users WHERE uid = ? AND role = 'teacher' LIMIT 1", [teacherId]) : undefined;
+      if (teacherChanged && teacherId && (!teacher || Number(teacher.active) !== 1)) { res.status(400).json({ error: 'Select an active teacher.' }); return; }
+      if (user.role === 'branch_manager' && teacherChanged && teacherId && String(teacher?.branch_id || '') !== String(user.branchId || '')) { res.status(403).json({ error: 'You can only assign teachers from your branch.' }); return; }
+      if (user.role === 'teacher' && teacherChanged && teacherId !== user.uid) { res.status(403).json({ error: 'Teachers cannot assign attendance to another teacher.' }); return; }
+      const teacherName = teacherChanged ? (teacher?.display_name || '') : String(existing.teacher_name || '');
+      const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 1000) : String(existing.notes || '');
       const resolvedCourse = existing.course_id
         ? null
         : await db.get<{ id: string }>('SELECT id FROM courses WHERE title = ? ORDER BY created_at DESC LIMIT 1', [existing.course_title]);
@@ -1344,7 +1354,7 @@ portalsRouter.patch(
         } else {
           await tx.run('DELETE FROM attendance_dedup_keys WHERE record_id = ?', [req.params.attendanceId]);
         }
-        await tx.run('UPDATE attendance_records SET session_date = ?, mode = ?, status = ? WHERE id = ?', [sessionDate, body.mode, body.status, req.params.attendanceId]);
+        await tx.run('UPDATE attendance_records SET session_date = ?, mode = ?, status = ?, teacher_id = ?, teacher_name = ?, notes = ? WHERE id = ?', [sessionDate, body.mode, body.status, teacherId || null, teacherName, notes, req.params.attendanceId]);
         await tx.run(
           'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
           [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, user.email, user.role, 'attendance_record_corrected', `Corrected attendance ${req.params.attendanceId}: ${sessionDate} / ${body.mode} / ${body.status}`, now]
@@ -1411,13 +1421,15 @@ portalsRouter.post(
       const sessionDate = body.sessionDate === undefined || body.sessionDate === null || body.sessionDate === ''
         ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date())
         : typeof body.sessionDate === 'string' ? body.sessionDate.trim() : '';
-      const mode = body.mode as 'online' | 'offline';
-      const status = body.status as 'present' | 'late' | 'absent';
+      const mode = body.mode as 'online' | 'offline' | 'hybrid';
+      const status = body.status as 'present' | 'late' | 'absent' | 'excused';
+      const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 1000) : '';
+      const requestedTeacherId = typeof body.teacherId === 'string' ? body.teacherId.trim() : '';
       const parsedDate = new Date(sessionDate + 'T00:00:00.000Z');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(studentEmail) || studentEmail.length > 191 ||
           courseTitle.length < 1 || courseTitle.length > 191 ||
           !/^\d{4}-\d{2}-\d{2}$/.test(sessionDate) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== sessionDate ||
-          !['online', 'offline'].includes(String(mode)) || !['present', 'late', 'absent'].includes(String(status))) {
+          !['online', 'offline', 'hybrid'].includes(String(mode)) || !['present', 'late', 'absent', 'excused'].includes(String(status))) {
         res.status(400).json({ error: 'Provide a valid student email, course, date, mode and attendance status.' });
         return;
       }
@@ -1464,7 +1476,12 @@ portalsRouter.post(
         res.status(403).json({ error: 'The student does not have an active enrollment in this course.' });
         return;
       }
-      if (req.user!.role === 'teacher' && String(course.instructor_id || '') !== req.user!.uid) {
+      const teacherId = requestedTeacherId || String(course.instructor_id || '');
+      if (teacherId.length > 96) { res.status(400).json({ error: 'Invalid teacher selection.' }); return; }
+      const teacher = teacherId ? await db.get<{ uid: string; display_name: string; active: number; branch_id: string }>("SELECT uid, display_name, active, COALESCE(branch_id, '') AS branch_id FROM users WHERE uid = ? AND role = 'teacher' LIMIT 1", [teacherId]) : undefined;
+      if (teacherId && (!teacher || Number(teacher.active) !== 1)) { res.status(400).json({ error: 'Select an active teacher.' }); return; }
+      if (req.user!.role === 'branch_manager' && teacherId && String(teacher?.branch_id || '') !== assignedBranchId) { res.status(403).json({ error: 'You can only assign teachers from your branch.' }); return; }
+      if (req.user!.role === 'teacher' && (String(course.instructor_id || '') !== req.user!.uid || teacherId !== req.user!.uid)) {
         res.status(403).json({ error: 'Teachers can only record attendance for their assigned courses.' });
         return;
       }
@@ -1484,8 +1501,8 @@ portalsRouter.post(
         );
         if (existingKey) {
           await tx.run(
-            'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
-            [student.display_name, student.email, branchId, branchName, courseKey, course.title, status, req.user!.email, now, existingKey.record_id]
+            'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ?, teacher_id = ?, teacher_name = ?, notes = ? WHERE id = ?',
+            [student.display_name, student.email, branchId, branchName, courseKey, course.title, status, req.user!.email, now, teacherId || null, teacher?.display_name || '', notes, existingKey.record_id]
           );
           return { id: existingKey.record_id, updated: true };
         }
@@ -1497,13 +1514,13 @@ portalsRouter.post(
         const id = legacy?.id || recordId;
         if (legacy) {
           await tx.run(
-            'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
-            [student.display_name, student.email, branchId, branchName, courseKey, course?.title || courseTitle, status, req.user!.email, now, id]
+            'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ?, teacher_id = ?, teacher_name = ?, notes = ? WHERE id = ?',
+            [student.display_name, student.email, branchId, branchName, courseKey, course?.title || courseTitle, status, req.user!.email, now, teacherId || null, teacher?.display_name || '', notes, id]
           );
         } else {
           await tx.run(
-            'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [id, student.uid, student.display_name, student.email, branchId, branchName, courseKey, course?.title || courseTitle, sessionDate, mode, status, req.user!.email, now]
+            'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at, teacher_id, teacher_name, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [id, student.uid, student.display_name, student.email, branchId, branchName, courseKey, course?.title || courseTitle, sessionDate, mode, status, req.user!.email, now, teacherId || null, teacher?.display_name || '', notes]
           );
         }
         try {
@@ -1518,8 +1535,8 @@ portalsRouter.post(
           );
           if (!raced) throw error;
           await tx.run(
-            'UPDATE attendance_records SET status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
-            [status, req.user!.email, now, raced.record_id]
+            'UPDATE attendance_records SET status = ?, recorded_by = ?, created_at = ?, teacher_id = ?, teacher_name = ?, notes = ? WHERE id = ?',
+            [status, req.user!.email, now, teacherId || null, teacher?.display_name || '', notes, raced.record_id]
           );
           return { id: raced.record_id, updated: true };
         }
