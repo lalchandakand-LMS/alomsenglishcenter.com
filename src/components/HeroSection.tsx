@@ -126,7 +126,19 @@ export function HeroSection({
   const slideTransitionDuration = Math.min(1.6, Math.max(0.55, (carouselCfg.transitionDurationMs ?? 900) / 1000));
 
   const normalizeHeroText = (value: string) =>
-    value.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\r\n?/g, '\n');
+    value
+      .replace(/\\\\r\\\\n/g, '\\n')
+      .replace(/\\\\n/g, '\\n')
+      .replace(/\\r\\n?/g, '\\n')
+      // CMS text may arrive HTML-escaped; React renders string entities literally.
+      .replace(/&#x([0-9a-f]+);?/gi, (_match, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
+      .replace(/&#([0-9]+);?/g, (_match, decimal: string) => String.fromCodePoint(Number.parseInt(decimal, 10)))
+      .replace(/&nbsp;/gi, '\\u00a0')
+      .replace(/&amp;/gi, '&')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>');
 
   const headline = normalizeHeroText(
     lang === 'bn'
@@ -281,7 +293,18 @@ export function HeroSection({
                         duration: typography.durationMs / 1000,
                         ease: [0.22, 1, 0.36, 1],
                       }}
-                      style={{ display: 'inline-block', whiteSpace: 'pre-line' }}
+                      style={{
+                        display: 'inline-block',
+                        whiteSpace: 'pre-line',
+                        // Paint the animated Bengali text node itself to preserve glyph shaping
+                        // and prevent the leading Latin acronym from disappearing.
+                        backgroundImage: gradient,
+                        backgroundClip: 'text',
+                        WebkitBackgroundClip: 'text',
+                        color: 'transparent',
+                        WebkitTextFillColor: 'transparent',
+                        textShadow: textStyle.textShadow,
+                      }}
                     >
                       {copy}
                     </motion.span>
