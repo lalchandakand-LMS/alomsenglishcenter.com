@@ -710,7 +710,7 @@ adminRouter.get('/courses', requireAdminPin, async (req: AuthenticatedRequest, r
     const total = Number(count?.total || 0);
     res.setHeader('Cache-Control', 'no-store');
     res.json({ courses: rows.map(mapCourseRow), page: paging.page, limit: paging.limit, total,
-      totalPages: Math.ceil(total / paging.limit), categories: categories.map((row) => String(row.category || '')) });
+      totalPages: Math.max(1, Math.ceil(total / paging.limit)), categories: categories.map((row) => String(row.category || '')) });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to load course directory.';
     res.status(message.startsWith('Directory page') ? 400 : 500).json({ error: message });
