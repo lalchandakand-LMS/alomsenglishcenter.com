@@ -88,7 +88,7 @@ export async function runLiveClassReminderSweep(now = new Date()) {
          AND (batch_id IS NULL OR EXISTS (SELECT 1 FROM course_batches b WHERE b.id = live_classes.batch_id AND b.active = 1))
          AND (course_id IS NULL OR EXISTS (SELECT 1 FROM courses c WHERE c.id = live_classes.course_id AND c.trashed = 0))
        ORDER BY scheduled_iso ASC, id ASC
-       LIMIT 200`,
+       LIMIT 1000`,
       [nowIso, new Date(nowMs + 24 * 60 * 60 * 1000).toISOString()]
     );
     let notificationsCreated = 0;
