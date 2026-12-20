@@ -566,7 +566,7 @@ export default function App() {
         message: lang === 'bn' ? n.bodyBn : n.bodyEn,
         createdAtLabel: n.dateLabel,
         targetRoles: ['student', 'teacher', 'guardian', 'branch_manager', 'admin'] as UserRole[],
-        targetView: 'home',
+        targetView: 'home' as AppView,
       }))];
 
     if (user?.role === 'student') {
