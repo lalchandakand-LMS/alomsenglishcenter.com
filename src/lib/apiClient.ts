@@ -731,15 +731,6 @@ export const apiClient = {
       { method: 'POST' }
     ),
 
-  getNotifications: (lang: 'bn' | 'en' = 'bn') =>
-    request<{ notifications: AppNotification[] }>(`/api/notifications?lang=${lang}`).then((r) => r.notifications),
-
-  markNotificationRead: (id: string) =>
-    request<{ id: string; read: boolean }>(`/api/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' }),
-
-  markAllNotificationsRead: () =>
-    request<{ read: number }>('/api/notifications/read-all', { method: 'POST' }),
-
   getBranchClassRoutines: (branchId = '') =>
     request<{ routines: Array<{
       id: string; branchId: string; courseId: string; batchId: string; teacherId: string;
