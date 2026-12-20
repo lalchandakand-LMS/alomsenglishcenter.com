@@ -9,6 +9,31 @@ import { validateCourseDraft } from '../../src/utils/lmsLogic.js';
 
 export const portalsRouter = Router();
 
+async function resolveBranchResourceScope(
+  db: ReturnType<typeof getDb>,
+  user: { role: string; branchId?: string },
+  requestedBranchId?: string,
+): Promise<string | null> {
+  const branchId = user.role === 'admin'
+    ? String(requestedBranchId || '').trim()
+    : String(user.branchId || '').trim();
+  if (!branchId) return null;
+  const branch = await db.get<{ id: string }>(
+    'SELECT id FROM branches WHERE id = ? AND active = 1',
+    [branchId]
+  );
+  return branch ? branchId : null;
+}
+
+async function courseBelongsToBranch(db: ReturnType<typeof getDb>, courseId: string, branchId: string) {
+  return Boolean(await db.get(
+    `SELECT c.id FROM courses c
+     LEFT JOIN users t ON t.uid = c.instructor_id AND t.role = 'teacher'
+     WHERE c.id = ? AND c.trashed = 0 AND (c.branch_id = ? OR t.branch_id = ?)`,
+    [courseId, branchId, branchId]
+  ));
+}
+
 portalsRouter.post('/teacher/verification', requireRole('teacher'), async (req: AuthenticatedRequest, res) => {
   try {
     const documentUrl = String((req.body as { documentUrl?: string }).documentUrl || '').trim();
@@ -1612,6 +1637,258 @@ portalsRouter.delete(
     }
   }
 );
+
+portalsRouter.get('/branch/resources', requireRole('branch_manager', 'admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const db = getDb();
+    const user = req.user!;
+    const branchId = user.role === 'admin' ? '' : String(user.branchId || '');
+    if (user.role !== 'admin' && !(await resolveBranchResourceScope(db, user))) {
+      res.status(403).json({ error: 'An active assigned branch is required.' });
+      return;
+    }
+    const batchWhere = branchId ? 'WHERE (c.branch_id = ? OR t.branch_id = ?)' : '';
+    const batchParams = branchId ? [branchId, branchId] : [];
+    const roomWhere = branchId ? 'WHERE r.branch_id = ?' : '';
+    const roomParams = branchId ? [branchId] : [];
+    const [batches, rooms, branches] = await Promise.all([
+      db.all<Record<string, unknown>>(
+        `SELECT cb.id, cb.course_id, cb.name, cb.starts_at, cb.ends_at, cb.active, cb.created_at,
+                c.title AS course_title, COALESCE(NULLIF(c.branch_id, ''), t.branch_id) AS branch_id,
+                br.name_en AS branch_name,
+                (SELECT COUNT(*) FROM enrollments e WHERE e.batch_id = cb.id AND e.status IN ('active', 'completed')) AS enrolled_count
+         FROM course_batches cb
+         INNER JOIN courses c ON c.id = cb.course_id
+         LEFT JOIN users t ON t.uid = c.instructor_id AND t.role = 'teacher'
+         LEFT JOIN branches br ON br.id = COALESCE(NULLIF(c.branch_id, ''), t.branch_id)
+         ${batchWhere}
+         ORDER BY cb.created_at DESC, cb.id DESC LIMIT 500`,
+        batchParams
+      ),
+      db.all<Record<string, unknown>>(
+        `SELECT r.id, r.branch_id, r.name, r.capacity, r.location, r.active, r.created_at, b.name_en AS branch_name
+         FROM branch_rooms r LEFT JOIN branches b ON b.id = r.branch_id
+         ${roomWhere}
+         ORDER BY r.name COLLATE NOCASE ASC, r.id ASC LIMIT 500`,
+        roomParams
+      ),
+      user.role === 'admin'
+        ? db.all<Record<string, unknown>>('SELECT id, name_bn, name_en FROM branches WHERE active = 1 ORDER BY sort_order ASC, name_en ASC')
+        : Promise.resolve([] as Record<string, unknown>[]),
+    ]);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      batches: batches.map((row) => ({
+        id: String(row.id), courseId: String(row.course_id), courseTitle: String(row.course_title || ''),
+        branchId: String(row.branch_id || ''), branchName: String(row.branch_name || ''),
+        name: String(row.name), startsAt: String(row.starts_at || ''), endsAt: String(row.ends_at || ''),
+        active: Number(row.active ?? 1) === 1, enrolledCount: Number(row.enrolled_count || 0),
+      })),
+      rooms: rooms.map((row) => ({
+        id: String(row.id), branchId: String(row.branch_id), branchName: String(row.branch_name || ''),
+        name: String(row.name), capacity: Number(row.capacity || 30), location: String(row.location || ''),
+        active: Number(row.active ?? 1) === 1,
+      })),
+      branches: branches.map((row) => ({ id: String(row.id), nameBn: String(row.name_bn || ''), nameEn: String(row.name_en || '') })),
+    });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load branch resources.' });
+  }
+});
+
+portalsRouter.post('/branch/batches', requireRole('branch_manager', 'admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const db = getDb();
+    const user = req.user!;
+    const body = req.body as { branchId?: string; courseId?: string; name?: string; startsAt?: string; endsAt?: string };
+    const branchId = await resolveBranchResourceScope(db, user, body.branchId);
+    if (!branchId) { res.status(400).json({ error: 'Select an active branch before creating a batch.' }); return; }
+    const courseId = String(body.courseId || '').trim();
+    const name = String(body.name || '').trim();
+    const startsAt = String(body.startsAt || '').trim();
+    const endsAt = String(body.endsAt || '').trim();
+    if (!courseId || name.length < 2 || name.length > 80) {
+      res.status(400).json({ error: 'Choose a course and enter a batch name between 2 and 80 characters.' });
+      return;
+    }
+    if (startsAt && endsAt && (!Number.isFinite(Date.parse(startsAt)) || !Number.isFinite(Date.parse(endsAt)) || Date.parse(startsAt) > Date.parse(endsAt))) {
+      res.status(400).json({ error: 'Batch end date must be the same as or later than its start date.' });
+      return;
+    }
+    if (!(await courseBelongsToBranch(db, courseId, branchId))) {
+      res.status(403).json({ error: 'The selected course does not belong to this branch.' });
+      return;
+    }
+    const duplicate = await db.get('SELECT id FROM course_batches WHERE course_id = ? AND LOWER(name) = LOWER(?)', [courseId, name]);
+    if (duplicate) { res.status(409).json({ error: 'A batch with this name already exists for the selected course.' }); return; }
+    const id = `batch-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    const createdAt = new Date().toISOString();
+    await db.run(
+      'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+      [id, courseId, name, startsAt, endsAt, createdAt]
+    );
+    res.status(201).json({ batch: { id, branchId, courseId, name, startsAt, endsAt, active: true, enrolledCount: 0 } });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to create branch batch.' });
+  }
+});
+
+portalsRouter.patch('/branch/batches/:batchId', requireRole('branch_manager', 'admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const db = getDb();
+    const user = req.user!;
+    const body = req.body as { name?: string; startsAt?: string; endsAt?: string; active?: boolean };
+    const current = await db.get<Record<string, unknown>>(
+      `SELECT cb.*, COALESCE(NULLIF(c.branch_id, ''), t.branch_id) AS branch_id
+       FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id
+       LEFT JOIN users t ON t.uid = c.instructor_id AND t.role = 'teacher'
+       WHERE cb.id = ?`,
+      [req.params.batchId]
+    );
+    if (!current) { res.status(404).json({ error: 'Batch not found.' }); return; }
+    if (user.role !== 'admin' && String(current.branch_id || '') !== String(user.branchId || '')) {
+      res.status(403).json({ error: 'You can only update batches in your assigned branch.' });
+      return;
+    }
+    const name = body.name === undefined ? String(current.name) : String(body.name).trim();
+    const startsAt = body.startsAt === undefined ? String(current.starts_at || '') : String(body.startsAt).trim();
+    const endsAt = body.endsAt === undefined ? String(current.ends_at || '') : String(body.endsAt).trim();
+    if (name.length < 2 || name.length > 80) { res.status(400).json({ error: 'Batch name must contain 2 to 80 characters.' }); return; }
+    if (startsAt && endsAt && (!Number.isFinite(Date.parse(startsAt)) || !Number.isFinite(Date.parse(endsAt)) || Date.parse(startsAt) > Date.parse(endsAt))) {
+      res.status(400).json({ error: 'Batch end date must be the same as or later than its start date.' });
+      return;
+    }
+    const duplicate = await db.get('SELECT id FROM course_batches WHERE course_id = ? AND LOWER(name) = LOWER(?) AND id <> ?', [String(current.course_id), name, req.params.batchId]);
+    if (duplicate) { res.status(409).json({ error: 'A batch with this name already exists for the selected course.' }); return; }
+    await db.run(
+      'UPDATE course_batches SET name = ?, starts_at = ?, ends_at = ?, active = ? WHERE id = ?',
+      [name, startsAt, endsAt, body.active === undefined ? Number(current.active ?? 1) : body.active ? 1 : 0, req.params.batchId]
+    );
+    res.json({ id: req.params.batchId, name, startsAt, endsAt, active: body.active === undefined ? Number(current.active ?? 1) === 1 : Boolean(body.active) });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to update branch batch.' });
+  }
+});
+
+portalsRouter.delete('/branch/batches/:batchId', requireRole('branch_manager', 'admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const db = getDb();
+    const user = req.user!;
+    const current = await db.get<Record<string, unknown>>(
+      `SELECT cb.id, COALESCE(NULLIF(c.branch_id, ''), t.branch_id) AS branch_id
+       FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id
+       LEFT JOIN users t ON t.uid = c.instructor_id AND t.role = 'teacher'
+       WHERE cb.id = ?`,
+      [req.params.batchId]
+    );
+    if (!current) { res.status(404).json({ error: 'Batch not found.' }); return; }
+    if (user.role !== 'admin' && String(current.branch_id || '') !== String(user.branchId || '')) {
+      res.status(403).json({ error: 'You can only delete batches in your assigned branch.' });
+      return;
+    }
+    const [enrollments, lessons, liveClasses, routines] = await Promise.all([
+      db.get<{ total: number }>('SELECT COUNT(*) AS total FROM enrollments WHERE batch_id = ?', [req.params.batchId]),
+      db.get<{ total: number }>('SELECT COUNT(*) AS total FROM lessons WHERE batch_id = ?', [req.params.batchId]),
+      db.get<{ total: number }>('SELECT COUNT(*) AS total FROM live_classes WHERE batch_id = ?', [req.params.batchId]),
+      db.get<{ total: number }>('SELECT COUNT(*) AS total FROM branch_class_routines WHERE batch_id = ?', [req.params.batchId]),
+    ]);
+    const references = {
+      enrollments: Number(enrollments?.total || 0), lessons: Number(lessons?.total || 0),
+      liveClasses: Number(liveClasses?.total || 0), weeklyRoutines: Number(routines?.total || 0),
+    };
+    if (Object.values(references).some((count) => count > 0)) {
+      res.status(409).json({ error: 'This batch is linked to student or class records. Deactivate it instead of deleting it.', references });
+      return;
+    }
+    await db.run('DELETE FROM course_batches WHERE id = ?', [req.params.batchId]);
+    res.json({ deleted: req.params.batchId });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to delete branch batch.' });
+  }
+});
+
+portalsRouter.post('/branch/rooms', requireRole('branch_manager', 'admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const db = getDb();
+    const user = req.user!;
+    const body = req.body as { branchId?: string; name?: string; capacity?: number; location?: string };
+    const branchId = await resolveBranchResourceScope(db, user, body.branchId);
+    if (!branchId) { res.status(400).json({ error: 'Select an active branch before creating a room.' }); return; }
+    const name = String(body.name || '').trim();
+    const capacity = Number(body.capacity ?? 30);
+    const location = String(body.location || '').trim().slice(0, 191);
+    if (name.length < 2 || name.length > 96 || !Number.isInteger(capacity) || capacity < 1 || capacity > 500) {
+      res.status(400).json({ error: 'Enter a room name (2–96 characters) and a capacity between 1 and 500.' });
+      return;
+    }
+    const duplicate = await db.get('SELECT id FROM branch_rooms WHERE branch_id = ? AND LOWER(name) = LOWER(?)', [branchId, name]);
+    if (duplicate) { res.status(409).json({ error: 'A room with this name already exists in this branch.' }); return; }
+    const id = `room-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    const now = new Date().toISOString();
+    await db.run(
+      'INSERT INTO branch_rooms (id, branch_id, name, capacity, location, active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)',
+      [id, branchId, name, capacity, location, now, now]
+    );
+    res.status(201).json({ room: { id, branchId, name, capacity, location, active: true } });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to create branch room.' });
+  }
+});
+
+portalsRouter.patch('/branch/rooms/:roomId', requireRole('branch_manager', 'admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const db = getDb();
+    const user = req.user!;
+    const body = req.body as { name?: string; capacity?: number; location?: string; active?: boolean };
+    const current = await db.get<Record<string, unknown>>('SELECT * FROM branch_rooms WHERE id = ?', [req.params.roomId]);
+    if (!current) { res.status(404).json({ error: 'Room not found.' }); return; }
+    if (user.role !== 'admin' && String(current.branch_id) !== String(user.branchId || '')) {
+      res.status(403).json({ error: 'You can only update rooms in your assigned branch.' });
+      return;
+    }
+    const name = body.name === undefined ? String(current.name) : String(body.name).trim();
+    const capacity = body.capacity === undefined ? Number(current.capacity || 30) : Number(body.capacity);
+    const location = body.location === undefined ? String(current.location || '') : String(body.location).trim().slice(0, 191);
+    if (name.length < 2 || name.length > 96 || !Number.isInteger(capacity) || capacity < 1 || capacity > 500) {
+      res.status(400).json({ error: 'Enter a room name (2–96 characters) and a capacity between 1 and 500.' });
+      return;
+    }
+    const duplicate = await db.get('SELECT id FROM branch_rooms WHERE branch_id = ? AND LOWER(name) = LOWER(?) AND id <> ?', [String(current.branch_id), name, req.params.roomId]);
+    if (duplicate) { res.status(409).json({ error: 'A room with this name already exists in this branch.' }); return; }
+    await db.run(
+      'UPDATE branch_rooms SET name = ?, capacity = ?, location = ?, active = ?, updated_at = ? WHERE id = ?',
+      [name, capacity, location, body.active === undefined ? Number(current.active ?? 1) : body.active ? 1 : 0, new Date().toISOString(), req.params.roomId]
+    );
+    res.json({ id: req.params.roomId, branchId: String(current.branch_id), name, capacity, location, active: body.active === undefined ? Number(current.active ?? 1) === 1 : Boolean(body.active) });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to update branch room.' });
+  }
+});
+
+portalsRouter.delete('/branch/rooms/:roomId', requireRole('branch_manager', 'admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const db = getDb();
+    const user = req.user!;
+    const current = await db.get<{ id: string; branch_id: string; name: string }>('SELECT id, branch_id, name FROM branch_rooms WHERE id = ?', [req.params.roomId]);
+    if (!current) { res.status(404).json({ error: 'Room not found.' }); return; }
+    if (user.role !== 'admin' && String(current.branch_id) !== String(user.branchId || '')) {
+      res.status(403).json({ error: 'You can only delete rooms in your assigned branch.' });
+      return;
+    }
+    const routines = await db.get<{ total: number }>(
+      'SELECT COUNT(*) AS total FROM branch_class_routines WHERE branch_id = ? AND room = ?',
+      [current.branch_id, current.name]
+    );
+    if (Number(routines?.total || 0) > 0) {
+      res.status(409).json({ error: 'This room is used by a weekly class routine. Change the routine room or deactivate the room before deleting it.' });
+      return;
+    }
+    await db.run('DELETE FROM branch_rooms WHERE id = ?', [req.params.roomId]);
+    res.json({ deleted: req.params.roomId });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to delete branch room.' });
+  }
+});
 
 portalsRouter.get(
   '/branch/overview',
