@@ -302,6 +302,13 @@ export function HeroSection({
                 <p lang={lang} className="aec-responsive-hero-subtitle relative z-10 mt-3 text-sm sm:text-lg font-medium text-slate-200 max-w-2xl mx-auto leading-relaxed">
                   {renderLetterRise(subheadline, typography.enabled && typography.subheadlineEnabled, '', `linear-gradient(100deg, ${typography.subheadlineColorStart} 0%, ${typography.subheadlineColorEnd} 100%)`, false)}
                 </p>
+                <div
+                  aria-hidden="true"
+                  data-testid="hero-heading-divider"
+                  className="relative z-10 mx-auto mt-5 mb-1 h-[3px] w-28 sm:w-36 overflow-hidden rounded-full bg-gradient-to-r from-transparent via-orange-300/90 to-transparent shadow-[0_0_8px_rgba(251,146,60,0.55),0_0_20px_rgba(251,191,36,0.28)]"
+                >
+                  <span className="absolute inset-y-0 left-1/2 w-1/3 -translate-x-1/2 rounded-full bg-amber-100/90 blur-[2px]" />
+                </div>
               </>
             );
           })()}
