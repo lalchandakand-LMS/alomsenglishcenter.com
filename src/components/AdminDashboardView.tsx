@@ -458,7 +458,7 @@ export function AdminDashboardView({
       'createLiveClass', 'createCourseBatch', 'updateCourseBatch', 'deleteCourseBatch', 'deleteAdminCourse', 'deleteBranchManager', 'deleteExamQuestion', 'deleteTeacherLesson', 'deleteLiveClass', 'deleteCoupon', 'deleteGuardianReport', 'toggleLiveClass', 'endLiveClassroom', 'verifyPayment',
       'createAdmissionApplication', 'updateAdmissionApplication', 'deleteAdmissionApplication', 'reviewAdmissionApplication', 'grantEnrollment',
       'updateEnrollment', 'updateEnrollmentStatus', 'saveCoupon', 'reviewTeacherVerification',
-      'createAdminStudent', 'updateUserRole', 'revokeUserSessions', 'saveBranchManager', 'updateGuardianReport',
+      'createAdminStudent', 'updateUserRole', 'revokeUserSessions', 'revokeUserSession', 'saveBranchManager', 'updateGuardianReport',
       'addGuardianReport', 'toggleCertificateRevoke', 'updateAdminCertificate', 'updateStoreInventory', 'updateAdminTrialBooking',
     ]);
     return new Proxy(apiClient, {
@@ -2061,7 +2061,7 @@ function AdminOperationsPanels({
     }
   };
   const deleteAdminLesson = async (lessonId: string) => {
-    if (!window.confirm('Delete this lecture? Student progress linked to this lecture may be affected.')) return;
+    
     try {
       await adminApi.deleteTeacherLesson(lessonId);
       await refreshCourseLessons();
@@ -2753,7 +2753,7 @@ function AdminOperationsPanels({
               <div><p className="text-xs font-bold">{batch.name} · {course?.title || batch.courseId}</p><p className={`text-[11px] ${mutedText}`}>{batch.startsAt || 'Start date not set'} – {batch.endsAt || 'End date not set'} · {enrolledCount} assigned student(s)</p></div>
               <button type="button" onClick={async () => { try { await adminApi.updateCourseBatch(batch.id, { active: !batch.active }); onNotify(`Batch ${batch.name} ${batch.active ? 'paused' : 'activated'}.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update batch.'); } }} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${batch.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>{batch.active ? 'Active · Pause' : 'Paused · Activate'}</button>
               <button type="button" onClick={async () => {
-                if (!window.confirm(`Permanently delete batch "${batch.name}"? This is only possible when no enrollments, lessons or scheduled live classes are linked.`)) return;
+                
                 try {
                   await adminApi.deleteCourseBatch(batch.id);
                   onNotify(`Batch ${batch.name} deleted.`);
@@ -2903,7 +2903,7 @@ function AdminOperationsPanels({
       >
         <section className={`rounded-2xl border p-4 ${panelCls}`}>
           <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-black">{lang === 'bn' ? 'সাম্প্রতিক অপেক্ষমাণ পেমেন্ট' : 'Latest pending payments'}</h3><button type="button" onClick={() => onSelectTab('payments')} className="text-xs font-bold text-orange-500">{lang === 'bn' ? 'সব দেখুন' : 'View all'} →</button></div>
-          <div className="space-y-2">{payments.filter((item) => item.status === 'pending').sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0,5).map((payment) => <div key={payment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-500/15 p-3"><div className="min-w-0"><p className="truncate text-xs font-bold">{payment.studentName || payment.studentEmail}</p><p className={`text-[10px] ${mutedText}`}>{payment.txId} · {formatLocalizedBdt(payment.amountBdt, lang)}</p></div><div className="flex gap-1"><button type="button" onClick={async () => { try { await adminApi.verifyPayment(payment.id, 'verified'); onNotify(lang === 'bn' ? 'পেমেন্ট অনুমোদিত হয়েছে।' : 'Payment verified.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to verify payment.'); } }} className="rounded-lg bg-emerald-500/15 px-2 py-1.5 text-[10px] font-bold text-emerald-600">{lang === 'bn' ? 'অনুমোদন' : 'Approve'}</button><button type="button" onClick={async () => { if (!window.confirm(`Reject payment ${payment.txId}?`)) return; try { await adminApi.verifyPayment(payment.id, 'rejected'); onNotify(lang === 'bn' ? 'পেমেন্ট বাতিল করা হয়েছে।' : 'Payment rejected.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to reject payment.'); } }} className="rounded-lg bg-rose-500/15 px-2 py-1.5 text-[10px] font-bold text-rose-600">{lang === 'bn' ? 'বাতিল' : 'Reject'}</button></div></div>)}
+          <div className="space-y-2">{payments.filter((item) => item.status === 'pending').sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0,5).map((payment) => <div key={payment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-500/15 p-3"><div className="min-w-0"><p className="truncate text-xs font-bold">{payment.studentName || payment.studentEmail}</p><p className={`text-[10px] ${mutedText}`}>{payment.txId} · {formatLocalizedBdt(payment.amountBdt, lang)}</p></div><div className="flex gap-1"><button type="button" onClick={async () => { try { await adminApi.verifyPayment(payment.id, 'verified'); onNotify(lang === 'bn' ? 'পেমেন্ট অনুমোদিত হয়েছে।' : 'Payment verified.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to verify payment.'); } }} className="rounded-lg bg-emerald-500/15 px-2 py-1.5 text-[10px] font-bold text-emerald-600">{lang === 'bn' ? 'অনুমোদন' : 'Approve'}</button><button type="button" onClick={async () => {  try { await adminApi.verifyPayment(payment.id, 'rejected'); onNotify(lang === 'bn' ? 'পেমেন্ট বাতিল করা হয়েছে।' : 'Payment rejected.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to reject payment.'); } }} className="rounded-lg bg-rose-500/15 px-2 py-1.5 text-[10px] font-bold text-rose-600">{lang === 'bn' ? 'বাতিল' : 'Reject'}</button></div></div>)}
           {payments.filter((item) => item.status === 'pending').length === 0 && <p className={`py-5 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'অপেক্ষমাণ পেমেন্ট নেই।' : 'No pending payments.'}</p>}</div>
         </section>
         <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang === 'bn' ? 'গেটওয়ে অনুযায়ী পেমেন্ট' : 'Payment gateway breakdown'}</h3><div className="space-y-2">{Object.entries(payments.reduce<Record<string,number>>((acc,item)=>{acc[item.gateway || 'Other']=(acc[item.gateway || 'Other']||0)+Number(item.amountBdt||0);return acc;},{})).map(([gateway,amount])=><div key={gateway} className="flex items-center justify-between rounded-lg bg-slate-500/5 px-3 py-2 text-xs"><span>{gateway}</span><strong>{formatLocalizedBdt(amount,lang)}</strong></div>)}</div></section>
@@ -3531,7 +3531,7 @@ function AdminOperationsPanels({
                     <td className="px-3 py-3 text-xs font-semibold tabular-nums">{enrolled.toLocaleString('en-US')}</td>
                     <td className="px-3 py-3"><p className="text-xs font-extrabold tabular-nums">{c.priceBdt > 0 ? `৳${c.priceBdt.toLocaleString('en-US')}` : 'Free'}</p>{c.originalPriceBdt > c.priceBdt && <p className={`mt-0.5 text-[10px] line-through tabular-nums ${mutedText}`}>৳{c.originalPriceBdt.toLocaleString('en-US')}</p>}</td>
                     <td className="px-3 py-3"><button type="button" disabled={Boolean(c.trashed)} onClick={async () => { try { await adminApi.saveAdminCourse({ ...c, published: !c.published }); onNotify(`${c.title} ${c.published ? 'moved to drafts' : 'published'}.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update course status.'); } }} className={`rounded-full px-2.5 py-1 text-[10px] font-bold disabled:opacity-40 ${c.published ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}`}>{c.trashed ? 'Trashed' : c.published ? 'Published' : 'Draft'}</button></td>
-                    <td className="px-4 py-3"><div className="flex items-center justify-end gap-1.5"><button type="button" onClick={() => { setCourseEditorOpen(true); setCourseForm({ id:c.id,title:c.title,titleBn:c.titleBn||'',subtitle:c.subtitle,description:c.description||'',learningOutcomes:c.learningOutcomes||[],requirements:c.requirements||[],targetAudience:c.targetAudience||[],seoTitle:c.seoTitle||'',seoDescription:c.seoDescription||'',category:c.category,level:c.level,instructorName:c.instructorName,priceBdt:c.priceBdt,originalPriceBdt:c.originalPriceBdt||c.priceBdt,stockQuantity:c.stockQuantity??0,lowStockThreshold:c.lowStockThreshold??5,durationLabel:c.durationLabel||'12 Weeks',thumbnailUrl:c.thumbnailUrl||'',published:c.published }); }} className="rounded-lg bg-sky-500/15 px-2.5 py-1.5 text-[10px] font-bold text-sky-500">Edit</button><button type="button" onClick={() => { setLessonCourseId(c.id); onSelectTab('lessons'); }} className="rounded-lg bg-violet-500/15 px-2.5 py-1.5 text-[10px] font-bold text-violet-500">Lessons</button><div className="relative"><button type="button" aria-label={`More actions for ${c.title}`} aria-expanded={openCourseMenuId===c.id} onClick={() => setOpenCourseMenuId(openCourseMenuId===c.id ? null : c.id)} className="rounded-lg border border-slate-500/20 p-1.5"><MoreHorizontal className="h-4 w-4"/></button>{openCourseMenuId===c.id && <div className={`absolute right-0 top-9 z-30 w-48 rounded-xl border p-1.5 shadow-xl ${isDark ? 'border-white/15 bg-slate-950' : 'border-slate-200 bg-white'}`}><button type="button" onClick={() => { setOpenCourseMenuId(null); if(c.published) window.open(`/course/${encodeURIComponent(c.id)}`,'_blank','noopener,noreferrer'); else onNotify('Publish this course before opening its student preview.'); }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] hover:bg-slate-500/10">Student Preview</button><button type="button" onClick={async () => { setOpenCourseMenuId(null); try { const copyId=`${sanitizeSlug(c.title)}-copy-${Date.now()}`; await adminApi.saveAdminCourse({ ...c, id:copyId, title:`${c.title} (Copy)`, published:false, trashed:false, enrolledCount:0 }); onNotify('Draft copy created.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to duplicate course.'); } }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] hover:bg-slate-500/10">Duplicate as Draft</button>{!c.trashed && <button type="button" onClick={async () => { setOpenCourseMenuId(null); try { await adminApi.saveAdminCourse({ ...c, published:false }); onNotify('Course unpublished.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to unpublish course.'); } }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] hover:bg-slate-500/10">Unpublish</button>}<button type="button" onClick={async () => { setOpenCourseMenuId(null); if(enrolled>0 && !c.trashed) { onNotify(`This course has ${enrolled.toLocaleString('en-US')} enrolled students. Unpublish it first; direct trash is blocked for student safety.`); return; } if(!window.confirm(c.trashed ? `Permanently delete “${c.title}”? This cannot be undone.` : `Move “${c.title}” to Trash?`)) return; try { await adminApi.deleteAdminCourse(c.id,Boolean(c.trashed)); onNotify(c.trashed ? 'Course permanently deleted.' : 'Course moved to Trash.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to move course to Trash.'); } }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] text-rose-500 hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-40">Move to Trash</button></div>}</div></div></td>
+                    <td className="px-4 py-3"><div className="flex items-center justify-end gap-1.5"><button type="button" onClick={() => { setCourseEditorOpen(true); setCourseForm({ id:c.id,title:c.title,titleBn:c.titleBn||'',subtitle:c.subtitle,description:c.description||'',learningOutcomes:c.learningOutcomes||[],requirements:c.requirements||[],targetAudience:c.targetAudience||[],seoTitle:c.seoTitle||'',seoDescription:c.seoDescription||'',category:c.category,level:c.level,instructorName:c.instructorName,priceBdt:c.priceBdt,originalPriceBdt:c.originalPriceBdt||c.priceBdt,stockQuantity:c.stockQuantity??0,lowStockThreshold:c.lowStockThreshold??5,durationLabel:c.durationLabel||'12 Weeks',thumbnailUrl:c.thumbnailUrl||'',published:c.published }); }} className="rounded-lg bg-sky-500/15 px-2.5 py-1.5 text-[10px] font-bold text-sky-500">Edit</button><button type="button" onClick={() => { setLessonCourseId(c.id); onSelectTab('lessons'); }} className="rounded-lg bg-violet-500/15 px-2.5 py-1.5 text-[10px] font-bold text-violet-500">Lessons</button><div className="relative"><button type="button" aria-label={`More actions for ${c.title}`} aria-expanded={openCourseMenuId===c.id} onClick={() => setOpenCourseMenuId(openCourseMenuId===c.id ? null : c.id)} className="rounded-lg border border-slate-500/20 p-1.5"><MoreHorizontal className="h-4 w-4"/></button>{openCourseMenuId===c.id && <div className={`absolute right-0 top-9 z-30 w-48 rounded-xl border p-1.5 shadow-xl ${isDark ? 'border-white/15 bg-slate-950' : 'border-slate-200 bg-white'}`}><button type="button" onClick={() => { setOpenCourseMenuId(null); if(c.published) window.open(`/course/${encodeURIComponent(c.id)}`,'_blank','noopener,noreferrer'); else onNotify('Publish this course before opening its student preview.'); }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] hover:bg-slate-500/10">Student Preview</button><button type="button" onClick={async () => { setOpenCourseMenuId(null); try { const copyId=`${sanitizeSlug(c.title)}-copy-${Date.now()}`; await adminApi.saveAdminCourse({ ...c, id:copyId, title:`${c.title} (Copy)`, published:false, trashed:false, enrolledCount:0 }); onNotify('Draft copy created.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to duplicate course.'); } }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] hover:bg-slate-500/10">Duplicate as Draft</button>{!c.trashed && <button type="button" onClick={async () => { setOpenCourseMenuId(null); try { await adminApi.saveAdminCourse({ ...c, published:false }); onNotify('Course unpublished.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to unpublish course.'); } }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] hover:bg-slate-500/10">Unpublish</button>}<button type="button" onClick={async () => { setOpenCourseMenuId(null); if(enrolled>0 && !c.trashed) { onNotify(`This course has ${enrolled.toLocaleString('en-US')} enrolled students. Unpublish it first; direct trash is blocked for student safety.`); return; }  try { await adminApi.deleteAdminCourse(c.id,Boolean(c.trashed)); onNotify(c.trashed ? 'Course permanently deleted.' : 'Course moved to Trash.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to move course to Trash.'); } }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] text-rose-500 hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-40">Move to Trash</button></div>}</div></div></td>
                   </tr>;
                 })}
               </tbody>
@@ -3543,7 +3543,7 @@ function AdminOperationsPanels({
               const enrolled = enrollments.filter((item) => item.courseId === c.id && ['active','completed'].includes(item.status || 'active')).length || c.enrolledCount || 0;
               return <article key={c.id} className={`overflow-hidden rounded-2xl border shadow-sm ${isDark ? 'border-white/10 bg-slate-900/65' : 'border-slate-200 bg-white'}`}>
                 <div className="relative aspect-video bg-slate-800/10">{c.thumbnailUrl ? <img src={c.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy"/> : <div className="flex h-full items-center justify-center"><BookOpen className="h-8 w-8 text-slate-400"/></div>}<span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-bold ${c.published ? 'bg-emerald-500 text-white' : 'bg-amber-500 text-white'}`}>{c.trashed ? 'Trashed' : c.published ? 'Published' : 'Draft'}</span></div>
-                <div className="space-y-2 p-4"><h3 className="line-clamp-2 min-h-10 text-sm font-extrabold">{c.title}</h3><p className={`text-[11px] ${mutedText}`}>{c.category} · {c.level} · {enrolled.toLocaleString('en-US')} students</p><p className="text-sm font-black tabular-nums text-orange-500">{c.priceBdt > 0 ? `৳${c.priceBdt.toLocaleString('en-US')}` : 'Free'} {c.originalPriceBdt > c.priceBdt && <span className={`ml-2 text-[10px] font-medium line-through ${mutedText}`}>৳{c.originalPriceBdt.toLocaleString('en-US')}</span>}</p><div className="flex flex-wrap gap-2 border-t border-slate-500/10 pt-3"><button type="button" onClick={() => { setCourseEditorOpen(true); setCourseForm((current) => ({ ...current, id:c.id,title:c.title,titleBn:c.titleBn||'',subtitle:c.subtitle,description:c.description||'',category:c.category,level:c.level,instructorName:c.instructorName,priceBdt:c.priceBdt,originalPriceBdt:c.originalPriceBdt||c.priceBdt,thumbnailUrl:c.thumbnailUrl||'',published:c.published })); }} className="rounded-lg bg-sky-500/15 px-3 py-1.5 text-[10px] font-bold text-sky-500">Edit Course</button><button type="button" onClick={() => { setLessonCourseId(c.id); onSelectTab('lessons'); }} className="rounded-lg bg-violet-500/15 px-3 py-1.5 text-[10px] font-bold text-violet-500">Lessons</button><button type="button" onClick={() => setOpenCourseMenuId(openCourseMenuId===c.id?null:c.id)} className="rounded-lg border border-slate-500/20 px-2 py-1.5"><MoreHorizontal className="h-4 w-4"/></button>{openCourseMenuId===c.id && <div className="flex flex-wrap gap-2"><button type="button" onClick={async () => { try { await adminApi.saveAdminCourse({ ...c, published:false }); onNotify('Course unpublished.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to unpublish course.'); } setOpenCourseMenuId(null); }} className="text-[10px] font-bold text-amber-500">Unpublish</button><button type="button" onClick={async () => { if(enrolled>0){onNotify('Unpublish this course before moving it to Trash.');return;} if(!window.confirm(`Move “${c.title}” to Trash?`))return; try { await adminApi.deleteAdminCourse(c.id,false); await onReload(); } catch(error){onNotify(error instanceof Error?error.message:'Unable to move course.');} setOpenCourseMenuId(null); }} className="text-[10px] font-bold text-rose-500 disabled:opacity-40">Move to Trash</button></div>}</div>
+                <div className="space-y-2 p-4"><h3 className="line-clamp-2 min-h-10 text-sm font-extrabold">{c.title}</h3><p className={`text-[11px] ${mutedText}`}>{c.category} · {c.level} · {enrolled.toLocaleString('en-US')} students</p><p className="text-sm font-black tabular-nums text-orange-500">{c.priceBdt > 0 ? `৳${c.priceBdt.toLocaleString('en-US')}` : 'Free'} {c.originalPriceBdt > c.priceBdt && <span className={`ml-2 text-[10px] font-medium line-through ${mutedText}`}>৳{c.originalPriceBdt.toLocaleString('en-US')}</span>}</p><div className="flex flex-wrap gap-2 border-t border-slate-500/10 pt-3"><button type="button" onClick={() => { setCourseEditorOpen(true); setCourseForm((current) => ({ ...current, id:c.id,title:c.title,titleBn:c.titleBn||'',subtitle:c.subtitle,description:c.description||'',category:c.category,level:c.level,instructorName:c.instructorName,priceBdt:c.priceBdt,originalPriceBdt:c.originalPriceBdt||c.priceBdt,thumbnailUrl:c.thumbnailUrl||'',published:c.published })); }} className="rounded-lg bg-sky-500/15 px-3 py-1.5 text-[10px] font-bold text-sky-500">Edit Course</button><button type="button" onClick={() => { setLessonCourseId(c.id); onSelectTab('lessons'); }} className="rounded-lg bg-violet-500/15 px-3 py-1.5 text-[10px] font-bold text-violet-500">Lessons</button><button type="button" onClick={() => setOpenCourseMenuId(openCourseMenuId===c.id?null:c.id)} className="rounded-lg border border-slate-500/20 px-2 py-1.5"><MoreHorizontal className="h-4 w-4"/></button>{openCourseMenuId===c.id && <div className="flex flex-wrap gap-2"><button type="button" onClick={async () => { try { await adminApi.saveAdminCourse({ ...c, published:false }); onNotify('Course unpublished.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to unpublish course.'); } setOpenCourseMenuId(null); }} className="text-[10px] font-bold text-amber-500">Unpublish</button><button type="button" onClick={async () => { if(enrolled>0){onNotify('Unpublish this course before moving it to Trash.');return;}  try { await adminApi.deleteAdminCourse(c.id,false); await onReload(); } catch(error){onNotify(error instanceof Error?error.message:'Unable to move course.');} setOpenCourseMenuId(null); }} className="text-[10px] font-bold text-rose-500 disabled:opacity-40">Move to Trash</button></div>}</div>
                 </div>
               </article>;
             })}
@@ -3733,7 +3733,7 @@ function AdminOperationsPanels({
                   <button
                     type="button"
                     onClick={async () => {
-                      if (!window.confirm(`Reject payment ${p.txId} for ${formatLocalizedBdt(p.amountBdt, lang)}?`)) return;
+                      
                       try {
                         await adminApi.verifyPayment(p.id, 'rejected');
                         setPaymentHistoryRefreshKey((key) => key + 1);
@@ -3908,7 +3908,7 @@ function AdminOperationsPanels({
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
                 <button type="button" onClick={async () => {
-                  if (!window.confirm(`Delete admission application for ${application.applicantName}? This cannot be undone.`)) return;
+                  
                   try {
                     await adminApi.deleteAdmissionApplication(application.id);
                     if (editingAdmissionId === application.id) setEditingAdmissionId(null);
@@ -3929,7 +3929,7 @@ function AdminOperationsPanels({
                   } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to approve application.'); }
                 }} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">Approve</button>
                 <button type="button" onClick={async () => {
-                  if (!window.confirm('Reject this admission application?')) return;
+                  
                   const reviewNote = window.prompt('Reason for rejection:', '') || '';
                   try {
                     await adminApi.reviewAdmissionApplication(application.id, { status: 'rejected', reviewNote });
@@ -4174,7 +4174,7 @@ function AdminOperationsPanels({
               <button
                 type="button"
                 onClick={async () => {
-                  if (!window.confirm(`Delete coupon "${cpn.code}"? Students will no longer be able to use it.`)) return;
+                  
                   try {
                     await adminApi.deleteCoupon(cpn.id);
                     onNotify(`Deleted coupon ${cpn.code}.`);
@@ -4346,7 +4346,7 @@ function AdminOperationsPanels({
                     {u.teacherVerificationStatus === 'pending' && (
                       <div className="flex flex-wrap gap-2">
                         <button type="button" onClick={async () => {
-                          if (!window.confirm(`Approve teacher verification for ${u.displayName}?`)) return;
+                          
                           try { await adminApi.reviewTeacherVerification(u.uid, 'approved'); onNotify('Teacher verification approved.'); await onReload();
                             setUserDirectoryRefresh((value) => value + 1); }
                           catch (err) { onNotify(err instanceof Error ? err.message : 'Unable to approve teacher verification.'); }
@@ -4423,7 +4423,7 @@ function AdminOperationsPanels({
                   <button
                     type="button"
                     onClick={async () => {
-                      if (!window.confirm(`Revoke every active session for ${u.email}? They will need to sign in again.`)) return;
+                      
                       try {
                         await adminApi.revokeUserSessions(u.uid);
                         onNotify(`All active sessions for ${u.email} were revoked.`);
@@ -4483,7 +4483,7 @@ function AdminOperationsPanels({
                   value={u.role}
                   onChange={async (e) => {
                     const nextRole = e.target.value as UserRole;
-                    if (!window.confirm(`Change ${u.email}'s role from ${u.role} to ${nextRole}?${nextRole === 'admin' ? ' This grants full Admin access.' : ''}`)) return;
+                    
                     try {
                       await adminApi.updateUserRole(u.uid, { role: nextRole });
                       onNotify(`Updated ${u.email} role to ${e.target.value}.`);
@@ -4507,7 +4507,7 @@ function AdminOperationsPanels({
                   type="button"
                   onClick={async () => {
                     const action = u.active ? 'suspend' : 'reactivate';
-                    if (!window.confirm(`Are you sure you want to ${action} ${u.email}?`)) return;
+                    
                     try {
                       await adminApi.updateUserRole(u.uid, { active: !u.active });
                       onNotify(`${u.email} ${u.active ? 'suspended' : 'reactivated'}.`);
@@ -4543,7 +4543,7 @@ function AdminOperationsPanels({
                         </div>
                         {session.active && (
                           <button type="button" onClick={async () => {
-                            if (!window.confirm(`Revoke only this ${session.deviceLabel} session for ${u.email}?`)) return;
+                            
                             try {
                               await adminApi.revokeUserSession(u.uid, session.id);
                               const result = await adminApi.getUserSessions(u.uid);
@@ -4646,7 +4646,7 @@ function AdminOperationsPanels({
                 <button
                   type="button"
                   onClick={async () => {
-                    if (!window.confirm(`Remove branch manager "${bm.name}" from this directory?`)) return;
+                    
                     try {
                       await adminApi.deleteBranchManager(bm.id);
                       onNotify(`Removed branch manager ${bm.name}.`);
@@ -4770,7 +4770,7 @@ function AdminOperationsPanels({
                       <button
                         type="button"
                         onClick={async () => {
-                          if (!window.confirm(`Delete the guardian report for ${gr.studentName}?`)) return;
+                          
                           try {
                             await adminApi.deleteGuardianReport(gr.id);
                             onNotify('Guardian report deleted.');
