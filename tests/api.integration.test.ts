@@ -6984,6 +6984,7 @@ test('in-app live-class notifications are private to the recipient and support r
   const studentB = `qa-notification-student-b-${marker}`;
   const classId = `qa-notification-live-class-${marker}`;
   const notificationId = `qa-notification-${marker}`;
+  const scheduledIso = new Date(Date.now() + 15 * 60_000).toISOString();
   try {
     for (const uid of [studentA, studentB]) {
       await db.run(
@@ -6997,11 +6998,11 @@ test('in-app live-class notifications are private to the recipient and support r
         scheduled_iso, duration_minutes, seats_total, seats_booked, meeting_link,
         active, created_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-      [classId, 'QA Notification Class', 'QA Teacher', 'IELTS', 'Main Campus', 'Upcoming', new Date(Date.now() + 15 * 60_000).toISOString(), 60, 30, 1, '', now]
+      [classId, 'QA Notification Class', 'QA Teacher', 'IELTS', 'Main Campus', 'Upcoming', scheduledIso, 60, 30, 1, '', now]
     );
     await db.run(
       'INSERT INTO user_notifications (id, user_id, related_id, related_schedule, reminder_type, title_bn, title_en, message_bn, message_en, target_view, dedupe_key, created_at, read_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)',
-      [notificationId, studentA, classId, new Date(Date.now() + 15 * 60_000).toISOString(), 'live-class-10m', 'রিমাইন্ডার', 'Reminder', 'ক্লাস শুরু হবে', 'Class starts soon', 'my-learning', `qa-dedupe-${marker}`, now]
+      [notificationId, studentA, classId, scheduledIso, 'live-class-10m', 'রিমাইন্ডার', 'Reminder', 'ক্লাস শুরু হবে', 'Class starts soon', 'my-learning', `qa-dedupe-${marker}`, now]
     );
 
     const tokenA = signSessionToken(studentA, 'student');
@@ -7027,7 +7028,7 @@ test('in-app live-class notifications are private to the recipient and support r
     const secondId = `qa-notification-second-${marker}`;
     await db.run(
       'INSERT INTO user_notifications (id, user_id, related_id, related_schedule, reminder_type, title_bn, title_en, message_bn, message_en, target_view, dedupe_key, created_at, read_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)',
-      [secondId, studentA, classId, new Date(Date.now() + 15 * 60_000).toISOString(), 'live-class-30m', 'রিমাইন্ডার', 'Reminder', 'ক্লাস শুরু হবে', 'Class starts soon', 'my-learning', `qa-dedupe-second-${marker}`, now]
+      [secondId, studentA, classId, scheduledIso, 'live-class-30m', 'রিমাইন্ডার', 'Reminder', 'ক্লাস শুরু হবে', 'Class starts soon', 'my-learning', `qa-dedupe-second-${marker}`, now]
     );
     const readAll = await apiJson<{ read: number }>('/api/notifications/read-all', { method: 'POST', token: tokenA });
     assert.equal(readAll.status, 200);
