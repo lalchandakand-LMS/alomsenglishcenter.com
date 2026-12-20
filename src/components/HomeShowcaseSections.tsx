@@ -854,7 +854,7 @@ export function HomeShowcaseSections({
           .aec-home-effects .aec-custom-home-section::after { animation: none !important; opacity: 0 !important; }
         }
 
-        /* Match every homepage card to the exact active top-card frame and border. */
+        /* Match every homepage card to the exact top-card frame with translucent glass-tone outer rims. */
         .aec-home-effects .aec-glass-card,
         .aec-home-effects .aec-program-card,
         .aec-home-effects .aec-course-card,
@@ -878,7 +878,7 @@ export function HomeShowcaseSections({
             linear-gradient(155deg,rgba(16,8,8,.34) 0%,rgba(8,4,4,.44) 52%,rgba(30,11,5,.50) 100%) !important;
           -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
           backdrop-filter: blur(18px) saturate(180%) !important;
-          box-shadow: 10px 24px 48px rgba(0,0,0,.84),10px 14px 32px rgba(255,78,0,.32),14px 12px 30px rgba(255,118,12,.22) !important;
+          box-shadow: 10px 24px 48px rgba(0,0,0,.78),0 0 18px rgba(186,230,253,.13),inset 0 1px 0 rgba(255,255,255,.24),inset 0 0 18px rgba(186,230,253,.09) !important;
           transform-style: preserve-3d;
         }
         .aec-home-effects .aec-glass-card::before,
@@ -896,10 +896,10 @@ export function HomeShowcaseSections({
           position: absolute;
           z-index: 24;
           inset: 0;
-          padding: 1.5px 8px 8px 1.5px;
+          padding: 1px 5px 5px 1px;
           border-radius: 36px;
           pointer-events: none;
-          background: linear-gradient(142deg,rgba(255,210,72,.38) 0%,rgba(255,156,20,.72) 30%,rgba(255,102,0,.96) 62%,#ff3f00 84%,#ffb01e 100%);
+          background: linear-gradient(142deg,rgba(255,255,255,.92) 0%,rgba(220,244,255,.72) 18%,rgba(125,211,252,.62) 38%,rgba(255,255,255,.30) 58%,rgba(186,230,253,.68) 78%,rgba(255,255,255,.84) 100%);
           -webkit-mask: linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
           -webkit-mask-composite: xor;
           mask: linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
@@ -916,10 +916,10 @@ export function HomeShowcaseSections({
         .aec-home-effects section [class*="rounded-2xl"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea):hover,
         .aec-home-effects section [class*="rounded-3xl"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea):hover,
         .aec-home-effects section [class*="rounded-[48px]"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea):hover {
-          box-shadow: 12px 30px 58px rgba(0,0,0,.90),12px 18px 40px rgba(255,88,0,.46),18px 14px 38px rgba(255,140,20,.30) !important;
+          box-shadow: 12px 30px 58px rgba(0,0,0,.86),0 0 26px rgba(125,211,252,.24),0 0 14px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.34) !important;
         }
         .aec-home-effects .aec-program-card--featured::before {
-          background: linear-gradient(142deg,rgba(255,210,72,.38) 0%,rgba(255,156,20,.72) 30%,rgba(255,102,0,.96) 62%,#ff3f00 84%,#ffb01e 100%) !important;
+          background: linear-gradient(142deg,rgba(255,255,255,.92) 0%,rgba(220,244,255,.72) 18%,rgba(125,211,252,.62) 38%,rgba(255,255,255,.30) 58%,rgba(186,230,253,.68) 78%,rgba(255,255,255,.84) 100%) !important;
         }
         @media (max-width: 639px) {
           .aec-home-effects .aec-glass-card,
