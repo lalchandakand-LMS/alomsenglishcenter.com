@@ -4686,3 +4686,11 @@ h1, h2, h3, h4, .font-display {
   animation-delay:calc(320ms + var(--aec-home-card-index,0)*70ms),calc(var(--aec-home-card-index,0)*.35s);
   animation-iteration-count:1,infinite;
 }
+
+
+/* Keep the supplied 3.2s hover sweep from being overridden by the shared 6.4s !important cadence. */
+@media (prefers-reduced-motion: no-preference) {
+  .aec-hero-track-card:not(.aec-hero-track-card--no-sweep):hover::after {
+    animation-duration: 3.2s !important;
+  }
+}
