@@ -2132,6 +2132,7 @@ test('4e. Guardian and branch-manager portals enforce row-level account and bran
     ]);
     assert.equal(branchAOptions.status, 200);
     assert.equal(branchBOptions.status, 200);
+    assert.equal(teacherOptions.status, 200);
     assert.ok(branchAOptions.data.students.some((student) => student.uid === studentUid && student.courses.some((course) => course.id === 'ielts-band-8-mastery')));
     assert.ok(branchBOptions.data.students.every((student) => student.uid !== studentUid), 'branch manager roster must not expose students from another branch');
     assert.ok(teacherOptions.data.students.some((student) => student.uid === studentUid && student.courses.some((course) => course.id === 'ielts-band-8-mastery')), 'teacher roster must include students enrolled in the teacher\'s assigned courses');
