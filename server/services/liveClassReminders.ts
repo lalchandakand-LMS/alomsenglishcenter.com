@@ -174,7 +174,8 @@ async function createInAppReminderOnce(
   now: Date,
 ): Promise<boolean> {
   const scheduledIso = String(liveClass.scheduled_iso);
-  const dedupeKey = `live-class:${liveClass.id}:${scheduledIso}:${reminderMinutes}:${recipient.uid}`;
+  const dedupeHash = crypto.createHash('sha256').update(`${liveClass.id}:${scheduledIso}:${reminderMinutes}:${recipient.uid}`).digest('hex');
+  const dedupeKey = `live-class:${dedupeHash}`;
   const targetView = recipient.role === 'guardian' ? 'guardian' : recipient.role === 'teacher' ? 'teacher' : 'my-learning';
   const dateBn = new Date(scheduledIso).toLocaleString('bn-BD', { timeZone: 'Asia/Dhaka', dateStyle: 'medium', timeStyle: 'short' });
   const dateEn = new Date(scheduledIso).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', dateStyle: 'medium', timeStyle: 'short' });
