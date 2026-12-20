@@ -807,3 +807,20 @@ test('Branch Manager dashboard renders upcoming live classes from branch-scoped 
   assert.match(branchPanel, /No upcoming active live classes are scheduled for this branch\./);
   assert.match(apiClient, /liveClasses: Array<\{/);
 });
+
+
+test('Guardian attendance and payment history use independent server-side pagination', () => {
+  const portalRoutes = fs.readFileSync(path.resolve(process.cwd(), 'server/routes/teacherAndPortals.ts'), 'utf8');
+  const guardianView = fs.readFileSync(path.resolve(process.cwd(), 'src/components/GuardianPanelView.tsx'), 'utf8');
+  const apiClient = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/apiClient.ts'), 'utf8');
+  assert.match(portalRoutes, /const pageSize = 25/);
+  assert.match(portalRoutes, /attendancePage = parsePage\(req\.query\.attendancePage\)/);
+  assert.match(portalRoutes, /paymentPage = parsePage\(req\.query\.paymentPage\)/);
+  assert.match(portalRoutes, /attendance_records WHERE student_id IN \(\$\{placeholders\}\)[\s\S]*?LIMIT \? OFFSET \?/);
+  assert.match(portalRoutes, /payment_transactions WHERE user_id IN \(\$\{placeholders\}\)[\s\S]*?LIMIT \? OFFSET \?/);
+  assert.match(apiClient, /attendancePage=\$\{Math\.max\(1, pagination\.attendancePage \|\| 1\)\}/);
+  assert.match(guardianView, /onAttendancePageChange\(workspace\.attendancePage \+ 1\)/);
+  assert.match(guardianView, /onPaymentPageChange\(workspace\.paymentPage \+ 1\)/);
+  assert.doesNotMatch(portalRoutes, /attendance_records WHERE student_id IN \(\$\{placeholders\}\)[^\n]*LIMIT 200/);
+  assert.doesNotMatch(portalRoutes, /payment_transactions WHERE user_id IN \(\$\{placeholders\}\)[^\n]*LIMIT 200/);
+});
