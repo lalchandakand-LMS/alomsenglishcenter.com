@@ -1223,6 +1223,7 @@ export function AdminWebsiteCmsTab({
                   {field('Title (English)', item.titleEn, (value) => updateOnline(item.id, { titleEn: value }))}
                   {field('Description (Bangla)', item.descBn, (value) => updateOnline(item.id, { descBn: value }), true)}
                   {field('Description (English)', item.descEn, (value) => updateOnline(item.id, { descEn: value }), true)}
+                  <div className="md:col-span-2"><ImagePickerField label="Card Image (Upload / Choose from Media Library)" value={item.imageUrl || ''} onChange={(imageUrl) => updateOnline(item.id, { imageUrl })} isDark={isDark} folder="homepage-online-benefits" /></div>
                   {field('Tag', item.tag, (value) => updateOnline(item.id, { tag: value }))}
                   {field('Metric badge', item.metricBadge, (value) => updateOnline(item.id, { metricBadge: value }))}
                   {field('Button (Bangla)', item.ctaBn, (value) => updateOnline(item.id, { ctaBn: value }))}
