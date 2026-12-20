@@ -147,7 +147,7 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
     colorfulBorderEnabled: true,
     heroLightSweepEnabled: true,
     classroomLightSweepEnabled: true,
-    cardLightSweepSpeedSeconds: 3.4,
+    cardLightSweepSpeedSeconds: 10,
     cardLightSweepBrightness: 82,
     cardLightSweepColor: '#FFFFFF',
     cardLightSweepStyle: 'bright',
