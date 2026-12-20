@@ -1154,7 +1154,6 @@ portalsRouter.post(
       const branch = isAdmin
         ? (branchId ? await db.get<{ id: string; name_en: string; name_bn: string }>('SELECT id, name_en, name_bn FROM branches WHERE id = ? AND active = 1', [branchId]) : null)
         : await db.get<{ id: string; name_en: string; name_bn: string }>('SELECT id, name_en, name_bn FROM branches WHERE id = ? AND active = 1', [branchId]);
-      const targetBranchId = isAdmin ? String(body.instructorId ? '' : branch?.id || '').trim() : branchId;
       if (!isAdmin && !branch) { res.status(403).json({ error: 'Your assigned branch is not active.' }); return; }
       const instructorId = String(body.instructorId || (isAdmin ? '' : '')).trim();
       if (!instructorId) { res.status(400).json({ error: 'Select an active teacher for this branch class.' }); return; }
