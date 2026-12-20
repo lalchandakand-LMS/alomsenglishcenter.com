@@ -745,8 +745,10 @@ export const apiClient = {
       { method: 'PATCH', body: JSON.stringify(patch) }
     ),
 
-  getBranchAttendanceOptions: () =>
-    request<{ students: Array<{ uid: string; email: string; displayName: string; phone: string; branchId: string; courses: Array<{ id: string; title: string }> }>; total: number; truncated: boolean }>('/api/branch/attendance/options'),
+  getBranchAttendanceOptions: (filters: { page?: number; limit?: number; search?: string } = {}) => {
+    const params = new URLSearchParams({ page: String(filters.page || 1), limit: String(filters.limit || 100), search: filters.search || '' });
+    return request<{ students: Array<{ uid: string; email: string; displayName: string; phone: string; branchId: string; courses: Array<{ id: string; title: string }> }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean }>('/api/branch/attendance/options?' + params.toString());
+  },
 
   recordAttendance: (payload: {
     studentEmail: string;
@@ -882,9 +884,9 @@ export const apiClient = {
     const params = new URLSearchParams({ userId });
     return request<{ courseIds: string[] }>('/api/admin/attendance/student-courses?' + params.toString());
   },
-  getAdminAttendanceRoster: (courseId: string) => {
-    const params = new URLSearchParams({ courseId });
-    return request<{ course: { id: string; title: string }; students: Array<{ uid: string; email: string; displayName: string; branchName: string }>; total: number; truncated: boolean }>('/api/admin/attendance/roster?' + params.toString());
+  getAdminAttendanceRoster: (courseId: string, filters: { page?: number; limit?: number; search?: string } = {}) => {
+    const params = new URLSearchParams({ courseId, page: String(filters.page || 1), limit: String(filters.limit || 100), search: filters.search || '' });
+    return request<{ course: { id: string; title: string }; students: Array<{ uid: string; email: string; displayName: string; branchName: string }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean }>('/api/admin/attendance/roster?' + params.toString());
   },
   getAdminAttendance: (filters: { page: number; limit?: number; search?: string; mode?: 'all' | 'online' | 'offline'; status?: 'all' | 'present' | 'late' | 'absent'; courseTitle?: string }) => {
     const params = new URLSearchParams({

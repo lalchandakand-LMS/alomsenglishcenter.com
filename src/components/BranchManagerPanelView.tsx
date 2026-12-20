@@ -113,7 +113,9 @@ function BranchTabContent({
   const selectedBranchName = branches.find((b) => b.id === selectedBranchId)?.nameEn || assignedBranchName;
   const scopedNotices = notices.filter((n) => n.active && (!n.branchName || (user.role === 'admin' && selectedBranchId === 'all') || n.branchName === selectedBranchName));
 
-  const [attendanceOptions, setAttendanceOptions] = useState<{ students: Array<{ uid: string; email: string; displayName: string; phone: string; courses: Array<{ id: string; title: string }> }>; total: number; truncated: boolean }>({ students: [], total: 0, truncated: false });
+  const [attendanceOptions, setAttendanceOptions] = useState<{ students: Array<{ uid: string; email: string; displayName: string; phone: string; courses: Array<{ id: string; title: string }> }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean }>({ students: [], page: 1, limit: 100, total: 0, totalPages: 1, hasMore: false });
+  const [attendanceRosterSearch, setAttendanceRosterSearch] = useState('');
+  const [attendanceRosterPage, setAttendanceRosterPage] = useState(1);
   const [attendanceOptionsLoading, setAttendanceOptionsLoading] = useState(false);
   const [attendanceOptionsError, setAttendanceOptionsError] = useState('');
   const [attForm, setAttForm] = useState({
@@ -126,12 +128,13 @@ function BranchTabContent({
   useEffect(() => {
     let active = true;
     setAttendanceOptionsLoading(true);
-    apiClient.getBranchAttendanceOptions()
+    setAttendanceOptionsError('');
+    apiClient.getBranchAttendanceOptions({ page: attendanceRosterPage, limit: 100, search: attendanceRosterSearch })
       .then((result) => { if (active) setAttendanceOptions(result); })
       .catch((error: unknown) => { if (active) setAttendanceOptionsError(error instanceof Error ? error.message : 'Attendance roster could not be loaded.'); })
       .finally(() => { if (active) setAttendanceOptionsLoading(false); });
     return () => { active = false; };
-  }, [user.uid, user.role]);
+  }, [user.uid, user.role, attendanceRosterPage, attendanceRosterSearch]);
   const [noticeForm, setNoticeForm] = useState({
     branchName: assignedBranchName,
     titleEn: '',
@@ -254,7 +257,7 @@ function BranchTabContent({
         <section className={`rounded-2xl p-5 sm:p-6 space-y-5 ${panelCls}`}>
           <div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-extrabold">{t('দৈনিক ব্রাঞ্চ রিপোর্ট','Daily Branch Report')}</h2><p className={`mt-1 text-xs ${mutedText}`}>{new Date(now).toLocaleDateString(isBn?'bn-BD':'en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div><button type="button" onClick={()=>void onReload()} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-bold">{t('রিফ্রেশ','Refresh')}</button></div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{[{label:t('উপস্থিত','Present'),value:todayPresent},{label:t('দেরিতে','Late'),value:todayLate},{label:t('অনুপস্থিত','Absent'),value:todayAbsent},{label:t('আজকের কালেকশন','Today collection'),value:formatLocalizedBdt(todayCollection,lang)}].map((x)=><div key={x.label} className={`rounded-xl p-4 ${subPanelCls}`}><p className={`text-[10px] ${mutedText}`}>{x.label}</p><p className="mt-1 text-lg font-black font-mono tabular-nums">{typeof x.value==='number'?toLocalizedDigits(x.value,lang):x.value}</p></div>)}</div>
-          <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs"><thead className="text-[10px] uppercase text-slate-400"><tr><th className="pb-2">{t('শিক্ষার্থী','Student')}</th><th className="pb-2">{t('কোর্স / ব্যাচ','Course / Batch')}</th><th className="pb-2">{t('তারিখ','Date')}</th><th className="pb-2">{t('মোড','Mode')}</th><th className="pb-2">{t('অবস্থা','Status')}</th></tr></thead><tbody>{todayAttendance.map((a)=><tr key={a.id} className="border-t border-white/5"><td className="py-3">{a.studentName}</td><td>{a.courseTitle}</td><td>{a.sessionDate}</td><td>{a.mode}</td><td className="font-bold">{a.status}</td></tr>)}</tbody></table>{todayAttendance.length===0&&<p className={`py-6 text-center text-xs ${mutedText}`}>{t('আজকের কোনো উপস্থিতি রেকর্ড নেই।','No attendance records for today.')}</p>}</div>
+          <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs"><thead className="text-[10px] uppercase text-slate-400"><tr><th className="pb-2">{t('শিক্ষার্থী','Student')}</th><th className="pb-2">{t('কোর্স / ব্যাচ','Course / Batch')}</th><th className="pb-2">{t('তারিখ','Date')}</th><th className="pb-2">{t('মোড','Mode')}</th><th className="pb-2">{t('অবস্থা','Status')}</th></tr></thead><tbody>{todayAttendance.map((a)=><tr key={a.id} className="border-t border-white/5"><td className="py-3">{a.studentName}</td><td>{a.courseTitle}</td><td>{a.sessionDate}</td><td>{a.mode}</td><td><span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${a.status === 'present' ? 'bg-emerald-500/15 text-emerald-400' : a.status === 'late' ? 'bg-amber-500/15 text-amber-400' : a.status === 'absent' ? 'bg-rose-500/15 text-rose-400' : 'bg-slate-500/15 text-slate-400'}`}>{a.status}</span></td></tr>)}</tbody></table>{todayAttendance.length===0&&<p className={`py-6 text-center text-xs ${mutedText}`}>{t('আজকের কোনো উপস্থিতি রেকর্ড নেই।','No attendance records for today.')}</p>}</div>
         </section>
       )}
 
@@ -263,12 +266,13 @@ function BranchTabContent({
           <form onSubmit={handleRecordAttendance} className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
             <h2 className="text-sm font-extrabold">{t('শিক্ষার্থীর উপস্থিতি নথিভুক্ত করুন','Log Student Attendance')}</h2>
             <p className={`text-[11px] ${mutedText}`}>{t('আপনার শাখার ভর্তি থাকা শিক্ষার্থী এবং তাদের কোর্স থেকেই নির্বাচন করুন।','Choose from active students and their enrolled courses in your branch.')}</p>
+            <input aria-label={t('শিক্ষার্থী খুঁজুন','Search students')} value={attendanceRosterSearch} onChange={(e) => { setAttendanceRosterSearch(e.target.value); setAttendanceRosterPage(1); setAttForm((current) => ({ ...current, studentEmail: '', courseTitle: '' })); }} placeholder={t('নাম, ফোন বা ইমেইল দিয়ে খুঁজুন…','Search by name, phone or email…')} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
             <select required value={attForm.studentEmail} onChange={(e) => setAttForm({ ...attForm, studentEmail: e.target.value, courseTitle: '' })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}>
               <option value="">{attendanceOptionsLoading ? t('লোড হচ্ছে…','Loading…') : t('শিক্ষার্থী নির্বাচন করুন','Select student')}</option>
               {attendanceOptions.students.map((student) => <option key={student.uid} value={student.email}>{student.displayName} · {student.email}</option>)}
             </select>
             {attendanceOptionsError && <p role="alert" className="text-[11px] text-rose-500">{attendanceOptionsError}</p>}
-            {attendanceOptions.truncated && <p className="text-[11px] text-amber-500">{t('প্রথম ৫০০ জন eligible শিক্ষার্থী দেখানো হচ্ছে।','Showing the first 500 eligible students.')}</p>}
+            <div className="flex items-center justify-between gap-2 text-[11px]"><span className={mutedText}>{t('মোট শিক্ষার্থী: ','Total students: ')}{toLocalizedDigits(attendanceOptions.total, lang)} · {t('পৃষ্ঠা ','Page ')}{attendanceRosterPage}/{attendanceOptions.totalPages}</span><div className="flex gap-1"><button type="button" disabled={attendanceOptionsLoading || attendanceRosterPage <= 1} onClick={() => { setAttendanceRosterPage((page) => Math.max(1, page - 1)); setAttForm((current) => ({ ...current, studentEmail: '', courseTitle: '' })); }} className="rounded border px-2 py-1 disabled:opacity-40">{t('আগে','Prev')}</button><button type="button" disabled={attendanceOptionsLoading || !attendanceOptions.hasMore} onClick={() => { setAttendanceRosterPage((page) => page + 1); setAttForm((current) => ({ ...current, studentEmail: '', courseTitle: '' })); }} className="rounded border px-2 py-1 disabled:opacity-40">{t('পরে','Next')}</button></div></div>
             <select required disabled={!selectedAttendanceStudent || selectedAttendanceStudent.courses.length === 0} value={attForm.courseTitle} onChange={(e) => setAttForm({ ...attForm, courseTitle: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls} disabled:opacity-50`}>
               <option value="">{selectedAttendanceStudent ? t('কোর্স নির্বাচন করুন','Select course') : t('আগে শিক্ষার্থী নির্বাচন করুন','Select a student first')}</option>
               {(selectedAttendanceStudent?.courses || []).map((course) => <option key={course.id} value={course.title}>{course.title}</option>)}
@@ -297,7 +301,7 @@ function BranchTabContent({
                   <p className="font-bold">{a.studentName} · {a.courseTitle}</p>
                   <p className={mutedText}>{a.branchName} · {a.mode} · {a.sessionDate}</p>
                 </div>
-                <span className={`font-bold uppercase ${a.status === 'present' ? 'text-emerald-400' : a.status === 'late' ? 'text-amber-400' : a.status === 'absent' ? 'text-rose-400' : 'text-slate-400'}`}>{a.status}</span>
+                <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${a.status === 'present' ? 'bg-emerald-500/15 text-emerald-400' : a.status === 'late' ? 'bg-amber-500/15 text-amber-400' : a.status === 'absent' ? 'bg-rose-500/15 text-rose-400' : 'bg-slate-500/15 text-slate-400'}`}>{a.status}</span>
               </div>
             ))}
           </div>
