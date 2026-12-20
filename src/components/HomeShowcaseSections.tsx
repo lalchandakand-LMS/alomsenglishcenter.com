@@ -1700,9 +1700,9 @@ export function HomeShowcaseSections({
                       <div className="min-w-0"><p className="truncate text-sm font-extrabold text-white">{settings.appSettings?.appName || settings.brandName || "Alom's English Center"}</p><p className="mt-0.5 text-[10px] text-slate-300">{lang === 'bn' ? (settings.appSettings?.appTaglineBn || 'শিখুন, অনুশীলন করুন, এগিয়ে যান') : (settings.appSettings?.appTaglineEn || 'Learn, practise and progress')}</p></div>
                     </div>
                     <div className="mt-4 rounded-2xl border border-orange-300/20 bg-gradient-to-br from-orange-500/20 to-amber-400/5 p-4">
-                      <div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-wider text-orange-200">{lang === 'bn' ? 'চলমান ক্লাস' : 'LIVE CLASS'}</span><span className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-300"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> LIVE</span></div>
+                      <div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-wider text-orange-200">{lang === 'bn' ? 'অ্যাপ প্রিভিউ' : 'APP PREVIEW'}</span><span className="text-[10px] font-bold text-cyan-200">LEARNING</span></div>
                       <p className="mt-3 text-base font-extrabold text-white">{lang === 'bn' ? 'Spoken English Practice' : 'Spoken English Practice'}</p>
-                      <p className="mt-1 text-[10px] text-slate-300">{lang === 'bn' ? 'আপনার পরবর্তী লেসনের জন্য প্রস্তুত?' : 'Ready for your next lesson?'}</p>
+                      <p className="mt-1 text-[10px] text-slate-300">{lang === 'bn' ? 'আপনার শেখার ড্যাশবোর্ডের একটি নমুনা' : 'A preview of your learning dashboard'}</p>
                       <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full w-2/3 rounded-full bg-gradient-to-r from-orange-400 to-amber-300" /></div>
                     </div>
                     <div className="mt-3 grid grid-cols-2 gap-2">
