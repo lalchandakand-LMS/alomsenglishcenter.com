@@ -1124,7 +1124,7 @@ portalsRouter.post(
       const studentEmail = typeof body.studentEmail === 'string' ? body.studentEmail.trim().toLowerCase() : '';
       const courseTitle = typeof body.courseTitle === 'string' ? body.courseTitle.trim() : '';
       const sessionDate = body.sessionDate === undefined || body.sessionDate === null || body.sessionDate === ''
-        ? new Date().toISOString().slice(0, 10)
+        ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date())
         : typeof body.sessionDate === 'string' ? body.sessionDate.trim() : '';
       const mode = body.mode as 'online' | 'offline';
       const status = body.status as 'present' | 'late' | 'absent';
