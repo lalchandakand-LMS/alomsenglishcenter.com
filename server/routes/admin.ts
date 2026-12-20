@@ -725,6 +725,102 @@ adminRouter.get('/user-options', requireAdminPin, async (req: AuthenticatedReque
   }
 });
 
+adminRouter.get('/branch-schedules', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const query = req.query as Record<string, unknown>;
+    const clauses: string[] = [];
+    const params: Array<string | number> = [];
+    for (const key of ['branchId', 'courseId', 'teacherId'] as const) {
+      const value = typeof query[key] === 'string' ? String(query[key]).trim() : '';
+      if (value) { clauses.push(`bs.${key === 'branchId' ? 'branch_id' : key === 'courseId' ? 'course_id' : 'teacher_id'} = ?`); params.push(value); }
+    }
+    const dayOfWeek = query.dayOfWeek === undefined || query.dayOfWeek === '' ? null : Number(query.dayOfWeek);
+    if (dayOfWeek !== null) {
+      if (!Number.isInteger(dayOfWeek) || dayOfWeek < 0 || dayOfWeek > 6) { res.status(400).json({ error: 'Choose a valid weekday.' }); return; }
+      clauses.push('bs.day_of_week = ?'); params.push(dayOfWeek);
+    }
+    const active = String(query.active || 'active');
+    if (active === 'active') clauses.push('bs.active = 1');
+    else if (active === 'inactive') clauses.push('bs.active = 0');
+    else if (active !== 'all') { res.status(400).json({ error: 'Invalid schedule active filter.' }); return; }
+    const db = getDb();
+    const rows = await db.all<Record<string, unknown>>(
+      `${BRANCH_SCHEDULE_SELECT} ${clauses.length ? 'WHERE ' + clauses.join(' AND ') : ''} ORDER BY bs.day_of_week ASC, bs.start_time ASC, b.name_en ASC LIMIT 500`,
+      params
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ schedules: rows.map(mapBranchScheduleRow) });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load weekly schedules.' });
+  }
+});
+
+adminRouter.post('/branch-schedules', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const db = getDb();
+    const validated = await validateBranchScheduleInput(db, req.body as Record<string, unknown>);
+    if (!validated.value) { res.status(validated.conflict ? 409 : 400).json({ error: validated.error || 'Invalid schedule.' }); return; }
+    const value = validated.value;
+    const id = `schedule-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    await db.run(
+      'INSERT INTO branch_schedules (id, branch_id, course_id, batch_id, teacher_id, room_name, day_of_week, start_time, end_time, effective_from, effective_to, active, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, value.branchId, value.courseId, value.batchId, value.teacherId, value.roomName, value.dayOfWeek, value.startTime, value.endTime, value.effectiveFrom, value.effectiveTo, value.active ? 1 : 0, req.user!.email, now, now]
+    );
+    await db.run(
+      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role, 'branch_schedule_created', `Created weekly schedule ${id} for ${value.courseId} at ${value.branchId}`, now]
+    );
+    const row = await db.get<Record<string, unknown>>(`${BRANCH_SCHEDULE_SELECT} WHERE bs.id = ? LIMIT 1`, [id]);
+    res.status(201).json({ schedule: row ? mapBranchScheduleRow(row) : { id } });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to create weekly schedule.' });
+  }
+});
+
+adminRouter.patch('/branch-schedules/:id', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const db = getDb();
+    const id = String(req.params.id || '').trim();
+    const existing = await db.get<{ id: string }>('SELECT id FROM branch_schedules WHERE id = ? LIMIT 1', [id]);
+    if (!existing) { res.status(404).json({ error: 'Weekly schedule not found.' }); return; }
+    const validated = await validateBranchScheduleInput(db, req.body as Record<string, unknown>, id);
+    if (!validated.value) { res.status(validated.conflict ? 409 : 400).json({ error: validated.error || 'Invalid schedule.' }); return; }
+    const value = validated.value;
+    const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    await db.run(
+      'UPDATE branch_schedules SET branch_id = ?, course_id = ?, batch_id = ?, teacher_id = ?, room_name = ?, day_of_week = ?, start_time = ?, end_time = ?, effective_from = ?, effective_to = ?, active = ?, updated_at = ? WHERE id = ?',
+      [value.branchId, value.courseId, value.batchId, value.teacherId, value.roomName, value.dayOfWeek, value.startTime, value.endTime, value.effectiveFrom, value.effectiveTo, value.active ? 1 : 0, now, id]
+    );
+    await db.run(
+      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role, 'branch_schedule_updated', `Updated weekly schedule ${id}`, now]
+    );
+    const row = await db.get<Record<string, unknown>>(`${BRANCH_SCHEDULE_SELECT} WHERE bs.id = ? LIMIT 1`, [id]);
+    res.json({ schedule: row ? mapBranchScheduleRow(row) : { id } });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to update weekly schedule.' });
+  }
+});
+
+adminRouter.delete('/branch-schedules/:id', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const db = getDb();
+    const id = String(req.params.id || '').trim();
+    const existing = await db.get<{ id: string }>('SELECT id FROM branch_schedules WHERE id = ? LIMIT 1', [id]);
+    if (!existing) { res.status(404).json({ error: 'Weekly schedule not found.' }); return; }
+    const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    await db.run('UPDATE branch_schedules SET active = 0, updated_at = ? WHERE id = ?', [now, id]);
+    await db.run(
+      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role, 'branch_schedule_deactivated', `Deactivated weekly schedule ${id}`, now]
+    );
+    res.json({ deactivated: true, id });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to deactivate weekly schedule.' });
+  }
+});
+
 adminRouter.get('/courses', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
