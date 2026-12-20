@@ -3101,3 +3101,180 @@ h4,
   .aec-hero-track-card,.aec-hero-track-card:hover { transform:none!important; transition:none!important; }
   .light-sweep-beam,.light-sweep-outer,.aec-hero-track-glare { animation:none!important; opacity:0!important; }
 }
+
+
+/* AEC homepage card visual source of truth — even frame, real depth, visible sweep. */
+/* Top learning-path cards: one equal-width rim, raised 3D body, and visible face sweep. */
+@keyframes aec-home-card-rim-spin {
+  to { --aec-hero-card-angle: 360deg; }
+}
+@keyframes aec-home-card-face-sweep {
+  0%, 12% { transform: translate3d(-155%, 0, 12px) skewX(-17deg); opacity: 0; }
+  24% { opacity: .42; }
+  48% { opacity: .56; }
+  76%, 100% { transform: translate3d(245%, 0, 12px) skewX(-17deg); opacity: 0; }
+}
+[data-testid="hero-category-cards"] > .aec-hero-card-stage { perspective: 1100px; }
+.aec-hero-track-card {
+  position: relative !important;
+  isolation: isolate !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  border: 2.5px solid rgba(226, 239, 250, .82) !important;
+  border-radius: 22px !important;
+  background-clip: padding-box !important;
+  transform-style: preserve-3d !important;
+  backface-visibility: hidden;
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.48),
+    inset 0 -3px 0 rgba(0,0,0,.38),
+    0 3px 0 rgba(3,10,24,.92),
+    0 8px 0 rgba(0,0,0,.42),
+    0 18px 30px rgba(0,0,0,.42),
+    0 0 0 1px rgba(255,255,255,.12) !important;
+  transition: transform .36s cubic-bezier(.2,.8,.2,1), box-shadow .36s ease, border-color .36s ease !important;
+}
+.aec-hero-track-card::before {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  z-index: 8 !important;
+  inset: 0 !important;
+  box-sizing: border-box !important;
+  padding: 2.5px !important;
+  border-radius: inherit !important;
+  pointer-events: none !important;
+  opacity: .82 !important;
+  background: conic-gradient(from var(--aec-hero-card-angle, 0deg),
+    rgba(255,255,255,.28), rgba(255,255,255,.96),
+    rgba(125,211,252,.42), rgba(249,115,22,.76),
+    rgba(255,255,255,.28)) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: aec-home-card-rim-spin 13s linear infinite !important;
+}
+.aec-hero-track-card::after {
+  content: "" !important;
+  position: absolute !important;
+  z-index: 5 !important;
+  top: -22% !important;
+  bottom: -22% !important;
+  left: -78% !important;
+  width: var(--aec-card-sweep-width, 72%) !important;
+  height: auto !important;
+  pointer-events: none !important;
+  opacity: .92 !important;
+  background: linear-gradient(105deg,
+    transparent 0%,
+    color-mix(in srgb, var(--aec-card-sweep-color, #fff) 12%, transparent) 18%,
+    color-mix(in srgb, var(--aec-card-sweep-color, #fff) 38%, transparent) 36%,
+    rgba(255,255,255,.96) 50%,
+    color-mix(in srgb, var(--aec-card-sweep-color, #fff) 38%, transparent) 64%,
+    color-mix(in srgb, var(--aec-card-sweep-color, #fff) 12%, transparent) 82%,
+    transparent 100%) !important;
+  filter: blur(var(--aec-card-sweep-blur, 8px)) brightness(calc(var(--aec-card-sweep-brightness, .82) * 1.35)) !important;
+  mix-blend-mode: screen;
+  transform: translate3d(-155%, 0, 12px) skewX(-17deg);
+  animation: aec-home-card-face-sweep var(--aec-card-sweep-speed, 9s) cubic-bezier(.4,0,.2,1) infinite !important;
+}
+.aec-hero-track-card--no-sweep::after {
+  animation: none !important;
+  opacity: 0 !important;
+}
+.aec-hero-track-card > span {
+  position: relative;
+  z-index: 6;
+  transform-style: preserve-3d;
+}
+.aec-hero-track-card > span > .card-inner-tile {
+  transform: translateZ(8px);
+  border-radius: 18px !important;
+}
+.aec-hero-track-card .aec-hero-track-title {
+  position: relative;
+  z-index: 7;
+  transform: translateZ(14px);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.aec-hero-track-card--featured {
+  border-color: rgba(255,190,106,.98) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255,248,226,.60),
+    inset 0 -3px 0 rgba(92,30,5,.46),
+    0 3px 0 rgba(75,25,4,.96),
+    0 8px 0 rgba(35,12,3,.76),
+    0 18px 34px rgba(0,0,0,.46),
+    0 0 20px rgba(255,160,55,.20) !important;
+}
+.aec-hero-track-card:hover,
+.aec-hero-track-card:focus-visible {
+  transform: perspective(1100px) rotateX(var(--aec-card-tilt-x, 0deg)) rotateY(var(--aec-card-tilt-y, 0deg)) translateY(-6px) scale(1.02) !important;
+  border-color: rgba(255,255,255,.98) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.58),
+    inset 0 -3px 0 rgba(0,0,0,.40),
+    0 4px 0 rgba(4,12,28,.94),
+    0 10px 0 rgba(0,0,0,.48),
+    0 24px 40px rgba(0,0,0,.50),
+    0 0 26px rgba(255,155,65,.22) !important;
+}
+.aec-hero-track-card:hover::before,
+.aec-hero-track-card:focus-visible::before { opacity: 1 !important; }
+.aec-hero-track-card--featured::before {
+  background: conic-gradient(from var(--aec-hero-card-angle, 0deg),
+    rgba(255,248,226,.42), rgba(255,255,255,.98),
+    rgba(255,190,106,.78), rgba(249,115,22,.86),
+    rgba(255,248,226,.42)) !important;
+}
+@media (max-width: 639px) {
+  .aec-hero-track-card { border-width: 2px !important; border-radius: 17px !important; }
+  .aec-hero-track-card > span > .card-inner-tile { border-radius: 13px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-hero-track-card,
+  .aec-hero-track-card:hover,
+  .aec-hero-track-card:focus-visible {
+    transform: none !important;
+    transition: none !important;
+  }
+  .aec-hero-track-card::before,
+  .aec-hero-track-card::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+
+/* All homepage glass-card outlines use a truly even inset on all four sides.
+   This overrides the old asymmetric 1px 5px 5px 1px pseudo-border padding. */
+html body .aec-home-effects .aec-glass-card::before,
+html body .aec-home-effects .aec-program-card::before,
+html body .aec-home-effects .aec-course-card::before,
+html body .aec-home-effects .aec-notice-update-card::before,
+html body .aec-home-effects .aec-custom-home-section::before,
+html body .aec-home-effects .aec-glass-panel::before,
+html body .aec-home-effects .aec-magic-bento-card::before,
+html body .aec-home-effects .aec-classroom-feature-card::before,
+html body .aec-home-effects section [class*="rounded-2xl"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea)::before,
+html body .aec-home-effects section [class*="rounded-3xl"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea)::before,
+html body .aec-home-effects section [class*="rounded-[48px]"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea)::before {
+  inset: 0 !important;
+  box-sizing: border-box !important;
+  padding: 1.5px !important;
+  border-radius: inherit !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-home-effects .aec-glass-card,
+  .aec-home-effects .aec-program-card,
+  .aec-home-effects .aec-course-card,
+  .aec-home-effects .aec-notice-update-card,
+  .aec-home-effects .aec-custom-home-section,
+  .aec-home-effects .aec-glass-panel,
+  .aec-home-effects .aec-magic-bento-card,
+  .aec-home-effects .aec-classroom-feature-card {
+    transition: none !important;
+    transform: none !important;
+  }
+}
