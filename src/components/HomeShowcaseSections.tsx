@@ -828,7 +828,6 @@ export function HomeShowcaseSections({
         .aec-home-effects .aec-program-card::after,
         .aec-home-effects .aec-course-card::after,
         .aec-home-effects .aec-notice-update-card::after,
-        .aec-home-effects .aec-custom-home-section::after,
         .aec-home-effects .aec-magic-bento-card::after,
         .aec-home-effects .aec-classroom-feature-card::after {
           content: "";
