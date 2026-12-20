@@ -784,7 +784,7 @@ if (isEntrypoint) {
         console.log(
           `Alom's English Center service started`
         );
-        startLiveClassReminderScheduler();
+        if (process.env.NODE_ENV === 'production') startLiveClassReminderScheduler();
       });
     })
     .catch((err) => {
