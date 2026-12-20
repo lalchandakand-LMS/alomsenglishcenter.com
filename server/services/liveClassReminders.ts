@@ -52,6 +52,7 @@ async function sendReminderEmail(input: Parameters<ReminderMailer>[0]): Promise<
     throw new Error('Live-class reminder email is not configured.');
   }
   const title = escapeHtml(input.liveClass.title);
+  const subjectTitle = input.liveClass.title.replace(/[\\r\\n]+/g, ' ').slice(0, 120);
   const name = escapeHtml(input.name || (input.role === 'teacher' ? 'Teacher' : 'Learner'));
   const dateLabel = new Date(input.liveClass.scheduled_iso).toLocaleString('en-BD', {
     timeZone: 'Asia/Dhaka', dateStyle: 'full', timeStyle: 'short',
@@ -79,7 +80,7 @@ async function sendReminderEmail(input: Parameters<ReminderMailer>[0]): Promise<
     body: JSON.stringify({
       from: ENV.emailFrom,
       to: [input.email],
-      subject: `Class reminder: ${input.liveClass.title} starts in ${input.reminderMinutes} minutes`,
+      subject: `Class reminder: ${subjectTitle} starts in ${input.reminderMinutes} minutes`,
       html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#172033"><h2 style="color:#0e7490">Alom's English Center</h2><p>Hello ${name},</p><p>${roleCopy}</p><div style="padding:16px;border:1px solid #dbeafe;border-radius:12px;background:#f8fafc"><h3 style="margin:0 0 8px">${title}</h3><p style="margin:4px 0">Starts in <strong>${input.reminderMinutes} minutes</strong></p><p style="margin:4px 0">${escapeHtml(dateLabel)}</p><p style="margin:4px 0">Teacher: ${escapeHtml(input.liveClass.instructor_name || '')}</p><p style="margin:4px 0">Branch / Track: ${escapeHtml([input.liveClass.branch_name, input.liveClass.track].filter(Boolean).join(' · '))}</p>${safeMeetingLink ? `<p style="margin:16px 0 0"><a href="${escapeHtml(safeMeetingLink)}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#0891b2;color:#fff;text-decoration:none;font-weight:700">Join class</a></p>` : '<p style="margin:16px 0 0">Open your Student or Teacher Panel on the LMS to join the class.</p>'}</div><p style="margin-top:18px;color:#64748b;font-size:12px">This is an automatic reminder for a scheduled live class. If the schedule has changed, please check your LMS panel.</p></div>`,
       text: `Hello ${input.name || 'there'}, ${input.liveClass.title} starts in ${input.reminderMinutes} minutes on ${dateLabel}. Open your Alom's English Center LMS panel to join.`,
     }),
