@@ -170,6 +170,7 @@ export interface AdminAnalyticsSummary {
   totalPaymentTransactions: number;
   verifiedPaymentCount: number;
   verifiedRevenueBdt: number;
+  verifiedRevenueTodayBdt: number;
   pendingPaymentCount: number;
   pendingRevenueBdt: number;
   attendanceTotalToday: number;
