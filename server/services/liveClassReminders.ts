@@ -126,6 +126,72 @@ async function getRecipients(db: DatabaseAdapter, liveClass: ReminderClass): Pro
   return [...byEmail.values()];
 }
 
+type InAppRecipient = {
+  uid: string;
+  email: string;
+  display_name: string;
+  role: 'student' | 'guardian' | 'teacher';
+};
+
+async function getInAppRecipients(db: DatabaseAdapter, liveClass: ReminderClass): Promise<InAppRecipient[]> {
+  const [teacherRows, studentRows, guardianRows] = await Promise.all([
+    liveClass.instructor_id
+      ? db.all<InAppRecipient>(
+          "SELECT uid, email, display_name, 'teacher' AS role FROM users WHERE uid = ? AND role = 'teacher' AND active = 1",
+          [liveClass.instructor_id]
+        )
+      : Promise.resolve([] as InAppRecipient[]),
+    db.all<InAppRecipient>(
+      `SELECT DISTINCT u.uid, u.email, u.display_name, 'student' AS role
+       FROM live_class_bookings b
+       INNER JOIN users u ON u.uid = b.user_id
+       WHERE b.live_class_id = ? AND u.role = 'student' AND u.active = 1`,
+      [liveClass.id]
+    ),
+    db.all<InAppRecipient>(
+      `SELECT DISTINCT gu.uid, gu.email, gu.display_name, 'guardian' AS role
+       FROM live_class_bookings b
+       INNER JOIN guardian_reports gr ON gr.student_id = b.user_id
+       INNER JOIN users gu ON gu.role = 'guardian' AND gu.active = 1
+         AND (gu.uid = gr.guardian_id OR LOWER(gu.email) = LOWER(gr.guardian_email))
+       WHERE b.live_class_id = ?`,
+      [liveClass.id]
+    ),
+  ]);
+  const byUser = new Map<string, InAppRecipient>();
+  for (const recipient of [...teacherRows, ...studentRows, ...guardianRows]) {
+    const uid = String(recipient.uid || '').trim();
+    if (uid && !byUser.has(uid)) byUser.set(uid, { ...recipient, uid });
+  }
+  return [...byUser.values()];
+}
+
+async function createInAppReminderOnce(
+  db: DatabaseAdapter,
+  liveClass: ReminderClass,
+  recipient: InAppRecipient,
+  reminderMinutes: 10 | 30,
+  now: Date,
+): Promise<boolean> {
+  const scheduledIso = String(liveClass.scheduled_iso);
+  const dedupeKey = `live-class:${liveClass.id}:${scheduledIso}:${reminderMinutes}:${recipient.uid}`;
+  const targetView = recipient.role === 'guardian' ? 'guardian' : recipient.role === 'teacher' ? 'teacher' : 'my-learning';
+  const dateBn = new Date(scheduledIso).toLocaleString('bn-BD', { timeZone: 'Asia/Dhaka', dateStyle: 'medium', timeStyle: 'short' });
+  const dateEn = new Date(scheduledIso).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', dateStyle: 'medium', timeStyle: 'short' });
+  const messageBn = `“${liveClass.title}” লাইভ ক্লাস শুরু হতে ${reminderMinutes} মিনিট বাকি (${dateBn})। বিস্তারিত দেখতে আপনার ${recipient.role === 'guardian' ? 'Guardian Portal' : recipient.role === 'teacher' ? 'Teacher Panel' : 'Student Classroom'} খুলুন।`;
+  const messageEn = `“${liveClass.title}” starts in ${reminderMinutes} minutes (${dateEn}). Open your ${recipient.role === 'guardian' ? 'Guardian Portal' : recipient.role === 'teacher' ? 'Teacher Panel' : 'Student Classroom'} for details.`;
+  try {
+    await db.run(
+      'INSERT INTO user_notifications (id, user_id, related_id, related_schedule, reminder_type, title_bn, title_en, message_bn, message_en, target_view, dedupe_key, created_at, read_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)',
+      [`notif-${crypto.randomUUID()}`, recipient.uid, liveClass.id, scheduledIso, `live-class-${reminderMinutes}m`, 'লাইভ ক্লাসের রিমাইন্ডার', 'Live class reminder', messageBn, messageEn, targetView, dedupeKey, now.toISOString()]
+    );
+    return true;
+  } catch (error) {
+    if (isUniqueConstraintError(error)) return false;
+    throw error;
+  }
+}
+
 function isUniqueConstraintError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   return /unique constraint|duplicate entry|already exists/i.test(message);
@@ -195,10 +261,8 @@ async function deliverOnce(
 export async function runLiveClassReminderCycle(options: {
   db?: DatabaseAdapter;
   now?: Date;
-} = {}): Promise<{ classesScanned: number; emailsSent: number; skipped: 'email_not_configured' | null }> {
-  if (!testMailer && (!ENV.resendApiKey || !ENV.emailFrom)) {
-    return { classesScanned: 0, emailsSent: 0, skipped: 'email_not_configured' };
-  }
+} = {}): Promise<{ classesScanned: number; emailsSent: number; notificationsCreated: number; skipped: 'email_not_configured' | null }> {
+  const emailConfigured = Boolean(testMailer || (ENV.resendApiKey && ENV.emailFrom));
   const db = options.db || getDb();
   const now = options.now || new Date();
   const nowIso = now.toISOString();
@@ -213,6 +277,7 @@ export async function runLiveClassReminderCycle(options: {
     [nowIso, upperBound]
   );
   let emailsSent = 0;
+  let notificationsCreated = 0;
   for (const liveClass of classes) {
     const scheduledAt = Date.parse(liveClass.scheduled_iso);
     if (!Number.isFinite(scheduledAt)) continue;
@@ -223,21 +288,29 @@ export async function runLiveClassReminderCycle(options: {
         ? [30]
         : [];
     if (!reminderMinutes.length) continue;
-    const recipients = await getRecipients(db, liveClass);
+    const inAppRecipients = await getInAppRecipients(db, liveClass);
+    const emailRecipients = emailConfigured ? await getRecipients(db, liveClass) : [];
     for (const minutes of reminderMinutes) {
-      for (const recipient of recipients) {
+      for (const recipient of inAppRecipients) {
+        if (await createInAppReminderOnce(db, liveClass, recipient, minutes, now)) notificationsCreated += 1;
+      }
+      for (const recipient of emailRecipients) {
         if (await deliverOnce(db, liveClass, recipient, minutes, now)) emailsSent += 1;
       }
     }
   }
-  return { classesScanned: classes.length, emailsSent, skipped: null };
+  return {
+    classesScanned: classes.length,
+    emailsSent,
+    notificationsCreated,
+    skipped: emailConfigured ? null : 'email_not_configured',
+  };
 }
 
 export function startLiveClassReminderScheduler(): void {
   if (reminderTimer) return;
   if (!ENV.resendApiKey || !ENV.emailFrom) {
-    console.warn('[live-class-reminders] Resend is not configured; automatic email reminders are disabled.');
-    return;
+    console.warn('[live-class-reminders] Resend is not configured; in-app reminders will continue without email delivery.');
   }
   const run = () => {
     void runLiveClassReminderCycle().catch((error) => {
