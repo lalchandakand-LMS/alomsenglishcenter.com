@@ -752,4 +752,6 @@ test('final homepage card rules override legacy rim suppression and restore the 
   assert.match(finalCardRules, /border-width: 5px !important;/);
   assert.match(finalCardRules, /background-clip: padding-box, border-box !important;/);
   assert.match(finalCardRules, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(stylesheet, /translate3d\(0, 0, 12px\) skewX\(-16deg\)/);
+  assert.match(finalCardRules, /\.aec-hero-track-card::after\s*\{[\s\S]*?transform: translate3d\(0, 0, 12px\) skewX\(-16deg\) !important;/);
 });
