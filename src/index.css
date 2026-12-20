@@ -2995,13 +2995,6 @@ h4,
 @media(max-width:639px) {
 }
 @media(prefers-reduced-motion:reduce) {
-}/* Keep the supplied 3.2s hover sweep from being overridden by the shared 6.4s !important cadence. */
-@media (prefers-reduced-motion: no-preference){
-  .aec-hero-track-card:not(.aec-hero-track-card--no-sweep):hover::after {
-    animation-duration: 3.2s !important;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
 }
 
 
