@@ -1566,6 +1566,7 @@ test('4b. Students cannot self-mark attendance; staff attendance is registered a
   assert.ok(course?.title, 'Expected the seeded IELTS course');
 
   const sessionDate = new Date().toISOString().slice(0, 10);
+  await db.run("UPDATE enrollments SET status = 'active' WHERE user_id = ? AND course_id = ?", [studentUid, 'ielts-band-8-mastery']);
   const hybridAttendance = await apiJson('/api/branch/attendance', {
     method: 'POST', token: adminToken,
     body: { studentEmail: 'nabila.student@example.com', courseTitle: course.title, sessionDate, mode: 'hybrid', status: 'present' },
