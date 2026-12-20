@@ -62,6 +62,9 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
   const [workspaceActionBusy, setWorkspaceActionBusy] = useState<string | null>(null);
   const [replyOpenTicketId, setReplyOpenTicketId] = useState<string | null>(null);
   const [supportReplyDrafts, setSupportReplyDrafts] = useState<Record<string, string>>({});
+  const [attendanceOptions, setAttendanceOptions] = useState<{ students: Array<{ uid: string; email: string; displayName: string; phone: string; courses: Array<{ id: string; title: string }> }>; total: number; truncated: boolean }>({ students: [], total: 0, truncated: false });
+  const [attendanceOptionsLoading, setAttendanceOptionsLoading] = useState(false);
+  const [attendanceOptionsError, setAttendanceOptionsError] = useState('');
   const [attendanceForm, setAttendanceForm] = useState({
     studentEmail: '',
     courseTitle: '',
@@ -93,6 +96,10 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     if (permissions.has('admissions.read') || permissions.has('admissions.review')) tasks.push(apiClient.getEmployeeAdmissions().then((r) => { if (active) setWorkspace((v) => ({ ...v, admissions: r.applications })); }));
     if (permissions.has('payments.read') || permissions.has('payments.verify')) tasks.push(apiClient.getEmployeePayments().then((r) => { if (active) setWorkspace((v) => ({ ...v, payments: r.payments })); }));
     if (permissions.has('attendance.read') || permissions.has('attendance.manage')) tasks.push(apiClient.getEmployeeAttendance().then((r) => { if (active) setWorkspace((v) => ({ ...v, attendance: r.attendance })); }));
+    if (permissions.has('attendance.manage')) {
+      setAttendanceOptionsLoading(true);
+      tasks.push(apiClient.getEmployeeAttendanceOptions().then((r) => { if (active) setAttendanceOptions(r); }).catch((err) => { if (active) setAttendanceOptionsError(err instanceof Error ? err.message : 'Attendance roster could not be loaded.'); }).finally(() => { if (active) setAttendanceOptionsLoading(false); }));
+    }
     if (permissions.has('courses.read') || permissions.has('courses.manage')) tasks.push(apiClient.getEmployeeCourses().then((r) => { if (active) setWorkspace((v) => ({ ...v, courses: r.courses })); }));
     if (permissions.has('live_classes.read') || permissions.has('live_classes.manage')) tasks.push(apiClient.getEmployeeLiveClasses().then((r) => { if (active) setWorkspace((v) => ({ ...v, liveClasses: r.liveClasses })); }));
     if (permissions.has('branches.read')) tasks.push(apiClient.getEmployeeBranch().then((r) => { if (active) setWorkspace((v) => ({ ...v, branch: r.branch })); }));
@@ -104,6 +111,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     return () => { active = false; };
   }, [profile]);
   const bn = lang === 'bn';
+  const selectedAttendanceStudent = attendanceOptions.students.find((student) => student.email === attendanceForm.studentEmail);
   const reviewAdmission = async (id: string, status: 'pending' | 'rejected') => {
     const note = window.prompt(bn ? 'যাচাই নোট (ঐচ্ছিক)' : 'Review note (optional)', '');
     if (note === null) return;
@@ -161,6 +169,10 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
   };
   const createAttendance = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!selectedAttendanceStudent || !selectedAttendanceStudent.courses.some((course) => course.title === attendanceForm.courseTitle)) {
+      setWorkspaceError(bn ? 'তালিকা থেকে শিক্ষার্থী ও তার ভর্তি থাকা কোর্স নির্বাচন করুন।' : 'Select a student and one of their enrolled courses from the lists.');
+      return;
+    }
     setWorkspaceActionBusy('new-attendance');
     setWorkspaceError('');
     try {
@@ -350,12 +362,20 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
             {profile?.permissions.includes('attendance.manage') && (
               <form onSubmit={createAttendance} className="mt-4 grid gap-3 rounded-2xl border border-orange-400/15 bg-slate-500/5 p-4 sm:grid-cols-2">
                 <label className="grid gap-1 text-xs font-semibold">
-                  {bn ? 'শিক্ষার্থীর ইমেইল' : 'Student email'}
-                  <input required type="email" maxLength={191} value={attendanceForm.studentEmail} onChange={(event) => setAttendanceForm((current) => ({ ...current, studentEmail: event.target.value }))} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm" />
+                  {bn ? 'শিক্ষার্থী নির্বাচন' : 'Select student'}
+                  <select required value={attendanceForm.studentEmail} onChange={(event) => setAttendanceForm((current) => ({ ...current, studentEmail: event.target.value, courseTitle: '' }))} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm">
+                    <option value="">{attendanceOptionsLoading ? (bn ? 'লোড হচ্ছে…' : 'Loading…') : (bn ? 'শিক্ষার্থী বাছাই করুন' : 'Choose a student')}</option>
+                    {attendanceOptions.students.map((student) => <option key={student.uid} value={student.email}>{student.displayName} · {student.email}</option>)}
+                  </select>
+                  {attendanceOptionsError && <span className="text-[11px] font-normal text-rose-500">{attendanceOptionsError}</span>}
+                  {attendanceOptions.truncated && <span className="text-[11px] font-normal text-amber-500">{bn ? 'প্রথম ৫০০ জন ভর্তি-যোগ্য শিক্ষার্থী দেখানো হচ্ছে। Admin-এর কাছে সম্পূর্ণ তালিকা চাইতে পারেন।' : 'Showing the first 500 eligible students. Ask the Admin for the full roster.'}</span>}
                 </label>
                 <label className="grid gap-1 text-xs font-semibold">
-                  {bn ? 'কোর্সের নাম' : 'Course title'}
-                  <input required maxLength={191} value={attendanceForm.courseTitle} onChange={(event) => setAttendanceForm((current) => ({ ...current, courseTitle: event.target.value }))} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm" />
+                  {bn ? 'ভর্তি থাকা কোর্স নির্বাচন' : 'Select enrolled course'}
+                  <select required disabled={!selectedAttendanceStudent || selectedAttendanceStudent.courses.length === 0} value={attendanceForm.courseTitle} onChange={(event) => setAttendanceForm((current) => ({ ...current, courseTitle: event.target.value }))} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm disabled:opacity-50">
+                    <option value="">{selectedAttendanceStudent ? (bn ? 'কোর্স বাছাই করুন' : 'Choose a course') : (bn ? 'আগে শিক্ষার্থী নির্বাচন করুন' : 'Select a student first')}</option>
+                    {(selectedAttendanceStudent?.courses || []).map((course) => <option key={course.id} value={course.title}>{course.title}</option>)}
+                  </select>
                 </label>
                 <label className="grid gap-1 text-xs font-semibold">
                   {bn ? 'ক্লাসের তারিখ' : 'Session date'}
@@ -377,7 +397,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
                   </select>
                 </label>
                 <div className="flex items-end">
-                  <button type="submit" disabled={workspaceActionBusy === 'new-attendance'} className="h-10 rounded-lg bg-orange-500 px-4 text-sm font-bold text-white disabled:opacity-50">
+                  <button type="submit" disabled={workspaceActionBusy === 'new-attendance' || !attendanceForm.studentEmail || !attendanceForm.courseTitle || attendanceOptionsLoading} className="h-10 rounded-lg bg-orange-500 px-4 text-sm font-bold text-white disabled:opacity-50">
                     {workspaceActionBusy === 'new-attendance' ? (bn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : (bn ? 'উপস্থিতি সংরক্ষণ' : 'Record attendance')}
                   </button>
                 </div>
