@@ -223,12 +223,30 @@ function TeacherTabContent({
   const currentAttendanceCourseId = recordableCourses.some((course) => course.id === attendanceForm.courseId)
     ? attendanceForm.courseId
     : recordableCourses[0]?.id || '';
+  const [attendanceOptions, setAttendanceOptions] = useState<{ students: Array<{ uid: string; email: string; displayName: string; courses: Array<{ id: string; title: string }> }>; total: number; truncated: boolean }>({ students: [], total: 0, truncated: false });
+  const [attendanceOptionsLoading, setAttendanceOptionsLoading] = useState(false);
+  const [attendanceOptionsError, setAttendanceOptionsError] = useState('');
+  useEffect(() => {
+    if (tab !== 'attendance') return;
+    let active = true;
+    setAttendanceOptionsLoading(true);
+    apiClient.getBranchAttendanceOptions()
+      .then((result) => { if (active) setAttendanceOptions(result); })
+      .catch((error: unknown) => { if (active) setAttendanceOptionsError(error instanceof Error ? error.message : 'Attendance roster could not be loaded.'); })
+      .finally(() => { if (active) setAttendanceOptionsLoading(false); });
+    return () => { active = false; };
+  }, [tab, user.uid, user.role]);
+  const eligibleAttendanceStudents = attendanceOptions.students.filter((student) => student.courses.some((course) => course.id === currentAttendanceCourseId));
 
   const handleRecordAttendance = async (e: React.FormEvent) => {
     e.preventDefault();
     const selectedCourse = recordableCourses.find((course) => course.id === currentAttendanceCourseId);
     if (!selectedCourse) {
       setErrMsg('No assigned course is available for attendance marking.');
+      return;
+    }
+    if (!eligibleAttendanceStudents.some((student) => student.email === attendanceForm.studentEmail)) {
+      setErrMsg('Select an enrolled student from the list for this course.');
       return;
     }
     setNotice(null);
@@ -952,18 +970,22 @@ function TeacherTabContent({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form onSubmit={handleRecordAttendance} className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
             <h2 className="text-sm font-extrabold">Record Student Attendance</h2>
-            <input
+            <select
               required
-              type="email"
-              placeholder="Registered student email *"
               value={attendanceForm.studentEmail}
               onChange={(e) => setAttendanceForm({ ...attendanceForm, studentEmail: e.target.value })}
-              className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-            />
+              disabled={attendanceOptionsLoading || !currentAttendanceCourseId}
+              className={`w-full h-9 px-3 rounded-lg border ${inputCls} disabled:opacity-50`}
+            >
+              <option value="">{attendanceOptionsLoading ? 'Loading enrolled students…' : 'Select an enrolled student *'}</option>
+              {eligibleAttendanceStudents.map((student) => <option key={student.uid} value={student.email}>{student.displayName} · {student.email}</option>)}
+            </select>
+            {attendanceOptionsError && <p role="alert" className="text-[11px] text-rose-500">{attendanceOptionsError}</p>}
+            {attendanceOptions.truncated && <p className="text-[11px] text-amber-500">Showing the first 500 eligible students.</p>}
             <select
               required
               value={currentAttendanceCourseId}
-              onChange={(e) => setAttendanceForm({ ...attendanceForm, courseId: e.target.value })}
+              onChange={(e) => setAttendanceForm({ ...attendanceForm, courseId: e.target.value, studentEmail: '' })}
               className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
             >
               {recordableCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
@@ -986,7 +1008,7 @@ function TeacherTabContent({
                 <option value="absent">Absent</option>
               </select>
             </div>
-            <button type="submit" disabled={recordableCourses.length === 0} className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold disabled:opacity-50">
+            <button type="submit" disabled={recordableCourses.length === 0 || !attendanceForm.studentEmail || attendanceOptionsLoading} className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold disabled:opacity-50">
               Save Attendance
             </button>
             {recordableCourses.length === 0 && <p className={mutedText}>No course is assigned to this teacher account yet.</p>}
