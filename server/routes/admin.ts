@@ -782,7 +782,7 @@ adminRouter.get('/admission-applications', requireAdminPin, async (req: Authenti
         reviewedAt: String(a.reviewed_at || ''), linkedUserId: String(a.linked_user_id || ''),
         enrollmentId: String(a.enrollment_id || ''), createdAt: String(a.created_at), updatedAt: String(a.updated_at),
       })),
-      page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit), summary,
+      page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit),
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to load admission applications.';
@@ -892,7 +892,7 @@ adminRouter.get('/attendance', requireAdminPin, async (req: AuthenticatedRequest
         status: String(row.status || 'absent'), recordedBy: String(row.recorded_by || ''),
         createdAt: String(row.created_at || ''),
       })),
-      page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit),
+      page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit), summary,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to load attendance records.';
