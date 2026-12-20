@@ -1224,6 +1224,45 @@ function AdminOperationsPanels({
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const [attendanceStudentEmail, setAttendanceStudentEmail] = useState('');
   const [attendanceCourseId, setAttendanceCourseId] = useState('');
+  const [attendanceEntryMode, setAttendanceEntryMode] = useState<'single' | 'bulk'>('single');
+  const [bulkCourseId, setBulkCourseId] = useState('');
+  const [bulkSessionDate, setBulkSessionDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [bulkAttendanceMode, setBulkAttendanceMode] = useState<'online' | 'offline'>('online');
+  const [bulkRoster, setBulkRoster] = useState<Array<{ uid: string; email: string; displayName: string; branchName: string }>>([]);
+  const [bulkAttendanceStatuses, setBulkAttendanceStatuses] = useState<Record<string, 'present' | 'late' | 'absent' | ''>>({});
+  const [bulkRosterTotal, setBulkRosterTotal] = useState(0);
+  const [bulkRosterTruncated, setBulkRosterTruncated] = useState(false);
+  const [bulkRosterLoading, setBulkRosterLoading] = useState(false);
+  const [bulkRosterError, setBulkRosterError] = useState<string | null>(null);
+  const [bulkAttendanceSaving, setBulkAttendanceSaving] = useState(false);
+  const [bulkAttendanceMessage, setBulkAttendanceMessage] = useState<string | null>(null);
+  const loadBulkAttendanceRoster = useCallback(async (courseId: string) => {
+    setBulkCourseId(courseId); setBulkRoster([]); setBulkAttendanceStatuses({}); setBulkRosterTotal(0); setBulkRosterTruncated(false); setBulkRosterError(null); setBulkAttendanceMessage(null);
+    if (!courseId) return;
+    setBulkRosterLoading(true);
+    try { const result = await adminApi.getAdminAttendanceRoster(courseId); setBulkRoster(result.students); setBulkRosterTotal(result.total); setBulkRosterTruncated(result.truncated); }
+    catch (error) { setBulkRosterError(error instanceof Error ? error.message : 'Unable to load enrolled students.'); }
+    finally { setBulkRosterLoading(false); }
+  }, [adminApi]);
+  const saveBulkAttendance = async () => {
+    const course = courses.find((item) => item.id === bulkCourseId && !item.trashed);
+    if (!course) { setBulkRosterError('Select a course first.'); return; }
+    const selected = bulkRoster.filter((student) => Boolean(bulkAttendanceStatuses[student.uid]));
+    if (!selected.length) { setBulkRosterError('Choose a status for at least one student.'); return; }
+    setBulkAttendanceSaving(true); setBulkRosterError(null); setBulkAttendanceMessage(null);
+    let saved = 0; const failed: string[] = [];
+    try {
+      for (let offset = 0; offset < selected.length; offset += 8) {
+        const chunk = selected.slice(offset, offset + 8);
+        const results = await Promise.allSettled(chunk.map((student) => adminApi.recordAttendance({ studentEmail: student.email, courseTitle: course.title, sessionDate: bulkSessionDate, mode: bulkAttendanceMode, status: bulkAttendanceStatuses[student.uid] as 'present' | 'late' | 'absent' })));
+        results.forEach((result, index) => { if (result.status === 'fulfilled') saved += 1; else failed.push(chunk[index].displayName || chunk[index].email); });
+      }
+      setBulkAttendanceMessage('Saved ' + saved + ' of ' + selected.length + ' attendance records.' + (failed.length ? ' Failed: ' + failed.join(', ') + '.' : ''));
+      if (saved > 0) await onReload();
+      if (failed.length === 0) setBulkAttendanceStatuses({});
+    } catch (error) { setBulkRosterError(error instanceof Error ? error.message : 'Unable to save class attendance.'); }
+    finally { setBulkAttendanceSaving(false); }
+  };
   const [courseOptionSearch, setCourseOptionSearch] = useState('');
   const [courseOptions, setBatchCourseOptions] = useState<Array<{ id: string; title: string; category: string; published: boolean }> | null>(null);
   const [courseOptionsLoading, setBatchCourseOptionsLoading] = useState(false);
