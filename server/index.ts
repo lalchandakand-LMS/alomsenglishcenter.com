@@ -60,6 +60,8 @@ export function resolveCategorySeo(
 
 export interface SeoMetadataInput {
   title: string;
+  /** Optional social-card title; document title remains Admin-configurable. */
+  socialTitle?: string;
   description: string;
   canonicalUrl: string;
   imageUrl: string;
@@ -91,6 +93,7 @@ export function injectSeoMetadata(html: string, input: SeoMetadataInput): string
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const title = input.title.trim();
+  const socialTitle = input.socialTitle?.trim() || title;
   const description = input.description.trim();
   const robots = input.robots || 'index, follow';
   const googleSiteVerification = input.googleSiteVerification?.trim();
@@ -100,12 +103,12 @@ export function injectSeoMetadata(html: string, input: SeoMetadataInput): string
     ...(googleSiteVerification ? ['<meta name="google-site-verification" content="' + escapeHtml(googleSiteVerification) + '">'] : []),
     '<link rel="canonical" href="' + escapeHtml(input.canonicalUrl) + '">',
     '<meta property="og:type" content="' + (input.openGraphType || 'website') + '">',
-    '<meta property="og:title" content="' + escapeHtml(title) + '">',
+    '<meta property="og:title" content="' + escapeHtml(socialTitle) + '">',
     '<meta property="og:description" content="' + escapeHtml(description) + '">',
     '<meta property="og:url" content="' + escapeHtml(input.canonicalUrl) + '">',
     '<meta property="og:image" content="' + escapeHtml(input.imageUrl) + '">',
     '<meta name="twitter:card" content="summary_large_image">',
-    '<meta name="twitter:title" content="' + escapeHtml(title) + '">',
+    '<meta name="twitter:title" content="' + escapeHtml(socialTitle) + '">',
     '<meta name="twitter:description" content="' + escapeHtml(description) + '">',
     '<meta name="twitter:image" content="' + escapeHtml(input.imageUrl) + '">',
     '<script id="aec-page-seo-schema" type="application/ld+json">' + JSON.stringify(input.schema).replace(/</g, '\\u003c') + '</script>',
@@ -512,7 +515,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
               ...(mapsUrl ? { hasMap: mapsUrl } : {}),
               ...(sameAs.length ? { sameAs } : {}),
             };
-            html = injectSeoMetadata(html, { title, description, canonicalUrl: publicSiteUrl + '/', imageUrl, schema, googleSiteVerification: seo?.googleSearchConsoleVerification });
+            html = injectSeoMetadata(html, { title, socialTitle: 'Aloms English Center', description, canonicalUrl: publicSiteUrl + '/', imageUrl, schema, googleSiteVerification: seo?.googleSearchConsoleVerification });
           }
           const landingPages: Record<string, { key: string; title: string; description: string }> = {
             '/programs/class-5-8': { key: 'landing-class', title: 'Class 5–8 English Programs', description: 'Explore structured English learning programs for classes 5–8 at Alom’s English Center in Bangladesh.' },
