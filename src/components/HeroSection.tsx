@@ -252,7 +252,7 @@ export function HeroSection({
               enabled: settings.heroTypographyAnimation?.enabled !== false,
               headlineEnabled: settings.heroTypographyAnimation?.headlineEnabled !== false,
               subheadlineEnabled: settings.heroTypographyAnimation?.subheadlineEnabled !== false,
-              durationMs: Math.min(1800, Math.max(120, settings.heroTypographyAnimation?.durationMs ?? 620)),
+              durationMs: Math.min(1800, Math.max(120, settings.heroTypographyAnimation?.durationMs ?? 640)),
               staggerMs: Math.min(120, Math.max(0, settings.heroTypographyAnimation?.staggerMs ?? 24)),
               riseDistancePx: Math.min(80, Math.max(0, settings.heroTypographyAnimation?.riseDistancePx ?? 22)),
               headlineColorStart: settings.heroTypographyAnimation?.headlineColorStart ?? '#FFFFFF',
@@ -425,7 +425,7 @@ export function HeroSection({
                     aria-label={lang === 'bn' ? `${track.titleBn} কোর্সে ভর্তি হতে ক্লিক করুন` : `Click to enroll in ${track.titleEn}`}
                     title={lang === 'bn' ? 'ভর্তি হতে ক্লিক করুন' : 'Click to enroll'}
                     onClick={() => onNavigateCategory ? onNavigateCategory(track.category) : onSelectCategory(track.category)}
-                    className={`aec-admission-card-badge mt-2 inline-flex max-w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-red-200/90 bg-red-600 px-4 py-2 text-[12px] font-extrabold leading-[1.3] tracking-[0.01em] text-white shadow-[0_0_16px_rgba(239,38,38,.62)] transition duration-200 hover:scale-105 hover:bg-red-500 hover:shadow-[0_0_22px_rgba(239,38,38,.82)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 active:scale-95 sm:px-5 sm:text-[13px] ${heroLightSweepEnabled ? "" : "aec-admission-card-badge--no-sweep"}`}
+                    className={`aec-admission-card-badge ${heroLightSweepEnabled ? "" : "aec-admission-card-badge--no-sweep"}`}
                     style={{ "--aec-card-sweep-speed": `${cardLightSweepSpeed}s`, "--aec-card-sweep-brightness": String(cardLightSweepBrightness), "--aec-card-sweep-color": cardLightSweepColor, "--aec-card-sweep-blur": cardLightSweepBlur, "--aec-card-sweep-width": cardLightSweepWidth } as CSSProperties}
                   >
                     <span className="aec-admission-badge-content badge-glass-glow relative inline-flex h-16 w-[166px] max-w-full items-center justify-center">
