@@ -1225,7 +1225,7 @@ portalsRouter.get(
       const mode = typeof req.query.mode === 'string' ? req.query.mode : 'all';
       const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate : '';
       const toDate = typeof req.query.toDate === 'string' ? req.query.toDate : '';
-      const isDate = (value: string) => !value || (/^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(new Date(value + 'T00:00:00.000Z').getTime()) && new Date(value + 'T00:00:00.000Z').toISOString().slice(0, 10) === value);
+      const isDate = (value: string) => !value || (/^\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(new Date(value + 'T00:00:00.000Z').getTime()) && new Date(value + 'T00:00:00.000Z').toISOString().slice(0, 10) === value);
       if (!['all', 'present', 'late', 'absent'].includes(status) || !['all', 'online', 'offline'].includes(mode) || !isDate(fromDate) || !isDate(toDate) || (fromDate && toDate && fromDate > toDate)) {
         res.status(400).json({ error: 'Attendance filters contain an invalid status, mode or date range.' });
         return;
@@ -1291,7 +1291,7 @@ portalsRouter.patch(
       const body = req.body as { sessionDate?: string; mode?: 'online' | 'offline'; status?: 'present' | 'late' | 'absent' };
       const sessionDate = String(body.sessionDate || '');
       const parsedDate = new Date(sessionDate + 'T00:00:00.000Z');
-      const validDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(sessionDate) && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === sessionDate;
+      const validDate = /^\d{4}-\\d{2}-\\d{2}$/.test(sessionDate) && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === sessionDate;
       if (!validDate || !['online', 'offline'].includes(String(body.mode)) || !['present', 'late', 'absent'].includes(String(body.status))) {
         res.status(400).json({ error: 'Valid session date, mode and attendance status are required.' });
         return;
