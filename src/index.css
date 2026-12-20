@@ -4559,3 +4559,24 @@ h1, h2, h3, h4, .font-display {
     transition: none !important;
   }
 }
+
+
+/* Final shared sweep cadence and non-rotating hollow glass rim. */
+.aec-hero-track-card::before {
+  animation: none !important;
+  opacity: 1 !important;
+}
+.aec-hero-track-card::after,
+.aec-home-effects .aec-glass-sweep::after,
+.aec-home-effects .aec-glass-card::after,
+.aec-home-effects .aec-program-card::after,
+.aec-home-effects .aec-course-card::after,
+.aec-home-effects .aec-notice-update-card::after {
+  animation-name: aec-unified-home-card-sweep !important;
+  animation-duration: 6.4s !important;
+  animation-timing-function: linear !important;
+  animation-delay: calc(var(--aec-home-card-index, 0) * .72s) !important;
+}
+.aec-admission-card-badge {
+  font-family: "Hind Siliguri", sans-serif;
+}
