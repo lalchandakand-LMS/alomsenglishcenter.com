@@ -800,7 +800,7 @@ export const apiClient = {
   getGuardianOverview: () =>
     request<{ reports: GuardianReport[] }>('/api/guardian/overview').then((r) => r.reports),
 
-  getGuardianWorkspace: (pagination: { attendancePage?: number; paymentPage?: number } = {}) =>
+  getGuardianWorkspace: (pagination: { attendancePage?: number; paymentPage?: number; studentId?: string } = {}) =>
     request<{
       attendance: Array<Pick<AttendanceRecord, 'id' | 'studentId' | 'studentName' | 'studentEmail' | 'branchName' | 'courseTitle' | 'sessionDate' | 'mode' | 'status' | 'createdAt'>>;
       payments: PaymentTransaction[];
@@ -815,7 +815,7 @@ export const apiClient = {
       attendancePage: number;
       paymentPage: number;
       pageSize: number;
-    }>(`/api/guardian/workspace?attendancePage=${Math.max(1, pagination.attendancePage || 1)}&paymentPage=${Math.max(1, pagination.paymentPage || 1)}`),
+    }>(`/api/guardian/workspace?attendancePage=${Math.max(1, pagination.attendancePage || 1)}&paymentPage=${Math.max(1, pagination.paymentPage || 1)}&studentId=${encodeURIComponent(pagination.studentId || '')}`),
 
   // Media Library & Uploads
   getMediaLibrary: () =>
