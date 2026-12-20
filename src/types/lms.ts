@@ -173,6 +173,8 @@ export interface AdminAnalyticsSummary {
   verifiedRevenueTodayBdt: number;
   pendingPaymentCount: number;
   pendingRevenueBdt: number;
+  rejectedPaymentCount: number;
+  paymentGatewayBreakdown: Array<{ gateway: string; count: number; amountBdt: number }>;
   attendanceTotalToday: number;
   attendancePresentToday: number;
   attendanceLateToday: number;
@@ -181,6 +183,8 @@ export interface AdminAnalyticsSummary {
   totalAttendanceRecords: number;
   totalAdmissionApplications: number;
   pendingAdmissionApplications: number;
+  approvedAdmissionApplications: number;
+  rejectedAdmissionApplications: number;
   revenueByCategory: Array<{ category: string; revenueBdt: number; count: number }>;
 }
 
