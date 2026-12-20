@@ -651,3 +651,19 @@ test('hero slide schedules are enforced consistently using the local calendar da
   const visible = getVisibleHeroSlides(slides, new Date(2026, 11, 16, 12));
   assert.deepEqual(visible.map((slide) => slide.id), ['current', 'always']);
 });
+
+
+test('homepage learning-card titles wrap safely for long Admin-authored bilingual copy', () => {
+  const heroSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/HeroSection.tsx'),
+    'utf8'
+  );
+  const stylesheet = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/index.css'),
+    'utf8'
+  );
+  assert.match(heroSource, /data-testid="hero-category-cards"[\s\S]*?grid-cols-2[\s\S]*?lg:grid-cols-6/);
+  assert.match(heroSource, /aec-hero-track-title/);
+  assert.match(stylesheet, /\.aec-hero-track-card > \.aec-hero-track-title[\s\S]*?overflow-wrap: anywhere;[\s\S]*?word-break: normal;[\s\S]*?hyphens: auto;/);
+  assert.match(stylesheet, /@media \(max-width: 359px\)[\s\S]*?font-size: 12px !important;/);
+});
