@@ -392,6 +392,15 @@ export function AdminWebsiteCmsTab({
     ...(draft.statsCounters || {}),
   };
 
+  const admission = {
+    ...SEED_SITE_SETTINGS.admissionBanner!,
+    ...(draft.admissionBanner || {}),
+  };
+  const updateAdmission = (patch: Partial<NonNullable<SiteSettings['admissionBanner']>>) => setDraft((prev) => ({
+    ...prev,
+    admissionBanner: { ...SEED_SITE_SETTINGS.admissionBanner!, ...(prev.admissionBanner || {}), ...patch },
+  }));
+
   const loadingConfig = {
     enabled: true,
     logoUrl: draft.logoUrl || '/aec-logo.png',
@@ -1775,6 +1784,40 @@ export function AdminWebsiteCmsTab({
           </div>
 
 
+
+          <section className={`rounded-xl p-4 border space-y-4 ${subPanelCls}`} data-testid="admin-admission-banner-crud">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-bold">Homepage Admission Banner — Content Manager</p>
+                <p className={`mt-1 text-[11px] ${mutedText}`}>Create, edit, publish, hide or remove the admission call-to-action section below the homepage testimonials.</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => setDraft((prev) => ({ ...prev, admissionBanner: { ...SEED_SITE_SETTINGS.admissionBanner!, enabled: true } }))} className="rounded-lg border border-emerald-500/30 px-3 py-2 text-[11px] font-bold text-emerald-400">Create / Restore Banner</button>
+                <button type="button" onClick={() => {
+                  if (!window.confirm('Remove the homepage admission banner content? You can restore the default banner later.')) return;
+                  updateAdmission({ enabled: false, badgeBn: '', badgeEn: '', headlineBn: '', headlineEn: '', subBn: '', subEn: '', ctaBn: '', ctaEn: '', imageUrl: '' });
+                }} className="rounded-lg border border-rose-500/30 px-3 py-2 text-[11px] font-bold text-rose-400">Remove Banner</button>
+              </div>
+            </div>
+            <label className="flex items-center justify-between gap-3 rounded-lg border border-white/10 px-3 py-2">
+              <span className="text-xs font-semibold">Show admission banner on homepage</span>
+              <input type="checkbox" checked={admission.enabled !== false} onChange={(e) => updateAdmission({ enabled: e.target.checked })} className="h-4 w-4 accent-orange-500" />
+            </label>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <label className="space-y-1"><span className="block text-xs font-semibold">Badge (Bangla)</span><input value={admission.badgeBn || ''} onChange={(e) => updateAdmission({ badgeBn: e.target.value })} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+              <label className="space-y-1"><span className="block text-xs font-semibold">Badge (English)</span><input value={admission.badgeEn || ''} onChange={(e) => updateAdmission({ badgeEn: e.target.value })} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+              <label className="space-y-1"><span className="block text-xs font-semibold">Headline (Bangla)</span><input value={admission.headlineBn || ''} onChange={(e) => updateAdmission({ headlineBn: e.target.value })} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+              <label className="space-y-1"><span className="block text-xs font-semibold">Headline (English)</span><input value={admission.headlineEn || ''} onChange={(e) => updateAdmission({ headlineEn: e.target.value })} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+              <label className="space-y-1"><span className="block text-xs font-semibold">Description (Bangla)</span><textarea rows={3} value={admission.subBn || ''} onChange={(e) => updateAdmission({ subBn: e.target.value })} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+              <label className="space-y-1"><span className="block text-xs font-semibold">Description (English)</span><textarea rows={3} value={admission.subEn || ''} onChange={(e) => updateAdmission({ subEn: e.target.value })} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+              <label className="space-y-1"><span className="block text-xs font-semibold">Button (Bangla)</span><input value={admission.ctaBn || ''} onChange={(e) => updateAdmission({ ctaBn: e.target.value })} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+              <label className="space-y-1"><span className="block text-xs font-semibold">Button (English)</span><input value={admission.ctaEn || ''} onChange={(e) => updateAdmission({ ctaEn: e.target.value })} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+            </div>
+            <ImagePickerField label="Admission banner image" value={admission.imageUrl || ''} onChange={(imageUrl) => updateAdmission({ imageUrl })} isDark={isDark} folder="homepage-admission" />
+            <div className="flex justify-end">
+              <button type="button" disabled={saving} onClick={() => void onSaveSettings({ admissionBanner: admission })} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white disabled:opacity-50"><Save className="mr-1 inline h-4 w-4" />{saving ? 'Saving...' : 'Save Admission Banner'}</button>
+            </div>
+          </section>
 
           <div className={`rounded-xl p-4 border space-y-3 ${subPanelCls}`}>
             <p className="font-bold">Impact Counter Metrics</p>
