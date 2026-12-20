@@ -258,7 +258,7 @@ export const apiClient = {
     ),
 
   getNotifications: (lang: 'bn' | 'en' = 'bn') =>
-    request<{ notifications: AppNotification[] }>(`/api/notifications?lang=${lang}`).then((r) => r.notifications),
+    request<{ notifications: Array<Omit<AppNotification, 'targetView'> & { targetView?: string }> }>(`/api/notifications?lang=${lang}`).then((r) => r.notifications.map((item) => ({ ...item, targetView: item.targetView as AppView | undefined }))),
 
   markNotificationRead: (id: string) => {
     const notificationId = id.startsWith('live-reminder-') ? id.slice('live-reminder-'.length) : id;
