@@ -828,3 +828,30 @@ test('Guardian attendance and payment history use independent server-side pagina
   assert.doesNotMatch(portalRoutes, /attendance_records WHERE student_id IN \(\$\{placeholders\}\)[^\n]*LIMIT 200/);
   assert.doesNotMatch(portalRoutes, /payment_transactions WHERE user_id IN \(\$\{placeholders\}\)[^\n]*LIMIT 200/);
 });
+
+
+test('Branch Manager class scheduling uses branch-scoped APIs and a dedicated bilingual workspace', () => {
+  const portalRoutes = fs.readFileSync(path.resolve(process.cwd(), 'server/routes/teacherAndPortals.ts'), 'utf8');
+  const apiClient = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/apiClient.ts'), 'utf8');
+  const branchPanel = fs.readFileSync(path.resolve(process.cwd(), 'src/components/BranchManagerPanelView.tsx'), 'utf8');
+  const scheduleUi = fs.readFileSync(path.resolve(process.cwd(), 'src/components/BranchLiveClassScheduleManager.tsx'), 'utf8');
+
+  assert.match(portalRoutes, /'\/branch\/live-classes'[\s\S]*?requireRole\('branch_manager', 'admin'\)/);
+  assert.match(portalRoutes, /'\/branch\/live-classes\/options'[\s\S]*?requireRole\('branch_manager', 'admin'\)/);
+  assert.match(portalRoutes, /WHERE branch_id = \? ORDER BY scheduled_iso DESC/);
+  assert.match(portalRoutes, /String\(teacher\.branch_id \|\| ''\) !== branchId/);
+  assert.match(portalRoutes, /current\.branch_id \|\| ''\) !== branchId/);
+  assert.match(portalRoutes, /UPDATE live_classes SET active = \? WHERE id = \? AND branch_id = \?/);
+  assert.match(apiClient, /getBranchLiveClasses/);
+  assert.match(apiClient, /createBranchLiveClass/);
+  assert.match(apiClient, /updateBranchLiveClass/);
+  assert.match(apiClient, /toggleBranchLiveClass/);
+  assert.match(apiClient, /deleteBranchLiveClass/);
+  assert.match(branchPanel, /id: 'live-classes'/);
+  assert.match(branchPanel, /<BranchLiveClassScheduleManager lang=\{lang\} \/>/);
+  assert.match(scheduleUi, /data-testid="branch-live-class-schedule"/);
+  assert.match(scheduleUi, /apiClient\.getBranchLiveClassOptions\(\)/);
+  assert.match(scheduleUi, /apiClient\.createBranchLiveClass\(payload\)/);
+  assert.match(scheduleUi, /apiClient\.updateBranchLiveClass\(editingId, payload\)/);
+  assert.doesNotMatch(scheduleUi, /window\.confirm/);
+});
