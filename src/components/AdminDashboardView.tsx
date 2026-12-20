@@ -2880,7 +2880,7 @@ function AdminOperationsPanels({
       <section className={`space-y-4 ${panelCls}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h2 className="text-xl font-black">{lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free Trial Bookings'}</h2><p className={`mt-1 text-xs ${mutedText}`}>{lang === 'bn' ? 'সকল ট্রায়াল অনুরোধ খুঁজুন, অবস্থা ও নোট পরিচালনা করুন।' : 'Search all trial requests and manage their status and notes.'}</p></div>
-          <span className={`rounded-full border px-3 py-1.5 text-xs font-bold ${subPanelCls}`}>{trialDirectory.total.toLocaleString()} {lang === 'bn' ? 'টি বুকিং' : 'bookings'}</span>
+          <span className={`rounded-full border px-3 py-1.5 text-xs font-bold ${subPanelCls}`}>{trialDirectory.total.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')} {lang === 'bn' ? 'টি বুকিং' : 'bookings'}</span>
         </div>
         <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_220px]">
           <input aria-label={lang === 'bn' ? 'ট্রায়াল বুকিং খুঁজুন' : 'Search trial bookings'} value={trialDirectorySearch} onChange={(event) => { setTrialDirectorySearch(event.target.value); setTrialDirectoryPage(1); }} placeholder={lang === 'bn' ? 'নাম, ফোন, কোর্স বা শাখা দিয়ে খুঁজুন…' : 'Search name, phone, course or branch…'} className={`h-10 rounded-xl border px-3 text-sm ${inputCls}`} />
@@ -2914,7 +2914,7 @@ function AdminOperationsPanels({
                     onNotify(lang === 'bn' ? 'বুকিংয়ের অবস্থা আপডেট হয়েছে।' : 'Booking status updated.');
                   } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update booking status.'); }
                 }} className={`h-9 rounded-lg border px-2 text-xs ${inputCls}`}>
-                  <option value="pending">Pending</option><option value="contacted">Contacted</option><option value="scheduled">Scheduled</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option>
+                  <option value="pending">{lang === 'bn' ? 'অপেক্ষমাণ' : 'Pending'}</option><option value="contacted">{lang === 'bn' ? 'যোগাযোগ করা হয়েছে' : 'Contacted'}</option><option value="scheduled">{lang === 'bn' ? 'সময়সূচি হয়েছে' : 'Scheduled'}</option><option value="completed">{lang === 'bn' ? 'সম্পন্ন' : 'Completed'}</option><option value="cancelled">{lang === 'bn' ? 'বাতিল' : 'Cancelled'}</option>
                 </select></td>
               </tr>
             ))}</tbody>
