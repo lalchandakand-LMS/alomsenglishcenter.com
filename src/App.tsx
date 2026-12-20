@@ -1178,7 +1178,7 @@ export default function App() {
         )}
       </main>
 
-      {!isPortalWorkspace && <PublicFooter settings={siteSettings} branchManagers={branchManagers} lang={lang} onNavigateView={handleNavigateView} />}
+      {!isPortalWorkspace && activeView !== 'home' && <PublicFooter settings={siteSettings} branchManagers={branchManagers} lang={lang} onNavigateView={handleNavigateView} />}
 
       <AuthModal
         open={authModalOpen}
