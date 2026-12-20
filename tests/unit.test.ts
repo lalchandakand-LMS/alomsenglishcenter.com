@@ -916,6 +916,7 @@ test('weekly class routines are branch-scoped and rendered in Branch Manager and
 test('Live class reminders are persisted, deduplicated and scoped to the signed-in user', () => {
   const reminderService = fs.readFileSync(path.resolve(process.cwd(), 'server/services/liveClassInAppReminders.ts'), 'utf8');
   const notificationRoutes = fs.readFileSync(path.resolve(process.cwd(), 'server/routes/notifications.ts'), 'utf8');
+  const portalRoutes = fs.readFileSync(path.resolve(process.cwd(), 'server/routes/teacherAndPortals.ts'), 'utf8');
   const serverIndex = fs.readFileSync(path.resolve(process.cwd(), 'server/index.ts'), 'utf8');
   const apiClient = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/apiClient.ts'), 'utf8');
   const appSource = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
