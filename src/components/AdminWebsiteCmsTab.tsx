@@ -1493,6 +1493,28 @@ export function AdminWebsiteCmsTab({
                       return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, category: e.target.value } : item) };
                     })} className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
                   </label>
+                  <label className="block space-y-1">
+                    <span className="font-semibold">ভর্তি / ব্যাচ স্ট্যাটাস (বাংলা)</span>
+                    <input value={track.statusTagBn || ''} onChange={(e) => setDraft((prev) => {
+                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, statusTagBn: e.target.value } : item) };
+                    })} placeholder="ভর্তি চলছে" className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="font-semibold">Admission / batch status (English)</span>
+                    <input value={track.statusTagEn || ''} onChange={(e) => setDraft((prev) => {
+                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, statusTagEn: e.target.value } : item) };
+                    })} placeholder="Admission going on" className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="font-semibold">Display order (1–6)</span>
+                    <input type="number" min={1} max={6} step={1} value={track.order ?? index + 1} onChange={(e) => setDraft((prev) => {
+                      const nextOrder = Math.min(6, Math.max(1, Math.trunc(Number(e.target.value) || 1)));
+                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, order: nextOrder } : item) };
+                    })} className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
+                  </label>
                   <div className="flex items-center gap-3">
                     <label className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-white/10 px-3 py-2">
                       <span className="text-[11px] font-semibold">Accent start</span>
