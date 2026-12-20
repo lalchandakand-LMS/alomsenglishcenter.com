@@ -218,9 +218,9 @@ export function HomeShowcaseSections({
     }
   }, [campuses, trialForm.branch]);
   const offlinePrograms = settings.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms!;
-  const onlineFeatures = settings.onlineFeatures || SEED_SITE_SETTINGS.onlineFeatures!;
-  const offlineHighlights = settings.offlineHighlights || SEED_SITE_SETTINGS.offlineHighlights!;
-  const studyResources = settings.studyResources || SEED_SITE_SETTINGS.studyResources!;
+  const onlineFeatures = [...(settings.onlineFeatures ?? SEED_SITE_SETTINGS.onlineFeatures ?? [])].filter((item) => item.active !== false).sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+  const offlineHighlights = [...(settings.offlineHighlights ?? SEED_SITE_SETTINGS.offlineHighlights ?? [])].filter((item) => item.active !== false).sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+  const studyResources = [...(settings.studyResources ?? SEED_SITE_SETTINGS.studyResources ?? [])].filter((item) => item.active !== false).sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
   const admissionBanner = {
     ...SEED_SITE_SETTINGS.admissionBanner!,
     ...(settings.admissionBanner || {}),
