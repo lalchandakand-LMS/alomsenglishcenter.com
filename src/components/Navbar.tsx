@@ -184,9 +184,10 @@ export function Navbar({
         { id: 'live-classes', label: t.nav.liveClasses },
         { id: 'verify-cert', label: t.nav.verifyCert },
         { id: 'landing-teachers', label: lang === 'bn' ? 'শিক্ষকমণ্ডলী' : 'Our Teachers' },
+        { id: 'activities', label: lang === 'bn' ? 'কার্যক্রম ও অর্জন' : 'Activities & Gallery' },
       ];
 
-  // Keep the public teacher directory reachable even when CMS navigation is customized.
+  // Keep the public teacher directory and activities gallery reachable even when CMS navigation is customized.
   const hasTeacherDestination = primaryNavItems.some(
     (item) => item.id === 'landing-teachers' || /teacher|শিক্ষক/i.test(item.label)
   );
@@ -194,6 +195,12 @@ export function Navbar({
     primaryNavItems.push({
       id: 'landing-teachers',
       label: lang === 'bn' ? 'শিক্ষকমণ্ডলী' : 'Our Teachers',
+    });
+  }
+  if (!primaryNavItems.some((item) => item.id === 'activities')) {
+    primaryNavItems.push({
+      id: 'activities',
+      label: lang === 'bn' ? 'কার্যক্রম ও অর্জন' : 'Activities & Gallery',
     });
   }
 
