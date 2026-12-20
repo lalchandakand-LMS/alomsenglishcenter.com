@@ -6906,3 +6906,68 @@ test('Branch Manager weekly routines enforce branch, teacher and batch ownership
     await db.run('DELETE FROM branches WHERE id IN (?, ?)', [branchA, branchB]);
   }
 });
+
+
+test('In-app notification feed is user-scoped, unread-only and hides rescheduled classes', async () => {
+  const now = new Date();
+  const createdAt = now.toISOString();
+  const scheduledIso = new Date(now.getTime() + 20 * 60_000).toISOString();
+  const classId = 'qa-notification-class';
+  const studentUid = 'qa-notification-student';
+  const otherStudentUid = 'qa-notification-other';
+  const guardianUid = 'qa-notification-guardian';
+  const studentNotificationId = 'qa-notification-student-row';
+  const guardianNotificationId = 'qa-notification-guardian-row';
+  try {
+    for (const [uid, role] of [[studentUid, 'student'], [otherStudentUid, 'student'], [guardianUid, 'guardian']]) {
+      await db.run(
+        'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+        [uid, uid, `${uid}@integration.test`, 'test-hash', uid, '', role, '', createdAt]
+      );
+    }
+    await db.run(
+      'INSERT INTO live_classes (id, title, instructor_name, instructor_id, track, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, seats_total, seats_booked, meeting_link, active, created_at, class_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 60, 30, 0, ?, 1, ?, ?)',
+      [classId, 'QA Notification Class', 'QA Teacher', '', 'IELTS', 'Main Campus', 'Upcoming', scheduledIso, 'https://meet.example.test/qa-notification', createdAt, 'external']
+    );
+    for (const [id, userId, role, targetView] of [
+      [studentNotificationId, studentUid, 'live-class-30m', 'my-learning'],
+      [guardianNotificationId, guardianUid, 'live-class-30m', 'guardian'],
+    ]) {
+      await db.run(
+        'INSERT INTO user_notifications (id, user_id, related_id, related_schedule, reminder_type, title_bn, title_en, message_bn, message_en, target_view, dedupe_key, created_at, read_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)',
+        [id, userId, classId, scheduledIso, role, 'লাইভ ক্লাসের রিমাইন্ডার', 'Live class reminder', 'বাংলা বার্তা', 'English message', targetView, `qa-notification:${id}`, createdAt]
+      );
+    }
+
+    const studentToken = signSessionToken(studentUid, 'student');
+    const guardianToken = signSessionToken(guardianUid, 'guardian');
+    const otherToken = signSessionToken(otherStudentUid, 'student');
+    const studentFeed = await apiJson<{ notifications: Array<{ id: string; title: string }> }>('/api/notifications?lang=en', { token: studentToken });
+    const guardianFeed = await apiJson<{ notifications: Array<{ id: string; title: string }> }>('/api/notifications?lang=bn', { token: guardianToken });
+    const otherFeed = await apiJson<{ notifications: unknown[] }>('/api/notifications', { token: otherToken });
+    assert.equal(studentFeed.data.notifications.length, 1);
+    assert.equal(guardianFeed.data.notifications.length, 1);
+    assert.equal(otherFeed.data.notifications.length, 0);
+    assert.equal(studentFeed.data.notifications[0].title, 'Live class reminder');
+    assert.equal(guardianFeed.data.notifications[0].title, 'লাইভ ক্লাসের রিমাইন্ডার');
+
+    const unauthorized = await apiJson<{ read: boolean }>(
+      `/api/notifications/${guardianNotificationId}/read`, { method: 'PATCH', token: studentToken }
+    );
+    assert.equal(unauthorized.data.read, false);
+    const read = await apiJson<{ read: boolean }>(
+      `/api/notifications/${studentNotificationId}/read`, { method: 'PATCH', token: studentToken }
+    );
+    assert.equal(read.data.read, true);
+    const afterRead = await apiJson<{ notifications: unknown[] }>('/api/notifications', { token: studentToken });
+    assert.equal(afterRead.data.notifications.length, 0);
+
+    await db.run('UPDATE live_classes SET scheduled_iso = ? WHERE id = ?', [new Date(now.getTime() + 25 * 60_000).toISOString(), classId]);
+    const staleGuardianFeed = await apiJson<{ notifications: unknown[] }>('/api/notifications', { token: guardianToken });
+    assert.equal(staleGuardianFeed.data.notifications.length, 0, 'Notifications from a previous schedule must not remain visible.');
+  } finally {
+    await db.run('DELETE FROM user_notifications WHERE id IN (?, ?)', [studentNotificationId, guardianNotificationId]);
+    await db.run('DELETE FROM live_classes WHERE id = ?', [classId]);
+    await db.run('DELETE FROM users WHERE uid IN (?, ?, ?)', [studentUid, otherStudentUid, guardianUid]);
+  }
+});
