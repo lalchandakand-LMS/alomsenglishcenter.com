@@ -32,6 +32,7 @@ import { CourseCard } from './CourseCard';
 import { BobbingEnrollButton, SpotlightSurface } from './SpotlightSurface';
 import { CornerSparkles, CosmicStarfieldCanvas } from './CosmicStarfieldCanvas';
 import { PWAInstallButton } from './PWAInstallButton';
+import { PublicFooter } from './PublicFooter';
 import { STUDIO_IMAGE_PRESETS } from './ImagePickerField';
 import { toLocalizedDigits, type AppLanguage } from '../i18n/translations';
 import {
@@ -148,10 +149,12 @@ export function HomeShowcaseSections({
 
   const defaultHomeSectionOrder = [
     'branches', 'catalog', 'online', 'offline', 'resources', 'teachers',
-    'stats', 'testimonials', 'photoStoryCarousel', 'notices', 'admission', 'store', 'footer',
+    'stats', 'testimonials', 'photoStoryCarousel', 'notices', 'faq', 'admission', 'store', 'footer',
+    ...(settings.customHomepageSections || []).map((section) => `custom:${section.id}`),
   ];
   const homeSectionOrder = [...(settings.homeSectionOrder || defaultHomeSectionOrder)]
-    .filter((key, index, list) => defaultHomeSectionOrder.includes(key) && list.indexOf(key) === index);
+    .filter((key, index, list) => (defaultHomeSectionOrder.includes(key) || key.startsWith('custom:')) && list.indexOf(key) === index);
+  (settings.customHomepageSections || []).forEach((section) => { const key = `custom:${section.id}`; if (!homeSectionOrder.includes(key)) homeSectionOrder.push(key); });
   defaultHomeSectionOrder.forEach((key) => {
     if (!homeSectionOrder.includes(key)) homeSectionOrder.push(key);
   });
@@ -1569,6 +1572,23 @@ export function HomeShowcaseSections({
         </motion.section>
       )}
 
+      {/* FAQ: bilingual answers managed from Admin > Website CMS > FAQ. */}
+      {(settings.faqItems || []).some((item) => item.active) && (
+        <motion.section {...revealMotion} data-aec-home-section="faq" style={sectionOrderStyle('faq')} hidden={settings.homeSectionVisibility?.faq === false} className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-7">
+          <div className="rounded-3xl border border-white/10 bg-slate-950/70 p-6 sm:p-9">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-white">{lang === 'bn' ? 'সাধারণ জিজ্ঞাসা' : 'Frequently Asked Questions'}</h2>
+            <div className="mt-5 grid gap-3">
+              {(settings.faqItems || []).filter((item) => item.active).slice().sort((a, b) => a.order - b.order).map((item) => (
+                <details key={item.id} className="group rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                  <summary className="cursor-pointer list-none font-bold text-white">{lang === 'bn' ? item.questionBn : item.questionEn}</summary>
+                  <p className="mt-3 whitespace-pre-line text-sm leading-7 text-slate-300">{lang === 'bn' ? item.answerBn : item.answerEn}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </motion.section>
+      )}
+
       {/* SECTION 11: ADMISSION CTA BANNER + PWA INSTALL */}
       {safeAdmissionBanner.enabled !== false && Boolean(safeAdmissionBanner.headlineEn?.trim()) && (
         <motion.section {...revealMotion} data-aec-home-section="admission" style={sectionOrderStyle('admission')} hidden={settings.homeSectionVisibility?.admission === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
@@ -1646,8 +1666,8 @@ export function HomeShowcaseSections({
         );
       })()}
 
-      {(settings.customHomepageSections || []).filter(section => section.active).slice().sort((a, b) => a.order - b.order).map((section) => (
-        <motion.section {...revealMotion} key={section.id} className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
+      {(settings.customHomepageSections || []).filter(section => section.active).slice().sort((a, b) => homeSectionOrder.indexOf(`custom:${a.id}`) - homeSectionOrder.indexOf(`custom:${b.id}`)).map((section) => (
+        <motion.section {...revealMotion} key={section.id} data-aec-home-section={`custom:${section.id}`} style={sectionOrderStyle(`custom:${section.id}`)} className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
           <div className={`aec-custom-home-section rounded-3xl border p-6 sm:p-9 shadow-xl ${section.glowEnabled === false ? "" : "aec-custom-home-section--glow"} ${section.hoverLightEnabled === false ? "" : "aec-custom-home-section--hover"}`} style={{ backgroundColor: /^#[0-9A-Fa-f]{6}$/.test(section.backgroundColor || "") ? section.backgroundColor : "#10243A", borderColor: /^#[0-9A-Fa-f]{6}$/.test(section.borderColor || "") ? section.borderColor : "#34D399", "--aec-section-border": /^#[0-9A-Fa-f]{6}$/.test(section.borderColor || "") ? section.borderColor : "#34D399" } as CSSProperties}>
             <div className="flex flex-col md:flex-row items-center gap-6">
               <div className="flex-1 min-w-0">
@@ -1804,6 +1824,7 @@ export function HomeShowcaseSections({
           </div>
         </div>
       )}
+      <PublicFooter settings={settings} branchManagers={branchManagers} lang={lang} onNavigateView={onNavigateView} />
     </div>
   );
 }
