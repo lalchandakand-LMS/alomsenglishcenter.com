@@ -410,7 +410,7 @@ export function AdminDashboardView({
   onSignOut,
   lang,
 }: AdminDashboardViewProps) {
-  const { panelCls, mutedText } = usePortalTheme();
+  const { isDark, panelCls, mutedText } = usePortalTheme();
   const [activeTab, setActiveTab] = useState<AdminTab>('analytics');
   const [searchQuery, setSearchQuery] = useState('');
   const [pinRequired, setPinRequired] = useState(false);
