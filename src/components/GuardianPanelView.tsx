@@ -206,6 +206,7 @@ function GuardianContent({
             <p className="font-bold">{item.title}</p><p className={muted}>{item.instructorName} · {item.branchName || item.track}</p><p className="mt-2 text-sm font-bold text-cyan-200">{new Date(item.scheduledIso).toLocaleString('bn-BD')}</p><p className={muted}>সময়কাল: {item.durationMinutes} মিনিট</p>
           </article>)}
           {!studentLiveClasses.length && <p className={muted}>এই শিক্ষার্থীর জন্য এখনো কোনো আসন্ন লাইভ ক্লাস নির্ধারিত নেই।</p>}</div>
+        </div>
         <div className="mt-5 border-t border-white/10 pt-4"><div className="mb-3 flex items-center gap-2"><Bell className="h-4 w-4 text-amber-300"/><h3 className="font-bold">শাখার নোটিশ</h3></div><div className="space-y-2">{workspace.notices.map((notice) => <article key={notice.id} className={subPanel}><div className="flex items-center justify-between gap-2"><p className="font-bold">{notice.titleBn || notice.titleEn}</p>{notice.pinned && <span className="text-[10px] font-bold text-amber-200">পিন করা</span>}</div><p className={muted + ' mt-1'}>{notice.bodyBn || notice.bodyEn}</p><p className={muted + ' mt-2'}>{notice.dateLabel}</p></article>)}
         {!workspace.notices.length && <p className={muted}>আপনার সন্তানের শাখায় কোনো সক্রিয় নোটিশ নেই।</p>}</div></div>
         <p className="mt-4 text-[11px] text-amber-200/80">সাপ্তাহিক রুটিনের পরিবর্তন জানতে শাখা অফিসের নোটিশ দেখুন।</p>
