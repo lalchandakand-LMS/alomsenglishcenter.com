@@ -40,7 +40,7 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
       ? `linear-gradient(90deg, transparent 0%, ${rgba(sweep, alpha * .05)} 18%, ${rgba(sweep, alpha * .35)} 50%, ${rgba(sweep, alpha * .05)} 82%, transparent 100%)`
       : `linear-gradient(90deg, transparent 0%, ${rgba(sweep, alpha * .12)} 18%, ${rgba(sweep, alpha * .72)} 50%, ${rgba(sweep, alpha * .12)} 82%, transparent 100%)`;
   const borderAnimation = value.borderStyle === 'solid' ? 'none'
-    : value.borderStyle === 'gradient' ? `aec-ve-border-flow ${Math.max(2800, speed)}ms ease-in-out infinite`
+    : value.borderStyle === 'gradient' || !value.pulseEnabled ? `aec-ve-border-flow ${Math.max(2800, speed)}ms ease-in-out infinite`
       : `aec-ve-border-glow ${Math.max(2600, speed)}ms ease-in-out infinite`;
 
   const css = `
@@ -214,6 +214,15 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
     [data-aec-ve-home-sections="false"] .aec-home-effects .aec-custom-home-section { border-color: transparent !important; box-shadow: none !important; }
     [data-aec-ve-admin-cards="false"] .aec-admin-reference-theme section[class*="rounded"][class*="border"],
     [data-aec-ve-admin-cards="false"] .aec-admin-reference-theme article[class*="rounded"][class*="border"] { animation: none !important; box-shadow: none !important; }
+    [data-aec-ve-home-cards="false"] .aec-home-effects .aec-glass-card,
+    [data-aec-ve-home-cards="false"] .aec-home-effects .aec-program-card,
+    [data-aec-ve-home-cards="false"] .aec-home-effects .aec-course-card,
+    [data-aec-ve-home-cards="false"] .aec-home-effects .aec-notice-update-card {
+      border-color: inherit !important; box-shadow: none !important;
+    }
+    [data-aec-ve-home-sections="false"] .aec-home-effects [data-aec-home-section] {
+      border-color: transparent !important; box-shadow: none !important; animation: none !important;
+    }
     @media (max-width: 767px) {
       [data-aec-ve-mobile="false"] .aec-home-effects .aec-glass-card::after,
       [data-aec-ve-mobile="false"] .aec-home-effects .aec-program-card::after,
