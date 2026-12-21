@@ -59,6 +59,7 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
   const [protectContextMenu, setProtectContextMenu] = useState(draft.securitySettings?.protectContextMenu ?? true);
   const [blockDevToolsShortcuts, setBlockDevToolsShortcuts] = useState(draft.securitySettings?.blockDevToolsShortcuts ?? true);
   const [customAdminPath, setCustomAdminPath] = useState(draft.securitySettings?.customAdminPath || '');
+  const [validationError, setValidationError] = useState('');
 
   useEffect(() => {
     setValues({ ...defaults, ...appDefaults, ...(draft.appSettings || {}) });
@@ -81,22 +82,23 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
 
   const updateText = (key: keyof MobileAppControlSettings, value: string | boolean) => setValues((current) => ({ ...current, [key]: value }));
   const save = async () => {
+    setValidationError('');
     const appName = String(values.appName || '').trim();
     const colorKeys = ['primaryColor', 'accentColor', 'splashBackgroundColor'] as const;
     if (appName.length < 2 || appName.length > 80) {
-      window.alert(isBn ? 'App Name ২ থেকে ৮০ অক্ষরের মধ্যে দিন।' : 'App Name must be between 2 and 80 characters.');
+      setValidationError(isBn ? 'App Name ২ থেকে ৮০ অক্ষরের মধ্যে দিন।' : 'App Name must be between 2 and 80 characters.');
       return;
     }
     if (colorKeys.some((key) => !/^#[0-9a-fA-F]{6}$/.test(String(values[key] || '')))) {
-      window.alert(isBn ? 'সব রং #RRGGBB ফরম্যাটে দিন।' : 'Enter all colors in #RRGGBB format.');
+      setValidationError(isBn ? 'সব রং #RRGGBB ফরম্যাটে দিন।' : 'Enter all colors in #RRGGBB format.');
       return;
     }
     if (!safeAssetUrl(String(values.logoUrl || '')) || !safeAssetUrl(String(values.launcherIconUrl || '')) || !safeAssetUrl(String(values.splashLogoUrl || ''))) {
-      window.alert(isBn ? 'ছবির URL অবশ্যই https:// অথবা /uploads/ দিয়ে শুরু হতে হবে।' : 'Image URLs must start with https:// or a site-relative / path.');
+      setValidationError(isBn ? 'ছবির URL অবশ্যই https:// অথবা /uploads/ দিয়ে শুরু হতে হবে।' : 'Image URLs must start with https:// or a site-relative / path.');
       return;
     }
     if (!customAdminPathValid) {
-      window.alert(isBn ? 'Admin URL ৬–৪৮ অক্ষরের হতে হবে; শুধু ইংরেজি ছোট হাতের অক্ষর, সংখ্যা ও একক hyphen ব্যবহার করুন।' : 'Admin URL must be 6–48 characters using lowercase letters, numbers and single hyphens.');
+      setValidationError(isBn ? 'Admin URL ৬–৪৮ অক্ষরের হতে হবে; শুধু ইংরেজি ছোট হাতের অক্ষর, সংখ্যা ও একক hyphen ব্যবহার করুন।' : 'Admin URL must be 6–48 characters using lowercase letters, numbers and single hyphens.');
       return;
     }
     const saved = await onSaveSettings({
@@ -209,7 +211,10 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-500/20 bg-orange-500/5 p-4">
-        <p className="text-[11px] text-slate-500">{isBn ? 'Save করলে Website Admin ও Native App একই server settings থেকে আপডেট পাবে।' : 'Saving updates the shared server settings used by Website Admin and the Native App.'}</p>
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="text-[11px] text-slate-500">{isBn ? 'Save করলে Website Admin ও Native App একই server settings থেকে আপডেট পাবে।' : 'Saving updates the shared server settings used by Website Admin and the Native App.'}</p>
+          {validationError && <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">{validationError}</p>}
+        </div>
         <button type="button" disabled={saving} onClick={save} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-orange-900/15 hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
           <Save className="h-4 w-4" />{saving ? (isBn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : (isBn ? 'Save Security & Maintenance Settings' : 'Save Settings')}
         </button>
