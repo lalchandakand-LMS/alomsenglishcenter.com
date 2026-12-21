@@ -37,6 +37,7 @@ import {
 } from './PortalWorkspaceShell';
 import { formatLocalizedBdt, toLocalizedDigits, type AppLanguage } from '../i18n/translations';
 import { getDhakaDateKey } from '../utils/dhakaDate';
+import { calculateAttendanceRate } from '../utils/attendanceMetrics';
 
 interface BranchManagerPanelViewProps {
   user: UserProfile | null;
@@ -128,7 +129,7 @@ function BranchTabContent({
   const todayPresent = todayAttendance.filter((a) => a.status === 'present').length;
   const todayLate = todayAttendance.filter((a) => a.status === 'late').length;
   const todayAbsent = todayAttendance.filter((a) => a.status === 'absent').length;
-  const todayAttendancePercent = todayAttendance.length ? Math.round(((todayPresent + todayLate) / todayAttendance.length) * 100) : 0;
+  const todayAttendancePercent = calculateAttendanceRate(todayAttendance);
   const activeBranches = branches.filter((b) => b.active !== false && !b.suspended && (selectedBranchId === 'all' ? user.role === 'admin' : b.id === selectedBranchId));
   const monthAdmissions = scopedAdmissions.filter((a) => localDateKey(a.createdAt).slice(0,7) === monthKey);
   const pendingAdmissions = scopedAdmissions.filter((a) => ['pending','submitted','unverified','due'].includes(a.status.toLowerCase()));
