@@ -15,8 +15,8 @@ test('homepage card light sweeps use an independent staggered phase per card', a
   assert.match(home, /observer\.observe\(root, \{ childList: true, subtree: true \}\)/);
   assert.match(home, /animation-delay: calc\(var\(--aec-home-card-index,0\) \* \.72s\)/);
   assert.match(home, /width: var\\(--aec-card-sweep-width,46%\\)/);
-  assert.match(home, /filter: blur\(3\.2px\)/);
-  assert.match(home, /rgba\(255,255,255,\.72\) 50%/);
+  assert.match(home, /filter: blur\\(var\\(--aec-card-sweep-blur,3\\.2px\\)\\) brightness\\(var\\(--aec-card-sweep-brightness,1\\)\\)/);
+  assert.match(home, /var\\(--aec-card-sweep-color,#FFFFFF\\)/);
 });
 
 test('homepage FAQ uses active bilingual CMS records and their configured order', async () => {
