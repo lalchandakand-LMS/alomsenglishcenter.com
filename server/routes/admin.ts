@@ -2062,6 +2062,140 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
   }
 });
 
+
+function mapPaymentRefund(row: Record<string, unknown>) {
+  return {
+    id: String(row.id), paymentId: String(row.payment_id), txId: String(row.tx_id),
+    userId: String(row.user_id), amountBdt: Number(row.amount_bdt || 0),
+    reason: String(row.reason || ''), status: String(row.status),
+    requestedBy: String(row.requested_by || ''), reviewedBy: String(row.reviewed_by || ''),
+    reviewNote: String(row.review_note || ''), requestedAt: String(row.requested_at || ''),
+    reviewedAt: String(row.reviewed_at || ''), paidAt: String(row.paid_at || ''),
+  };
+}
+
+adminRouter.get('/refunds', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const page = Number(req.query.page || 1);
+    const limit = Number(req.query.limit || 25);
+    const status = String(req.query.status || 'all');
+    if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      res.status(400).json({ error: 'Refund page must be positive and page size must be between 1 and 100.' });
+      return;
+    }
+    if (!['all', 'requested', 'approved', 'rejected', 'paid'].includes(status)) {
+      res.status(400).json({ error: 'Invalid refund status filter.' });
+      return;
+    }
+    const clauses: string[] = [];
+    const params: Array<string | number> = [];
+    if (status !== 'all') { clauses.push('status = ?'); params.push(status); }
+    const search = String(req.query.search || '').trim().slice(0, 120);
+    if (search) {
+      const pattern = `%${search}%`;
+      clauses.push('(tx_id LIKE ? OR user_id LIKE ? OR reason LIKE ? OR requested_by LIKE ?)');
+      params.push(pattern, pattern, pattern, pattern);
+    }
+    const where = clauses.length ? ` WHERE ${clauses.join(' AND ')}` : '';
+    const db = getDb();
+    const [rows, count] = await Promise.all([
+      db.all<Record<string, unknown>>(`SELECT * FROM payment_refunds${where} ORDER BY requested_at DESC, id DESC LIMIT ? OFFSET ?`, [...params, limit, (page - 1) * limit]),
+      db.get<{ total: number | string }>(`SELECT COUNT(*) AS total FROM payment_refunds${where}`, params),
+    ]);
+    const total = Number(count?.total || 0);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ refunds: rows.map(mapPaymentRefund), page, limit, total, totalPages: Math.ceil(total / limit) });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load refund ledger.' });
+  }
+});
+
+adminRouter.post('/payments/:paymentId/refunds', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const amount = Number((req.body as { amountBdt?: unknown }).amountBdt);
+    const reason = String((req.body as { reason?: unknown }).reason || '').trim();
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      res.status(400).json({ error: 'Refund amount must be a positive whole BDT amount.' });
+      return;
+    }
+    if (!reason || reason.length > 1000) {
+      res.status(400).json({ error: 'Refund reason is required and must be 1000 characters or fewer.' });
+      return;
+    }
+    const db = getDb();
+    const id = `refund-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+    const now = new Date().toISOString();
+    const created = await db.transaction(async (tx) => tx.run(
+      `INSERT INTO payment_refunds (id, payment_id, tx_id, user_id, amount_bdt, reason, status, requested_by, reviewed_by, review_note, requested_at, reviewed_at, paid_at)
+       SELECT ?, p.id, p.tx_id, p.user_id, ?, ?, 'requested', ?, '', '', ?, '', ''
+       FROM payment_transactions p
+       WHERE p.id = ? AND p.status = 'verified'
+         AND ? <= p.amount_bdt - COALESCE((SELECT SUM(r.amount_bdt) FROM payment_refunds r WHERE r.payment_id = p.id AND r.status IN ('requested', 'approved', 'paid')), 0)`,
+      [id, amount, reason, req.user!.email, now, req.params.paymentId, amount]
+    ));
+    if (created.changes === 0) {
+      const payment = await db.get<{ id: string; status: string; amount_bdt: number }>('SELECT id, status, amount_bdt FROM payment_transactions WHERE id = ?', [req.params.paymentId]);
+      if (!payment) { res.status(404).json({ error: 'Payment transaction not found.' }); return; }
+      if (payment.status !== 'verified') { res.status(409).json({ error: 'Only verified payments can have refund requests.' }); return; }
+      res.status(409).json({ error: 'Refund amount exceeds the remaining refundable balance.' });
+      return;
+    }
+    await db.run(
+      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role, 'refund_requested', `Refund requested for payment ${req.params.paymentId}: ৳${amount}`, now]
+    );
+    const refund = await db.get<Record<string, unknown>>('SELECT * FROM payment_refunds WHERE id = ?', [id]);
+    res.status(201).json({ refund: mapPaymentRefund(refund || {}) });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create refund request.' });
+  }
+});
+
+adminRouter.patch('/refunds/:refundId/status', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as { status?: unknown; note?: unknown };
+    if (!['approved', 'rejected', 'paid'].includes(String(body.status))) {
+      res.status(400).json({ error: 'Refund status must be approved, rejected or paid.' });
+      return;
+    }
+    if (body.note !== undefined && typeof body.note !== 'string') {
+      res.status(400).json({ error: 'Refund review note must be text.' });
+      return;
+    }
+    const status = String(body.status);
+    const note = String(body.note || '').trim();
+    if (note.length > 1000) { res.status(400).json({ error: 'Refund review note must be 1000 characters or fewer.' }); return; }
+    const db = getDb();
+    const now = new Date().toISOString();
+    const updated = await db.transaction(async (tx) => {
+      const refund = await tx.get<Record<string, unknown>>('SELECT * FROM payment_refunds WHERE id = ?', [req.params.refundId]);
+      if (!refund) return { kind: 'missing' as const };
+      const current = String(refund.status);
+      const allowed = (current === 'requested' && (status === 'approved' || status === 'rejected')) ||
+        (current === 'approved' && status === 'paid');
+      if (!allowed) return { kind: 'conflict' as const, current };
+      const result = await tx.run(
+        `UPDATE payment_refunds SET status = ?, reviewed_by = ?, review_note = ?, reviewed_at = ?, paid_at = ?
+         WHERE id = ? AND status = ?`,
+        [status, req.user!.email, note, now, status === 'paid' ? now : '', req.params.refundId, current]
+      );
+      if (result.changes !== 1) return { kind: 'conflict' as const, current };
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role,
+          `refund_${status}`, `Refund ${req.params.refundId} marked ${status}${note ? `: ${note}` : ''}`, now]
+      );
+      const row = await tx.get<Record<string, unknown>>('SELECT * FROM payment_refunds WHERE id = ?', [req.params.refundId]);
+      return { kind: 'updated' as const, refund: mapPaymentRefund(row || {}) };
+    });
+    if (updated.kind === 'missing') { res.status(404).json({ error: 'Refund request not found.' }); return; }
+    if (updated.kind === 'conflict') { res.status(409).json({ error: `Refund cannot move from ${updated.current} to ${status}.` }); return; }
+    res.json({ refund: updated.refund });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update refund status.' });
+  }
+});
+
 adminRouter.get('/trial-bookings', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
