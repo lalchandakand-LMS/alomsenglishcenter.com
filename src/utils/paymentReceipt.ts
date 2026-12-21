@@ -1,4 +1,5 @@
 import type { PaymentTransaction, SiteSettings } from '../types/lms';
+import { showNoticeDialog } from './confirmDialog';
 
 export interface PaymentReceiptBranding {
   brandName: string;
@@ -54,7 +55,7 @@ ${rows.map(([label, value]) => `<div class="row"><span>${escapeHtml(label)}</spa
 export function printPaymentReceipt(payment: PaymentTransaction, branding?: PaymentReceiptBranding): void {
   const popup = window.open('', '_blank');
   if (!popup) {
-    window.alert('Please allow pop-ups to print your payment receipt.');
+    void showNoticeDialog('Please allow pop-ups to print your payment receipt.', 'Printing is blocked');
     return;
   }
   popup.document.open();
