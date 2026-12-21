@@ -63,6 +63,7 @@ function BranchTabContent({
   user,
   branches,
   attendance,
+  attendanceSummaryByBranch,
   admissions,
   notices,
   liveClasses,
@@ -75,6 +76,7 @@ function BranchTabContent({
   user: UserProfile;
   branches: CampusItem[];
   attendance: AttendanceRecord[];
+  attendanceSummaryByBranch: Array<{ branchId: string; total: number; present: number; late: number; absent: number; excused: number }> | null;
   admissions: Array<{
     id: string;
     branchId: string;
@@ -126,10 +128,22 @@ function BranchTabContent({
   const scopedAttendance = attendance.filter((a) => selectedBranchId === 'all' ? user.role === 'admin' : a.branchId === selectedBranchId || (selectedBranchId === user.branchId && a.branchName === assignedBranchName));
   const scopedAdmissions = admissions.filter((a) => selectedBranchId === 'all' ? user.role === 'admin' : a.branchId === selectedBranchId);
   const todayAttendance = scopedAttendance.filter((a) => localDateKey(a.sessionDate) === todayKey);
-  const todayPresent = todayAttendance.filter((a) => a.status === 'present').length;
-  const todayLate = todayAttendance.filter((a) => a.status === 'late').length;
-  const todayAbsent = todayAttendance.filter((a) => a.status === 'absent').length;
-  const todayAttendancePercent = calculateAttendanceRate(todayAttendance);
+  const selectedAttendanceSummaryRows = (attendanceSummaryByBranch || []).filter((row) => (
+    selectedBranchId === 'all' ? user.role === 'admin' : row.branchId === selectedBranchId
+  ));
+  const sumAttendanceSummary = (key: 'total' | 'present' | 'late' | 'absent' | 'excused') =>
+    selectedAttendanceSummaryRows.reduce((sum, row) => sum + row[key], 0);
+  const hasServerAttendanceSummary = attendanceSummaryByBranch !== null;
+  const todayTotal = hasServerAttendanceSummary ? sumAttendanceSummary('total') : todayAttendance.length;
+  const todayPresent = hasServerAttendanceSummary ? sumAttendanceSummary('present') : todayAttendance.filter((a) => a.status === 'present').length;
+  const todayLate = hasServerAttendanceSummary ? sumAttendanceSummary('late') : todayAttendance.filter((a) => a.status === 'late').length;
+  const todayAbsent = hasServerAttendanceSummary ? sumAttendanceSummary('absent') : todayAttendance.filter((a) => a.status === 'absent').length;
+  const todayExcused = hasServerAttendanceSummary ? sumAttendanceSummary('excused') : todayAttendance.filter((a) => a.status === 'excused').length;
+  const todayAttendanceEligibleTotal = Math.max(0, todayTotal - todayExcused);
+  const todayAttended = todayPresent + todayLate;
+  const todayAttendancePercent = hasServerAttendanceSummary
+    ? (todayAttendanceEligibleTotal ? Math.round(todayAttended / todayAttendanceEligibleTotal * 100) : 0)
+    : calculateAttendanceRate(todayAttendance);
   const activeBranches = branches.filter((b) => b.active !== false && !b.suspended && (selectedBranchId === 'all' ? user.role === 'admin' : b.id === selectedBranchId));
   const monthAdmissions = scopedAdmissions.filter((a) => localDateKey(a.createdAt).slice(0,7) === monthKey);
   const pendingAdmissions = scopedAdmissions.filter((a) => ['pending','submitted','unverified','due'].includes(a.status.toLowerCase()));
@@ -392,7 +406,7 @@ function BranchTabContent({
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            <div className={`aec-branch-kpi rounded-2xl p-4 ${panelCls}`}><div className="flex items-center justify-between"><p className={`text-xs ${mutedText}`}>{t('আজকের উপস্থিতি','Today’s Attendance')}</p><span className="grid h-9 w-9 place-items-center rounded-full bg-emerald-400/10 text-emerald-300"><CalendarCheck className="h-4 w-4"/></span></div><p className="mt-2 text-2xl font-black font-mono tabular-nums">{toLocalizedDigits(todayAttendancePercent,lang)}%</p><p className="mt-1 text-[10px] text-slate-400">{toLocalizedDigits(todayPresent,lang)} / {toLocalizedDigits(todayAttendance.length,lang)} {t('রেকর্ডে উপস্থিত','records present')}</p></div>
+            <div className={`aec-branch-kpi rounded-2xl p-4 ${panelCls}`}><div className="flex items-center justify-between"><p className={`text-xs ${mutedText}`}>{t('আজকের উপস্থিতি','Today’s Attendance')}</p><span className="grid h-9 w-9 place-items-center rounded-full bg-emerald-400/10 text-emerald-300"><CalendarCheck className="h-4 w-4"/></span></div><p className="mt-2 text-2xl font-black font-mono tabular-nums">{toLocalizedDigits(todayAttendancePercent,lang)}%</p><p className="mt-1 text-[10px] text-slate-400">{toLocalizedDigits(todayAttended,lang)} / {toLocalizedDigits(todayAttendanceEligibleTotal,lang)} {t('যোগ্য রেকর্ডে উপস্থিত','eligible records attended')}</p></div>
             <div className={`aec-branch-kpi rounded-2xl p-4 ${panelCls}`}><div className="flex items-center justify-between"><p className={`text-xs ${mutedText}`}>{t('সক্রিয় ক্যাম্পাস','Active Campuses')}</p><span className="grid h-9 w-9 place-items-center rounded-full bg-cyan-400/10 text-cyan-300"><Building2 className="h-4 w-4"/></span></div><p className="mt-2 text-2xl font-black font-mono tabular-nums">{toLocalizedDigits(activeBranches.length,lang)}</p><p className="mt-1 text-[10px] text-slate-400">{t('অনুমোদিত ক্যাম্পাস','Accessible active campuses')}</p></div>
             <div className={`aec-branch-kpi rounded-2xl p-4 ${panelCls}`}><div className="flex items-center justify-between"><p className={`text-xs ${mutedText}`}>{t('সাম্প্রতিক ভর্তি','Recent Admissions')}</p><span className="grid h-9 w-9 place-items-center rounded-full bg-amber-400/10 text-amber-300"><Users className="h-4 w-4"/></span></div><p className="mt-2 text-2xl font-black font-mono tabular-nums">{toLocalizedDigits(monthAdmissions.length,lang)}</p><p className="mt-1 text-[10px] text-slate-400">{t('এই মাসের পেমেন্ট রেকর্ড · ফলোআপ বাকি','This month payment records · pending follow-ups')} {toLocalizedDigits(pendingAdmissions.length,lang)}</p></div>
             <div className={`aec-branch-kpi rounded-2xl p-4 ${panelCls}`}><div className="flex items-center justify-between"><p className={`text-xs ${mutedText}`}>{t('আজকের কালেকশন','Today’s Collection')}</p><span className="grid h-9 w-9 place-items-center rounded-full bg-orange-400/10 text-orange-300"><Wallet className="h-4 w-4"/></span></div><p className="mt-2 text-xl font-black font-mono tabular-nums">{formatLocalizedBdt(todayCollection,lang)}</p><p className="mt-1 text-[10px] text-slate-400">{toLocalizedDigits(pendingAdmissions.length,lang)} {t('টি পেমেন্ট ফলোআপ বাকি','payments pending follow-up')}</p></div>
@@ -401,8 +415,8 @@ function BranchTabContent({
             <section className={`xl:col-span-7 rounded-2xl p-5 space-y-4 ${panelCls}`}><div className="flex items-center justify-between"><h2 className="text-sm font-extrabold">{t('সাম্প্রতিক ভর্তি ও পেমেন্ট','Recent Admissions & Payments')}</h2><button type="button" onClick={()=>onSelectTab('admissions')} className="text-[11px] font-bold text-cyan-300">{t('সব দেখুন','View all')} →</button></div>
               <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-xs"><thead className="text-[10px] uppercase text-slate-400"><tr><th className="pb-2">{t('শিক্ষার্থী','Student')}</th><th className="pb-2">{t('কোর্স / ব্যাচ','Course / Batch')}</th><th className="pb-2">{t('পরিমাণ','Amount')}</th><th className="pb-2">{t('স্ট্যাটাস','Status')}</th><th className="pb-2">{t('যোগাযোগ','Contact')}</th></tr></thead><tbody>{recentAdmissions.slice(0,6).map((ad)=><tr key={ad.id} className="border-t border-white/5"><td className="py-3 pr-2"><p className="font-bold">{ad.studentName}</p><p className="text-[10px] text-slate-400">{ad.studentEmail}</p></td><td className="py-3 pr-2">{ad.courseTitle}</td><td className="py-3 pr-2 font-mono">{formatLocalizedBdt(ad.amountBdt,lang)}</td><td className="py-3 pr-2"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${['paid','verified','success','completed'].includes(ad.status.toLowerCase())?'bg-emerald-400/10 text-emerald-300':'bg-amber-400/10 text-amber-300'}`}>{ad.status}</span></td><td className="py-3"><a href={`mailto:${ad.studentEmail}`} className="inline-flex items-center gap-1 text-cyan-300"><Phone className="h-3 w-3"/>{t('ইমেইল','Email')}</a></td></tr>)}</tbody></table>{recentAdmissions.length===0&&<p className={`py-6 text-center text-xs ${mutedText}`}>{t('এখনো কোনো ভর্তি/পেমেন্ট রেকর্ড নেই।','No admission or payment records yet.')}</p>}</div>
             </section>
-            <section className={`xl:col-span-5 rounded-2xl p-5 space-y-4 ${panelCls}`}><div className="flex items-center justify-between"><h2 className="text-sm font-extrabold">{t('আজকের উপস্থিতির সারাংশ','Today’s Attendance Overview')}</h2><span className="text-[10px] text-slate-400">{toLocalizedDigits(todayAttendance.length,lang)} {t('রেকর্ড','records')}</span></div>
-              {[{label:t('উপস্থিত','Present'),count:todayPresent,color:'bg-emerald-400'},{label:t('অনুপস্থিত','Absent'),count:todayAbsent,color:'bg-rose-400'},{label:t('দেরিতে','Late'),count:todayLate,color:'bg-amber-400'}].map((item)=><div key={item.label}><div className="mb-1 flex justify-between text-[11px]"><span>{item.label}</span><span className="font-mono tabular-nums">{toLocalizedDigits(item.count,lang)}</span></div><div className="h-2 overflow-hidden rounded-full bg-white/5"><div className={`h-full rounded-full ${item.color}`} style={{width:`${todayAttendance.length?item.count/todayAttendance.length*100:0}%`}}/></div></div>)}
+            <section className={`xl:col-span-5 rounded-2xl p-5 space-y-4 ${panelCls}`}><div className="flex items-center justify-between"><h2 className="text-sm font-extrabold">{t('আজকের উপস্থিতির সারাংশ','Today’s Attendance Overview')}</h2><span className="text-[10px] text-slate-400">{toLocalizedDigits(todayTotal,lang)} {t('রেকর্ড','records')}</span></div>
+              {[{label:t('উপস্থিত','Present'),count:todayPresent,color:'bg-emerald-400'},{label:t('অনুপস্থিত','Absent'),count:todayAbsent,color:'bg-rose-400'},{label:t('দেরিতে','Late'),count:todayLate,color:'bg-amber-400'},{label:t('এক্সকিউজড','Excused'),count:todayExcused,color:'bg-slate-400'}].map((item)=><div key={item.label}><div className="mb-1 flex justify-between text-[11px]"><span>{item.label}</span><span className="font-mono tabular-nums">{toLocalizedDigits(item.count,lang)}</span></div><div className="h-2 overflow-hidden rounded-full bg-white/5"><div className={`h-full rounded-full ${item.color}`} style={{width:`${todayTotal?item.count/todayTotal*100:0}%`}}/></div></div>)}
               <div className="rounded-xl border border-cyan-300/20 bg-slate-950/20 p-3"><div className="flex items-center justify-between gap-2"><p className="text-xs font-bold">{t('আসন্ন ক্লাস শিডিউল','Upcoming Class Schedule')}</p><span className="rounded-full bg-cyan-400/10 px-2 py-1 text-[10px] font-bold text-cyan-200">{toLocalizedDigits(liveClasses.length, lang)}</span></div><div className="mt-3 space-y-2">{liveClasses.slice(0,5).map((item)=><article key={item.id} className={`rounded-lg border border-white/10 p-2.5 ${subPanelCls}`}><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-bold">{item.title}</p><span className="text-[10px] text-cyan-200">{item.scheduledAtLabel || new Date(item.scheduledIso).toLocaleString(isBn?'bn-BD':'en-GB')}</span></div><p className={`mt-1 text-[10px] ${mutedText}`}>{item.instructorName || t('শিক্ষক নির্ধারিত হয়নি','Instructor not assigned')} · {item.branchName || item.track} · {toLocalizedDigits(item.durationMinutes,lang)} {t('মিনিট','min')}</p></article>)}{liveClasses.length===0&&<p className={`text-[10px] ${mutedText}`}>{t('এই শাখার জন্য কোনো আসন্ন সক্রিয় লাইভ ক্লাস পাওয়া যায়নি।','No upcoming active live classes are scheduled for this branch.')}</p>}</div><button type="button" onClick={()=>onSelectTab('attendance')} className="mt-3 rounded-lg bg-cyan-500 px-3 py-2 text-[10px] font-extrabold text-slate-950">{t('উপস্থিতি নিন','Mark Attendance')}</button></div>
             </section>
           </div>
@@ -413,7 +427,7 @@ function BranchTabContent({
       {tab === 'daily-report' && (
         <section className={`rounded-2xl p-5 sm:p-6 space-y-5 ${panelCls}`}>
           <div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-extrabold">{t('দৈনিক ব্রাঞ্চ রিপোর্ট','Daily Branch Report')}</h2><p className={`mt-1 text-xs ${mutedText}`}>{new Date(now).toLocaleDateString(isBn?'bn-BD':'en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div><button type="button" onClick={()=>void onReload()} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-bold">{t('রিফ্রেশ','Refresh')}</button></div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{[{label:t('উপস্থিত','Present'),value:todayPresent},{label:t('দেরিতে','Late'),value:todayLate},{label:t('অনুপস্থিত','Absent'),value:todayAbsent},{label:t('আজকের কালেকশন','Today collection'),value:formatLocalizedBdt(todayCollection,lang)}].map((x)=><div key={x.label} className={`rounded-xl p-4 ${subPanelCls}`}><p className={`text-[10px] ${mutedText}`}>{x.label}</p><p className="mt-1 text-lg font-black font-mono tabular-nums">{typeof x.value==='number'?toLocalizedDigits(x.value,lang):x.value}</p></div>)}</div>
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">{[{label:t('উপস্থিত','Present'),value:todayPresent},{label:t('দেরিতে','Late'),value:todayLate},{label:t('অনুপস্থিত','Absent'),value:todayAbsent},{label:t('এক্সকিউজড','Excused'),value:todayExcused},{label:t('আজকের কালেকশন','Today collection'),value:formatLocalizedBdt(todayCollection,lang)}].map((x)=><div key={x.label} className={`rounded-xl p-4 ${subPanelCls}`}><p className={`text-[10px] ${mutedText}`}>{x.label}</p><p className="mt-1 text-lg font-black font-mono tabular-nums">{typeof x.value==='number'?toLocalizedDigits(x.value,lang):x.value}</p></div>)}</div>
           <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs"><thead className="text-[10px] uppercase text-slate-400"><tr><th className="pb-2">{t('শিক্ষার্থী','Student')}</th><th className="pb-2">{t('কোর্স / ব্যাচ','Course / Batch')}</th><th className="pb-2">{t('তারিখ','Date')}</th><th className="pb-2">{t('মোড','Mode')}</th><th className="pb-2">{t('অবস্থা','Status')}</th></tr></thead><tbody>{todayAttendance.map((a)=><tr key={a.id} className="border-t border-white/5"><td className="py-3">{a.studentName}</td><td>{a.courseTitle}</td><td>{a.sessionDate}</td><td>{a.mode}</td><td><span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${a.status === 'present' ? 'bg-emerald-500/15 text-emerald-400' : a.status === 'late' ? 'bg-amber-500/15 text-amber-400' : a.status === 'absent' ? 'bg-rose-500/15 text-rose-400' : 'bg-slate-500/15 text-slate-400'}`}>{a.status}</span></td></tr>)}</tbody></table>{todayAttendance.length===0&&<p className={`py-6 text-center text-xs ${mutedText}`}>{t('আজকের কোনো উপস্থিতি রেকর্ড নেই।','No attendance records for today.')}</p>}</div>
         </section>
       )}
@@ -583,6 +597,7 @@ export function BranchManagerPanelView({
   const [searchQuery, setSearchQuery] = useState('');
   const [branches, setBranches] = useState<CampusItem[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [attendanceSummaryByBranch, setAttendanceSummaryByBranch] = useState<Array<{ branchId: string; total: number; present: number; late: number; absent: number; excused: number }> | null>(null);
   const [admissions, setAdmissions] = useState<Array<{
     id: string;
     branchId: string;
@@ -610,9 +625,10 @@ export function BranchManagerPanelView({
     if (!allowed) return;
     setLoadError(null);
     try {
-      const data = await apiClient.getBranchOverview();
+      const data = await apiClient.getBranchOverview(getDhakaDateKey());
       setBranches(data.branches || []);
       setAttendance(data.attendance || []);
+      setAttendanceSummaryByBranch(data.attendanceSummaryByBranch || []);
       setAdmissions(data.admissions || []);
       setNotices(data.notices || []);
       setLiveClasses(data.liveClasses || []);
@@ -708,6 +724,7 @@ export function BranchManagerPanelView({
         user={user}
         branches={branches}
         attendance={attendance}
+        attendanceSummaryByBranch={attendanceSummaryByBranch}
         admissions={admissions}
         notices={notices}
         liveClasses={liveClasses}
