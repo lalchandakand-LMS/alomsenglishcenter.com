@@ -1054,6 +1054,10 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
     const todayStart = new Date(`${today}T00:00:00+06:00`);
     const todayStartIso = todayStart.toISOString();
     const tomorrowStartIso = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000).toISOString();
+    const todayLiveClassCount = await db.get<{ total: number | string }>(
+      'SELECT COUNT(*) AS total FROM live_classes WHERE active = 1 AND scheduled_iso >= ? AND scheduled_iso < ?',
+      [todayStartIso, tomorrowStartIso]
+    );
     const trendStart = new Date(today + 'T00:00:00.000Z');
     trendStart.setUTCDate(1);
     trendStart.setUTCMonth(trendStart.getUTCMonth() - 5);
@@ -1135,6 +1139,7 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       attendanceAbsentToday: Number(attendanceCounts?.absent || 0),
       attendanceExcusedToday: Number(attendanceCounts?.excused || 0),
       totalAttendanceRecords: Number(attendanceCounts?.all_time_total || 0),
+      todayLiveClassCount: Number(todayLiveClassCount?.total || 0),
       attendanceOnlineRecords: Number(attendanceModeCounts?.online || 0),
       attendanceOfflineRecords: Number(attendanceModeCounts?.offline || 0),
       attendanceHybridRecords: Number(attendanceModeCounts?.hybrid || 0),
