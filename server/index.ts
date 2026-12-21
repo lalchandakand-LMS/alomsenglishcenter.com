@@ -256,6 +256,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
       }
       res.json({
         ok: true,
+        dbClient: db.client,
         courseCatalogReady,
         platform: "Alom's English Center",
         // Preserve the persisted version for UI compatibility while exposing the

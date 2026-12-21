@@ -340,8 +340,9 @@ test('1b. API rejects cross-origin cookie mutations and allows same-origin reque
 test('1a. API health confirms the seeded catalog and retains baseline security headers', async () => {
   const response = await fetch(`${baseUrl}/api/health`);
   assert.equal(response.status, 200);
-  const health = await response.json() as { courseCatalogReady?: boolean };
+  const health = await response.json() as { courseCatalogReady?: boolean; dbClient?: string };
   assert.equal(health.courseCatalogReady, true, 'the verified channel catalog marker must be present');
+  assert.equal(health.dbClient, 'sqlite', 'health must report the active adapter used by this isolated test app');
   assert.equal(response.headers.get('x-frame-options'), 'SAMEORIGIN');
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
 });
