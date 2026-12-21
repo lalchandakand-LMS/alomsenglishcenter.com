@@ -1,0 +1,165 @@
+import type { VisualEffectsSettings } from '../types/lms';
+
+const defaults: VisualEffectsSettings = {
+  enabled: true, homepageEnabled: true, adminEnabled: true, crudEnabled: true,
+  lightSweepEnabled: true, borderGlowEnabled: true, hoverGlowEnabled: true,
+  pulseEnabled: false, desktopEnabled: true, mobileEnabled: true,
+  sweepColor: '#ff9b45', borderColor: '#fb923c', glowColor: '#f97316',
+  intensity: 65, speedMs: 6400, staggerMs: 720, borderWidth: 1.5, direction: 'ltr',
+};
+
+function safeHex(value: string | undefined, fallback: string): string {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+}
+
+function rgba(hex: string, alpha: number): string {
+  const value = safeHex(hex, '#ff9b45').slice(1);
+  const r = Number.parseInt(value.slice(0, 2), 16);
+  const g = Number.parseInt(value.slice(2, 4), 16);
+  const b = Number.parseInt(value.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, alpha)).toFixed(3)})`;
+}
+
+export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEffectsSettings> }) {
+  const value = { ...defaults, ...(settings || {}) };
+  const intensity = Math.max(0, Math.min(100, Number(value.intensity) || 0));
+  const alpha = intensity / 100;
+  const sweep = safeHex(value.sweepColor, defaults.sweepColor);
+  const border = safeHex(value.borderColor, defaults.borderColor);
+  const glow = safeHex(value.glowColor, defaults.glowColor);
+  const speed = Math.max(1800, Math.min(12000, Number(value.speedMs) || defaults.speedMs));
+  const stagger = Math.max(150, Math.min(2400, Number(value.staggerMs) || defaults.staggerMs));
+  const width = Math.max(1, Math.min(4, Number(value.borderWidth) || defaults.borderWidth));
+  const direction = value.direction === 'rtl' ? 'reverse' : 'normal';
+
+  const css = `
+    @keyframes aec-ve-border-glow {
+      0%,100% { box-shadow: inset 0 0 0 1px ${rgba(border, alpha * .42)}, 0 0 ${Math.round(10 + alpha * 18)}px ${rgba(glow, alpha * .16)}; }
+      50% { box-shadow: inset 0 0 0 1px ${rgba(border, alpha)}, 0 0 ${Math.round(18 + alpha * 30)}px ${rgba(glow, alpha * .34)}; }
+    }
+    @keyframes aec-ve-border-flow {
+      0%,100% { filter: brightness(.92); }
+      50% { filter: brightness(${(1 + alpha * .55).toFixed(2)}); }
+    }
+    @keyframes aec-ve-form-sweep {
+      0%,15% { transform: translate3d(-125%,0,0) skewX(-18deg); opacity:0; }
+      25% { opacity:${(alpha * .32).toFixed(2)}; }
+      60%,100% { transform: translate3d(125%,0,0) skewX(-18deg); opacity:0; }
+    }
+    [data-aec-ve-home="true"] .aec-home-effects .aec-glass-card::after,
+    [data-aec-ve-home="true"] .aec-home-effects .aec-program-card::after,
+    [data-aec-ve-home="true"] .aec-home-effects .aec-course-card::after,
+    [data-aec-ve-home="true"] .aec-home-effects .aec-notice-update-card::after,
+    [data-aec-ve-home="true"] .aec-home-effects .aec-magic-bento-card::after,
+    [data-aec-ve-home="true"] .aec-home-effects .aec-classroom-feature-card::after {
+      background: linear-gradient(90deg, transparent 0%, ${rgba(sweep, alpha * .12)} 18%, ${rgba(sweep, alpha * .72)} 50%, ${rgba(sweep, alpha * .12)} 82%, transparent 100%) !important;
+      animation-duration: ${speed}ms !important;
+      animation-delay: calc(var(--aec-home-card-index, 0) * ${stagger}ms) !important;
+      animation-direction: ${direction} !important;
+      filter: blur(2.8px);
+    }
+    [data-aec-ve-sweep="false"] .aec-home-effects .aec-glass-card::after,
+    [data-aec-ve-sweep="false"] .aec-home-effects .aec-program-card::after,
+    [data-aec-ve-sweep="false"] .aec-home-effects .aec-course-card::after,
+    [data-aec-ve-sweep="false"] .aec-home-effects .aec-notice-update-card::after,
+    [data-aec-ve-sweep="false"] .aec-home-effects .aec-magic-bento-card::after,
+    [data-aec-ve-sweep="false"] .aec-home-effects .aec-classroom-feature-card::after {
+      animation: none !important; opacity: 0 !important;
+    }
+    [data-aec-ve-home="true"][data-aec-ve-border="true"] .aec-home-effects .aec-glass-card,
+    [data-aec-ve-home="true"][data-aec-ve-border="true"] .aec-home-effects .aec-program-card,
+    [data-aec-ve-home="true"][data-aec-ve-border="true"] .aec-home-effects .aec-course-card,
+    [data-aec-ve-home="true"][data-aec-ve-border="true"] .aec-home-effects .aec-notice-update-card,
+    [data-aec-ve-home="true"][data-aec-ve-border="true"] .aec-home-effects .aec-custom-home-section {
+      border-width: ${width}px !important;
+      border-color: ${rgba(border, alpha * .7)} !important;
+      animation: ${value.pulseEnabled ? `aec-ve-border-glow ${Math.max(2400, speed)}ms ease-in-out infinite` : 'none'} !important;
+    }
+    [data-aec-ve-home="true"][data-aec-ve-border="true"] .aec-home-effects .aec-glass-card::before,
+    [data-aec-ve-home="true"][data-aec-ve-border="true"] .aec-home-effects .aec-program-card::before,
+    [data-aec-ve-home="true"][data-aec-ve-border="true"] .aec-home-effects .aec-course-card::before,
+    [data-aec-ve-home="true"][data-aec-ve-border="true"] .aec-home-effects .aec-notice-update-card::before,
+    [data-aec-ve-home="true"][data-aec-ve-border="true"] .aec-home-effects .aec-custom-home-section::before {
+      padding: ${width}px !important;
+      background: linear-gradient(145deg, ${rgba(border, alpha)}, ${rgba(sweep, alpha * .8)} 48%, ${rgba(glow, alpha)}) !important;
+      animation: aec-ve-border-flow ${Math.max(2800, speed)}ms ease-in-out infinite;
+    }
+    [data-aec-ve-home="true"][data-aec-ve-border="false"] .aec-home-effects .aec-glass-card::before,
+    [data-aec-ve-home="true"][data-aec-ve-border="false"] .aec-home-effects .aec-program-card::before,
+    [data-aec-ve-home="true"][data-aec-ve-border="false"] .aec-home-effects .aec-course-card::before,
+    [data-aec-ve-home="true"][data-aec-ve-border="false"] .aec-home-effects .aec-notice-update-card::before,
+    [data-aec-ve-home="true"][data-aec-ve-border="false"] .aec-home-effects .aec-custom-home-section::before {
+      animation: none !important;
+    }
+    [data-aec-ve-admin="true"] .aec-admin-reference-theme section[class*="rounded"][class*="border"],
+    [data-aec-ve-admin="true"] .aec-admin-reference-theme article[class*="rounded"][class*="border"] {
+      border-color: ${rgba(border, alpha * .48)} !important;
+      ${value.pulseEnabled && value.borderGlowEnabled ? `animation: aec-ve-border-glow ${Math.max(2600, speed)}ms ease-in-out infinite;` : ''}
+    }
+    [data-aec-ve-crud="true"] .aec-admin-reference-theme form,
+    [data-aec-ve-crud="true"] .aec-admin-reference-theme table,
+    [data-aec-ve-crud="true"] .aec-admin-reference-theme [role="table"],
+    [data-aec-ve-crud="true"] .aec-admin-reference-theme [data-aec-crud-card] {
+      border-color: ${rgba(border, alpha * .65)} !important;
+      box-shadow: 0 0 0 ${Math.max(1, width)}px ${rgba(border, alpha * .12)}, 0 0 ${Math.round(10 + alpha * 22)}px ${rgba(glow, alpha * .14)} !important;
+      transition: border-color .25s ease, box-shadow .25s ease, filter .25s ease;
+      position: relative;
+      isolation: isolate;
+    }
+    [data-aec-ve-crud="true"] .aec-admin-reference-theme form::after,
+    [data-aec-ve-crud="true"] .aec-admin-reference-theme [data-aec-crud-card]::after {
+      content: "";
+      position: absolute;
+      z-index: 0;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background: linear-gradient(105deg, transparent 0%, ${rgba(sweep, alpha * .10)} 48%, transparent 100%);
+      transform: translate3d(-125%,0,0) skewX(-18deg);
+      animation: ${value.lightSweepEnabled ? `aec-ve-form-sweep ${speed}ms ease-in-out infinite` : 'none'};
+      opacity: ${value.lightSweepEnabled ? 1 : 0};
+    }
+    [data-aec-ve-crud="true"] .aec-admin-reference-theme form > *,
+    [data-aec-ve-crud="true"] .aec-admin-reference-theme [data-aec-crud-card] > * { position: relative; z-index: 1; }
+    [data-aec-ve-admin="true"][data-aec-ve-hover="true"] .aec-admin-reference-theme button:not(:disabled):hover {
+      filter: brightness(1.08);
+      box-shadow: 0 0 0 1px ${rgba(border, alpha * .7)}, 0 0 ${Math.round(8 + alpha * 18)}px ${rgba(glow, alpha * .32)} !important;
+    }
+    [data-aec-ve-admin="true"][data-aec-ve-hover="true"] .aec-admin-reference-theme input:focus,
+    [data-aec-ve-admin="true"][data-aec-ve-hover="true"] .aec-admin-reference-theme select:focus,
+    [data-aec-ve-admin="true"][data-aec-ve-hover="true"] .aec-admin-reference-theme textarea:focus {
+      outline: none;
+      border-color: ${border} !important;
+      box-shadow: 0 0 0 2px ${rgba(border, alpha * .2)}, 0 0 ${Math.round(8 + alpha * 16)}px ${rgba(glow, alpha * .24)} !important;
+    }
+    [data-aec-ve-admin="true"][data-aec-ve-border="false"] .aec-admin-reference-theme section[class*="rounded"][class*="border"],
+    [data-aec-ve-admin="true"][data-aec-ve-border="false"] .aec-admin-reference-theme article[class*="rounded"][class*="border"] {
+      animation: none !important;
+      box-shadow: none !important;
+    }
+    @media (max-width: 767px) {
+      [data-aec-ve-mobile="false"] .aec-home-effects .aec-glass-card::after,
+      [data-aec-ve-mobile="false"] .aec-home-effects .aec-program-card::after,
+      [data-aec-ve-mobile="false"] .aec-home-effects .aec-course-card::after,
+      [data-aec-ve-mobile="false"] .aec-home-effects .aec-notice-update-card::after,
+      [data-aec-ve-mobile="false"] .aec-home-effects .aec-magic-bento-card::after,
+      [data-aec-ve-mobile="false"] .aec-home-effects .aec-classroom-feature-card::after,
+      [data-aec-ve-mobile="false"] .aec-admin-reference-theme * { animation: none !important; box-shadow: none !important; }
+    }
+    @media (min-width: 768px) {
+      [data-aec-ve-desktop="false"] .aec-home-effects .aec-glass-card::after,
+      [data-aec-ve-desktop="false"] .aec-home-effects .aec-program-card::after,
+      [data-aec-ve-desktop="false"] .aec-home-effects .aec-course-card::after,
+      [data-aec-ve-desktop="false"] .aec-home-effects .aec-notice-update-card::after,
+      [data-aec-ve-desktop="false"] .aec-home-effects .aec-magic-bento-card::after,
+      [data-aec-ve-desktop="false"] .aec-home-effects .aec-classroom-feature-card::after,
+      [data-aec-ve-desktop="false"] .aec-admin-reference-theme * { animation: none !important; box-shadow: none !important; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      [data-aec-ve-home="true"] .aec-home-effects *,
+      [data-aec-ve-admin="true"] .aec-admin-reference-theme * { animation: none !important; transition: none !important; }
+    }
+  `;
+
+  return <style id="aec-visual-effects-runtime">{css}</style>;
+}
