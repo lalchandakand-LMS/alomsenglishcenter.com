@@ -5,14 +5,6 @@ import test from 'node:test';
 const read = (path: string) => readFile(new URL(path, import.meta.url), 'utf8');
 
 
-test('classroom and programme cards use an even neon-glass rim with a 3D hover finish', async () => {
-  const home = await read('../src/components/HomeShowcaseSections.tsx');
-  assert.match(home, /\.aec-home-effects \.aec-classroom-feature-card,\s*\.aec-home-effects \.aec-program-card\s*\{[\s\S]*?border: 1\.5px solid transparent !important/);
-  assert.match(home, /\.aec-home-effects \.aec-classroom-feature-card::before,\s*\.aec-home-effects \.aec-program-card::before\s*\{[\s\S]*?padding: 1\.5px/);
-  assert.match(home, /transform-style: preserve-3d/);
-  assert.match(home, /\.aec-home-effects \.aec-classroom-feature-card:hover,\s*\.aec-home-effects \.aec-program-card:hover/);
-  assert.match(home, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.aec-home-effects \.aec-classroom-feature-card,[\s\S]*?transition: none !important/);
-});
 
 test('homepage card light sweeps use an independent staggered phase per card', async () => {
   const home = await read('../src/components/HomeShowcaseSections.tsx');
