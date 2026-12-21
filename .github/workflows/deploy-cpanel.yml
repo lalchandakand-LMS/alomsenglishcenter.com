@@ -23,6 +23,8 @@ on:
       - 'src/components/ProgramLandingViews.tsx'
       - 'src/components/CourseCard.tsx'
       - 'src/components/AdminDashboardView.tsx'
+      - 'src/components/AdminVisualEffectsPanel.tsx'
+      - 'src/components/VisualEffectsRuntime.tsx'
       - 'src/components/AdminAddonManagerTab.tsx'
       - 'server/services/addonCredentials.ts'
       - 'server/services/addonTypes.ts'
