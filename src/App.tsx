@@ -921,6 +921,13 @@ export default function App() {
       data-aec-ve-hover={visualEffectsEnabled && visualEffects?.hoverGlowEnabled !== false ? 'true' : 'false'}
       data-aec-ve-mobile={visualEffects?.mobileEnabled !== false ? 'true' : 'false'}
       data-aec-ve-desktop={visualEffects?.desktopEnabled !== false ? 'true' : 'false'}
+      data-aec-ve-home-cards={visualEffectsEnabled && visualEffects?.homepageEnabled !== false && visualEffects?.homepageCardsEnabled !== false ? 'true' : 'false'}
+      data-aec-ve-home-sections={visualEffectsEnabled && visualEffects?.homepageEnabled !== false && visualEffects?.homepageSectionsEnabled !== false ? 'true' : 'false'}
+      data-aec-ve-admin-cards={visualEffectsEnabled && visualEffects?.adminEnabled !== false && visualEffects?.adminCardsEnabled !== false ? 'true' : 'false'}
+      data-aec-ve-crud-forms={visualEffectsEnabled && visualEffects?.adminEnabled !== false && visualEffects?.crudEnabled !== false && visualEffects?.crudFormsEnabled !== false ? 'true' : 'false'}
+      data-aec-ve-crud-tables={visualEffectsEnabled && visualEffects?.adminEnabled !== false && visualEffects?.crudEnabled !== false && visualEffects?.crudTablesEnabled !== false ? 'true' : 'false'}
+      data-aec-ve-crud-buttons={visualEffectsEnabled && visualEffects?.adminEnabled !== false && visualEffects?.crudEnabled !== false && visualEffects?.crudButtonsEnabled !== false ? 'true' : 'false'}
+      data-aec-ve-crud-fields={visualEffectsEnabled && visualEffects?.adminEnabled !== false && visualEffects?.crudEnabled !== false && visualEffects?.crudFieldsEnabled !== false ? 'true' : 'false'}
     >
       <SeoPixelManager settings={siteSettings} />
       {siteSettings.loadingScreen?.enabled !== false && (!installerState.checked || !authChecked || apiLoadingCount > 0) && (
