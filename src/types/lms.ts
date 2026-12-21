@@ -1013,6 +1013,16 @@ export interface VisualEffectsSettings {
   staggerMs: number;
   borderWidth: number;
   direction: 'ltr' | 'rtl';
+  /** Granular Admin switches for independent visual-effect scopes. */
+  homepageCardsEnabled?: boolean;
+  homepageSectionsEnabled?: boolean;
+  adminCardsEnabled?: boolean;
+  crudFormsEnabled?: boolean;
+  crudTablesEnabled?: boolean;
+  crudButtonsEnabled?: boolean;
+  crudFieldsEnabled?: boolean;
+  sweepStyle?: 'beam' | 'soft' | 'line';
+  borderStyle?: 'glow' | 'gradient' | 'solid';
 }
 
 export interface SiteSettings {
