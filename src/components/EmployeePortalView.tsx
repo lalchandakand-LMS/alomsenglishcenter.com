@@ -8,6 +8,7 @@ import type { AppNotification, AppView, SiteSettings, UserProfile } from '../typ
 import { MarketingWorkspace } from './MarketingWorkspace';
 import { PortalWorkspaceShell } from './PortalWorkspaceShell';
 import type { AppLanguage } from '../i18n/translations';
+import { confirmAction } from '../utils/confirmDialog';
 
 interface EmployeeProfile {
   user: UserProfile;
@@ -158,7 +159,7 @@ export function EmployeePortalView({
     finally { setWorkspaceActionBusy(null); }
   };
   const verifyPayment = async (id: string, status: 'verified' | 'rejected') => {
-    const confirmed = window.confirm(bn ? (status === 'verified' ? 'এই পেমেন্টটি যাচাই করবেন?' : 'এই পেমেন্টটি বাতিল করবেন?') : (status === 'verified' ? 'Verify this payment?' : 'Reject this payment?'));
+    const confirmed = await confirmAction(bn ? (status === 'verified' ? 'এই পেমেন্টটি যাচাই করবেন?' : 'এই পেমেন্টটি বাতিল করবেন?') : (status === 'verified' ? 'Verify this payment?' : 'Reject this payment?'), { title: bn ? 'পেমেন্ট নিশ্চিত করুন' : 'Confirm payment action', confirmLabel: status === 'verified' ? (bn ? 'যাচাই করুন' : 'Verify') : (bn ? 'বাতিল করুন' : 'Reject') });
     if (!confirmed) return;
     setWorkspaceActionBusy(id);
     try {
@@ -194,7 +195,7 @@ export function EmployeePortalView({
   };
 
   const correctAttendance = async (item: NonNullable<typeof workspace.attendance>[number], status: 'present' | 'late' | 'absent' | 'excused') => {
-    if (!window.confirm(bn ? 'উপস্থিতির অবস্থা পরিবর্তন করবেন?' : 'Change this attendance status?')) return;
+    if (!(await confirmAction(bn ? 'উপস্থিতির অবস্থা পরিবর্তন করবেন?' : 'Change this attendance status?', { title: bn ? 'উপস্থিতি সংশোধন' : 'Correct attendance' }))) return;
     setWorkspaceActionBusy(item.id);
     try {
       await apiClient.updateEmployeeAttendance(item.id, { sessionDate: item.sessionDate, mode: item.mode as 'online' | 'offline' | 'hybrid', status });

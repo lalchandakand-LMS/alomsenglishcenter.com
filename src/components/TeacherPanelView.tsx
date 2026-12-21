@@ -48,6 +48,7 @@ import {
 import { COURSE_CATEGORIES, isSafeNavigationUrl, sanitizeSlug } from '../utils/lmsLogic';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
 import { getDhakaDateKey } from '../utils/dhakaDate';
+import { confirmAction } from '../utils/confirmDialog';
 
 interface TeacherPanelViewProps {
   user: UserProfile | null;
@@ -572,7 +573,7 @@ function TeacherTabContent({
   };
 
   const handleDeleteLive = async (liveClass: LiveClass) => {
-    if (!window.confirm('Delete ' + liveClass.title + '? Classes with bookings or classroom history cannot be deleted.')) return;
+    if (!(await confirmAction('Delete ' + liveClass.title + '? Classes with bookings or classroom history cannot be deleted.', { title: 'Delete live class' }))) return;
     setNotice(null);
     setErrMsg(null);
     try {

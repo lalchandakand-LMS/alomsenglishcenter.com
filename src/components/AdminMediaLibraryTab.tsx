@@ -3,6 +3,7 @@ import { ArrowDownUp, Copy, Folder, Grid2X2, Image as ImageIcon, List, Pencil, R
 import { apiClient } from '../lib/apiClient';
 import type { MediaAssetItem } from '../types/lms';
 import { usePortalTheme } from './PortalWorkspaceShell';
+import { confirmAction } from '../utils/confirmDialog';
 
 const folders = ['carousel', 'banners', 'courses', 'books', 'teachers', 'testimonials', 'live-classes', 'certificates', 'landing-pages', 'blog', 'site-branding', 'general'];
 type FilterMode = 'all' | 'unused' | 'duplicates';
@@ -194,7 +195,7 @@ export function AdminMediaLibraryTab() {
 
   const removeOne = async (asset: MediaAssetItem) => {
     if (asset.usedIn?.length) { setError('ছবিটি এখনো ব্যবহৃত হচ্ছে: ' + asset.usedIn.join(', ') + '। আগে ব্যবহার সরান।'); return; }
-    if (!window.confirm('“' + asset.name + '” স্থায়ীভাবে মুছে ফেলবেন?')) return;
+    if (!(await confirmAction('“' + asset.name + '” স্থায়ীভাবে মুছে ফেলবেন?', { title: 'ছবি মুছে ফেলুন' }))) return;
     setBusy(true); setError('');
     try { await apiClient.deleteMedia(filenameOf(asset)); setAssets((items) => items.filter((item) => item.id !== asset.id)); setActiveId(null); setMessage('ছবি মুছে ফেলা হয়েছে।'); }
     catch (err) { setError(err instanceof Error ? err.message : 'ছবিটি মুছতে সমস্যা হয়েছে।'); }
@@ -204,7 +205,7 @@ export function AdminMediaLibraryTab() {
   const bulkDelete = async () => {
     const targets = assets.filter((asset) => selected.includes(asset.id) && !asset.usedIn?.length);
     if (!targets.length) { setError('নির্বাচিত ছবিগুলোর কোনোটিই নিরাপদে মুছে ফেলার উপযোগী নয়।'); return; }
-    if (!window.confirm(targets.length + 'টি অব্যবহৃত ছবি স্থায়ীভাবে মুছবেন? ব্যবহৃত ছবি বাদ থাকবে।')) return;
+    if (!(await confirmAction(targets.length + 'টি অব্যবহৃত ছবি স্থায়ীভাবে মুছবেন? ব্যবহৃত ছবি বাদ থাকবে।', { title: 'অব্যবহৃত ছবি মুছে ফেলুন' }))) return;
     setBusy(true); setError('');
     const deleted = new Set<string>(); const failures: string[] = [];
     for (const asset of targets) {

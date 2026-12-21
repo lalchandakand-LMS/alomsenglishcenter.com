@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, RefreshCw, ShieldAlert, XCircle } from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
+import { confirmAction } from '../utils/confirmDialog';
 
 type RefundStatus = 'requested' | 'approved' | 'rejected' | 'paid';
 type RefundRow = {
@@ -68,7 +69,7 @@ export function AdminRefundLedgerTab({ lang }: { lang: AppLanguage }) {
 
   const transition = async (row: RefundRow, next: 'approved' | 'rejected' | 'paid') => {
     const note = noteDrafts[row.id] || '';
-    if (next === 'paid' && !window.confirm(bn ? 'আপনি কি নিশ্চিত যে টাকা ফেরত দেওয়া সম্পন্ন হয়েছে?' : 'Confirm that the refund payout has actually been completed?')) return;
+    if (next === 'paid' && !(await confirmAction(bn ? 'আপনি কি নিশ্চিত যে টাকা ফেরত দেওয়া সম্পন্ন হয়েছে?' : 'Confirm that the refund payout has actually been completed?', { title: bn ? 'রিফান্ড নিশ্চিত করুন' : 'Confirm refund payout', confirmLabel: bn ? 'সম্পন্ন হয়েছে' : 'Payout completed' }))) return;
     setBusy(true);
     setError('');
     setMessage('');

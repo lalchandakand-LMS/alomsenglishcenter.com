@@ -58,6 +58,7 @@ import { ImagePickerField } from './ImagePickerField';
 import { AdminCarouselStudio } from './AdminCarouselStudio';
 import { LegalPagesManager } from './LegalPagesManager';
 import { getSunriseMotionConfig } from '../utils/sunrise';
+import { confirmAction } from '../utils/confirmDialog';
 import { usePortalTheme } from './PortalWorkspaceShell';
 import type { AppLanguage } from '../i18n/translations';
 
@@ -254,10 +255,10 @@ export function AdminWebsiteCmsTab({
     updateTeacher(id, { [field]: (current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]).join(', ') });
   };
   const normalizeTeacherName = (value: string) => value.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
-  const mergeDuplicateTeachers = (name: string) => {
+  const mergeDuplicateTeachers = async (name: string) => {
     const matches = (draft.teachers || []).filter((teacher) => normalizeTeacherName(teacher.name) === normalizeTeacherName(name));
     if (matches.length < 2) return;
-    if (!window.confirm(`Merge ${matches.length} profiles named “${matches[0].name}”? Existing non-empty details will be preserved and specialties combined.`)) return;
+    if (!(await confirmAction(`Merge ${matches.length} profiles named “${matches[0].name}”? Existing non-empty details will be preserved and specialties combined.`))) return;
     const [primary, ...duplicates] = matches;
     const merged = { ...primary } as TeacherProfile;
     const textFields = ['nameBn','title','titleBn','specialtyBn','bioBn','bioEn','qualifications','experienceYears','subjects','subjectsBn','email','phone','location','imageUrl'] as const;
@@ -369,7 +370,7 @@ export function AdminWebsiteCmsTab({
     finally { setFontUploading(false); }
   };
   const handleFontDelete = async (font: NonNullable<typeof theme.uploadedFonts>[number]) => {
-    if (!window.confirm('এই ফন্টটি Font Library থেকে মুছে ফেলবেন?')) return;
+    if (!(await confirmAction('এই ফন্টটি Font Library থেকে মুছে ফেলবেন?'))) return;
     setCmsActionError('');
     try {
       await apiClient.deleteFont(font.url.split('/').pop() || '');
@@ -466,8 +467,8 @@ export function AdminWebsiteCmsTab({
     });
   };
 
-  const removeSlide = (id: string) => {
-    if (!window.confirm('Delete this homepage slide? Remember to save the carousel after making changes.')) return;
+  const removeSlide = async (id: string) => {
+    if (!(await confirmAction('Delete this homepage slide? Remember to save the carousel after making changes.'))) return;
     setDraft((prev) => ({
       ...prev,
       heroSliders: (prev.heroSliders || [])
@@ -1158,7 +1159,7 @@ export function AdminWebsiteCmsTab({
           {(draft.offlineHighlights ?? SEED_SITE_SETTINGS.offlineHighlights ?? []).map((item, index) => (
             <div key={item.id} className={`grid grid-cols-1 gap-4 rounded-xl border p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] ${subPanelCls}`}>
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2"><p className="text-sm font-bold">Card {index + 1}: {item.titleEn}</p><div className="flex items-center gap-2"><label className="flex items-center gap-1 text-[11px]"><input type="checkbox" checked={item.active !== false} onChange={(event) => setDraft((prev) => ({ ...prev, offlineHighlights: (prev.offlineHighlights ?? SEED_SITE_SETTINGS.offlineHighlights ?? []).map((card) => card.id === item.id ? { ...card, active: event.target.checked } : card) }))} /> Visible</label><label className="flex items-center gap-1 text-[11px]">Order <input type="number" min={1} value={item.order ?? index + 1} onChange={(event) => setDraft((prev) => ({ ...prev, offlineHighlights: (prev.offlineHighlights ?? SEED_SITE_SETTINGS.offlineHighlights ?? []).map((card) => card.id === item.id ? { ...card, order: Math.max(1, Number(event.target.value) || 1) } : card) }))} className={`w-16 rounded border px-1 py-1 ${inputCls}`} /></label><button type="button" onClick={() => { if (!window.confirm(`Delete offline learning card "${item.titleEn || item.titleBn}"?`)) return; setDraft((prev) => ({ ...prev, offlineHighlights: (prev.offlineHighlights ?? SEED_SITE_SETTINGS.offlineHighlights ?? []).filter((card) => card.id !== item.id) })); }} className="rounded-lg p-2 text-rose-400 hover:bg-rose-500/10" aria-label="Delete offline learning card"><Trash2 className="h-4 w-4" /></button></div></div>
+                <div className="flex items-center justify-between gap-2"><p className="text-sm font-bold">Card {index + 1}: {item.titleEn}</p><div className="flex items-center gap-2"><label className="flex items-center gap-1 text-[11px]"><input type="checkbox" checked={item.active !== false} onChange={(event) => setDraft((prev) => ({ ...prev, offlineHighlights: (prev.offlineHighlights ?? SEED_SITE_SETTINGS.offlineHighlights ?? []).map((card) => card.id === item.id ? { ...card, active: event.target.checked } : card) }))} /> Visible</label><label className="flex items-center gap-1 text-[11px]">Order <input type="number" min={1} value={item.order ?? index + 1} onChange={(event) => setDraft((prev) => ({ ...prev, offlineHighlights: (prev.offlineHighlights ?? SEED_SITE_SETTINGS.offlineHighlights ?? []).map((card) => card.id === item.id ? { ...card, order: Math.max(1, Number(event.target.value) || 1) } : card) }))} className={`w-16 rounded border px-1 py-1 ${inputCls}`} /></label><button type="button" onClick={async () => { if (!(await confirmAction(`Delete offline learning card "${item.titleEn || item.titleBn}"?`))) return; setDraft((prev) => ({ ...prev, offlineHighlights: (prev.offlineHighlights ?? SEED_SITE_SETTINGS.offlineHighlights ?? []).filter((card) => card.id !== item.id) })); }} className="rounded-lg p-2 text-rose-400 hover:bg-rose-500/10" aria-label="Delete offline learning card"><Trash2 className="h-4 w-4" /></button></div></div>
                 <ImagePickerField label="Card Image" value={item.imageUrl || ""} onChange={(imageUrl) => setDraft((prev) => ({ ...prev, offlineHighlights: (prev.offlineHighlights || SEED_SITE_SETTINGS.offlineHighlights || []).map((card) => card.id === item.id ? { ...card, imageUrl } : card) }))} isDark={isDark} folder="banners" />
                 {item.imageUrl && isSafeImageSrc(item.imageUrl) && (
                   <div className="overflow-hidden rounded-lg border border-white/10 bg-black/20">
@@ -1198,7 +1199,7 @@ export function AdminWebsiteCmsTab({
         const updateResource = (id: string, patch: Partial<NonNullable<SiteSettings['studyResources']>[number]>) => setDraft((prev) => ({ ...prev, studyResources: (prev.studyResources ?? SEED_SITE_SETTINGS.studyResources ?? []).map((item) => item.id === id ? { ...item, ...patch } : item) }));
         const updateHero = (id: string, patch: Partial<NonNullable<SiteSettings['heroTracks']>[number]>) => setDraft((prev) => ({ ...prev, heroTracks: (prev.heroTracks ?? SEED_SITE_SETTINGS.heroTracks ?? []).map((item) => item.id === id ? { ...item, ...patch } : item) }));
         const field = (label: string, value: string, onChange: (value: string) => void, multiline = false) => <label className="block min-w-0 space-y-1 text-xs font-semibold"><span>{label}</span>{multiline ? <textarea rows={3} value={value || ''} onChange={(event) => onChange(event.target.value)} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /> : <input value={value || ''} onChange={(event) => onChange(event.target.value)} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} />}</label>;
-        const removeItem = (label: string, action: () => void) => <button type="button" onClick={() => { if (window.confirm(`Delete ${label}? This will be applied when you publish Site Settings.`)) action(); }} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-bold text-rose-400 hover:bg-rose-500/10"><Trash2 className="h-4 w-4" /> Delete</button>;
+        const removeItem = (label: string, action: () => void) => <button type="button" onClick={async () => { if (await confirmAction(`Delete ${label}? This will be applied when you publish Site Settings.`)) action(); }} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-bold text-rose-400 hover:bg-rose-500/10"><Trash2 className="h-4 w-4" /> Delete</button>;
         return (
           <section className={`space-y-5 rounded-2xl p-4 sm:p-6 ${panelCls}`} data-testid="admin-homepage-card-crud">
             <div><h3 className="text-base font-extrabold">Homepage Section Cards — Full CRUD</h3><p className={`mt-1 text-xs ${mutedText}`}>Add, view, edit, set visibility and display order, and delete cards. All edits remain drafts until Publish Live.</p></div>
@@ -1275,7 +1276,7 @@ export function AdminWebsiteCmsTab({
               <button type="button" disabled={index === (draft.customHomepageSections || []).length - 1} aria-label="Move section down" onClick={() => setDraft(prev => { const items = [...(prev.customHomepageSections || [])].sort((a,b) => a.order - b.order); [items[index], items[index + 1]] = [items[index + 1], items[index]]; return { ...prev, customHomepageSections: items.map((item, order) => ({ ...item, order })) }; })} className="p-2 rounded-lg disabled:opacity-30 hover:bg-slate-500/10"><ArrowDown className="w-4 h-4" /></button>
               <div className="flex items-center gap-3">
               <label className="text-xs flex items-center gap-2"><input type="checkbox" checked={section.active} onChange={e => setDraft(prev => ({ ...prev, customHomepageSections: (prev.customHomepageSections || []).map(item => item.id === section.id ? { ...item, active: e.target.checked } : item) }))} /> Visible</label>
-              <button type="button" aria-label="Delete custom section" onClick={() => { if (!window.confirm(`Delete custom section "${section.titleEn || section.titleBn}"?`)) return; setDraft(prev => ({ ...prev, customHomepageSections: (prev.customHomepageSections || []).filter(item => item.id !== section.id) })); }} className="p-2 rounded-lg text-rose-500 hover:bg-rose-500/10"><Trash2 className="w-4 h-4" /></button>
+              <button type="button" aria-label="Delete custom section" onClick={async () => { if (!(await confirmAction(`Delete custom section "${section.titleEn || section.titleBn}"?`))) return; setDraft(prev => ({ ...prev, customHomepageSections: (prev.customHomepageSections || []).filter(item => item.id !== section.id) })); }} className="p-2 rounded-lg text-rose-500 hover:bg-rose-500/10"><Trash2 className="w-4 h-4" /></button>
               </div>
             </div>
             </div>
@@ -1423,9 +1424,9 @@ export function AdminWebsiteCmsTab({
           const id = `sunrise-${Date.now()}`;
           setDraft((prev) => ({ ...prev, sunriseScenes: [...(prev.sunriseScenes || []), { ...scene, id, name: `${scene.name} Copy` }], activeSunriseSceneId: id }));
         };
-        const deleteScene = (id: string) => {
+        const deleteScene = async (id: string) => {
           const scene = (draft.sunriseScenes || []).find((item) => item.id === id);
-          if (!window.confirm(`Delete sunrise scene "${scene?.name || id}"?`)) return;
+          if (!(await confirmAction(`Delete sunrise scene "${scene?.name || id}"?`))) return;
           setDraft((prev) => {
           const next = (prev.sunriseScenes || []).filter((item) => item.id !== id);
           return { ...prev, sunriseScenes: next, activeSunriseSceneId: next[0]?.id || '' };
@@ -1814,8 +1815,8 @@ export function AdminWebsiteCmsTab({
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => setDraft((prev) => ({ ...prev, admissionBanner: { ...SEED_SITE_SETTINGS.admissionBanner!, enabled: true } }))} className="rounded-lg border border-emerald-500/30 px-3 py-2 text-[11px] font-bold text-emerald-400">Create / Restore Banner</button>
-                <button type="button" onClick={() => {
-                  if (!window.confirm('Remove the homepage admission banner content? You can restore the default banner later.')) return;
+                <button type="button" onClick={async () => {
+                  if (!(await confirmAction('Remove the homepage admission banner content? You can restore the default banner later.'))) return;
                   updateAdmission({ enabled: false, badgeBn: '', badgeEn: '', headlineBn: '', headlineEn: '', subBn: '', subEn: '', ctaBn: '', ctaEn: '', imageUrl: '' });
                 }} className="rounded-lg border border-rose-500/30 px-3 py-2 text-[11px] font-bold text-rose-400">Remove Banner</button>
               </div>
@@ -1964,8 +1965,8 @@ export function AdminWebsiteCmsTab({
                       </label>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (!window.confirm(`Remove campus branch "${c.nameEn}" from website settings?`)) return;
+                        onClick={async () => {
+                          if (!(await confirmAction(`Remove campus branch "${c.nameEn}" from website settings?`))) return;
                           setDraft({
                             ...draft,
                             campuses: (draft.campuses || []).filter((item) => item.id !== c.id),
@@ -2090,7 +2091,7 @@ export function AdminWebsiteCmsTab({
                   <div className="flex items-center justify-between gap-2"><strong>{program.titleEn}</strong><div className="flex items-center gap-3">
                     <label className="inline-flex items-center gap-1"><input type="checkbox" checked={program.active !== false} onChange={(e) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, active: e.target.checked } : item) }))} className="accent-orange-500" />Active</label>
                     <label className="inline-flex items-center gap-1"><input type="checkbox" checked={Boolean(program.highlighted)} onChange={(e) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, highlighted: e.target.checked } : item) }))} className="accent-orange-500" />Featured</label>
-                    <button type="button" onClick={() => { if (!window.confirm(`Delete programme "${program.titleEn}"?`)) return; setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).filter((item) => item.id !== program.id) })); }} className="text-rose-400 hover:underline">Delete</button>
+                    <button type="button" onClick={async () => { if (!(await confirmAction(`Delete programme "${program.titleEn}"?`))) return; setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).filter((item) => item.id !== program.id) })); }} className="text-rose-400 hover:underline">Delete</button>
                   </div></div>
                   <ImagePickerField label="Programme card image" value={program.imageUrl || ''} onChange={(imageUrl) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, imageUrl } : item) }))} folder="classroom-programmes" isDark={isDark} />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -2179,8 +2180,8 @@ export function AdminWebsiteCmsTab({
                     />
                     <button
                       type="button"
-                      onClick={() => {
-                        if (!window.confirm(`Delete notice "${n.titleEn || n.titleBn}"?`)) return;
+                      onClick={async () => {
+                        if (!(await confirmAction(`Delete notice "${n.titleEn || n.titleBn}"?`))) return;
                         setDraft({
                           ...draft,
                           notices: (draft.notices || []).filter((x) => x.id !== n.id),
@@ -2315,7 +2316,7 @@ export function AdminWebsiteCmsTab({
                     <div className="space-y-2"><p className="font-bold">Subjects / Teaching Categories</p><div className="flex flex-wrap gap-2">{teacherTagOptions.map((tag) => <button key={tag} type="button" onClick={() => toggleTeacherTag(teacher.id,'subjects',tag)} className={`rounded-full border px-3 py-1.5 ${subjectTags.includes(tag) ? 'bg-sky-500 border-sky-500 text-white' : 'border-slate-500/20'}`}>{tag}</button>)}</div></div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{field('Qualifications','qualifications',teacher.qualifications || '')}{field('Experience (years)','experienceYears',teacher.experienceYears || '')}{field('Students Count','studentsCount',teacher.studentsCount || 0,'number')}{field('Mentor Rating (out of 5)','rating',teacher.rating || 5,'number')}{field('Display Order (lower appears first)','displayOrder',teacher.displayOrder ?? 999,'number')}</div>
                   </div>}
-                  {teacherEditorTab === 'contact' && <div className="space-y-4"><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{field('Public Email','email',teacher.email || '')}{field('Public Phone','phone',teacher.phone || '')}{field('Branch / Location','location',teacher.location || '')}{field('Campus Label (e.g. ECB Chattar, Dhaka / Online Live)','campusLabel',teacher.campusLabel || '')}{field('Demo Video URL (YouTube / Vimeo)','demoVideoUrl',teacher.demoVideoUrl || '')}{field('Related Course IDs (comma separated)','courseIds',teacher.courseIds || '')}</div><label className="flex items-center justify-between rounded-xl border border-orange-500/20 bg-orange-500/5 p-3"><span className="font-bold">Featured / Founder Spotlight</span><input type="checkbox" checked={teacher.isFeatured === true} onChange={(event) => updateTeacher(teacher.id,{isFeatured:event.target.checked})} className="w-5 h-5 accent-orange-500"/></label><label className="flex items-center justify-between rounded-xl border border-slate-500/15 p-3"><span className="font-bold">Profile visibility</span><span className="inline-flex items-center gap-2"><span className={teacher.active === false ? 'text-slate-400' : 'text-emerald-500'}>{teacher.active === false ? 'Inactive' : 'Active'}</span><input type="checkbox" checked={teacher.active !== false} onChange={(event) => updateTeacher(teacher.id,{active:event.target.checked})} className="w-5 h-5 accent-orange-500"/></span></label><div className="pt-4 border-t border-rose-500/20"><button type="button" onClick={() => { if (!window.confirm(`Remove mentor profile “${teacher.name}”? This change will be saved when you publish Site Settings.`)) return; setDraft((current) => ({...current,teachers:(current.teachers || []).filter((item) => item.id !== teacher.id)})); setEditingTeacherId(null); }} className="rounded-xl border border-rose-500/30 px-4 py-2.5 text-rose-500 font-bold inline-flex items-center gap-2"><Trash2 className="w-4 h-4"/> Remove Mentor Profile</button></div></div>}
+                  {teacherEditorTab === 'contact' && <div className="space-y-4"><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{field('Public Email','email',teacher.email || '')}{field('Public Phone','phone',teacher.phone || '')}{field('Branch / Location','location',teacher.location || '')}{field('Campus Label (e.g. ECB Chattar, Dhaka / Online Live)','campusLabel',teacher.campusLabel || '')}{field('Demo Video URL (YouTube / Vimeo)','demoVideoUrl',teacher.demoVideoUrl || '')}{field('Related Course IDs (comma separated)','courseIds',teacher.courseIds || '')}</div><label className="flex items-center justify-between rounded-xl border border-orange-500/20 bg-orange-500/5 p-3"><span className="font-bold">Featured / Founder Spotlight</span><input type="checkbox" checked={teacher.isFeatured === true} onChange={(event) => updateTeacher(teacher.id,{isFeatured:event.target.checked})} className="w-5 h-5 accent-orange-500"/></label><label className="flex items-center justify-between rounded-xl border border-slate-500/15 p-3"><span className="font-bold">Profile visibility</span><span className="inline-flex items-center gap-2"><span className={teacher.active === false ? 'text-slate-400' : 'text-emerald-500'}>{teacher.active === false ? 'Inactive' : 'Active'}</span><input type="checkbox" checked={teacher.active !== false} onChange={(event) => updateTeacher(teacher.id,{active:event.target.checked})} className="w-5 h-5 accent-orange-500"/></span></label><div className="pt-4 border-t border-rose-500/20"><button type="button" onClick={async () => { if (!(await confirmAction(`Remove mentor profile “${teacher.name}”? This change will be saved when you publish Site Settings.`))) return; setDraft((current) => ({...current,teachers:(current.teachers || []).filter((item) => item.id !== teacher.id)})); setEditingTeacherId(null); }} className="rounded-xl border border-rose-500/30 px-4 py-2.5 text-rose-500 font-bold inline-flex items-center gap-2"><Trash2 className="w-4 h-4"/> Remove Mentor Profile</button></div></div>}
                   <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-500/15 bg-inherit py-4"><button type="button" onClick={() => setEditingTeacherId(null)} className="rounded-xl border border-slate-500/20 px-4 py-2.5 font-bold">Close</button><button type="button" onClick={() => { setEditingTeacherId(null); setTeacherEditorNotice('Mentor changes are saved in the Site Settings draft. Use Publish Live to apply them to the website.'); }} className="rounded-xl bg-orange-500 px-4 py-2.5 text-white font-bold">Done Editing</button></div>
                 </div>
               </aside>
@@ -2903,7 +2904,7 @@ export function AdminWebsiteCmsTab({
                     {(selected.destinationType||'internal')==='internal'?<label className="block space-y-1 text-[11px] font-bold"><span>Destination Page</span><select value={selected.view} onChange={e=>update(selected.id,{view:e.target.value as AppView})} className={`w-full h-9 rounded-lg border px-2 ${inputCls}`}><option value="home">Home</option><option value="landing-class">Class 5–12</option><option value="landing-ssc">SSC</option><option value="landing-hsc">HSC</option><option value="landing-english">English</option><option value="landing-skills">Skills &amp; IELTS</option><option value="landing-free">Free Courses</option><option value="landing-store">Book Store</option><option value="landing-teachers">Teachers &amp; Faculty</option><option value="live-classes">Live Classes</option><option value="verify-cert">Verify Certificate</option></select></label>:<label className="block space-y-1 text-[11px] font-bold"><span>Custom URL (https://…)</span><input type="url" value={selected.customUrl||''} onChange={e=>update(selected.id,{customUrl:e.target.value})} placeholder="https://youtube.com/..." className={`w-full h-9 rounded-lg border px-2.5 ${inputCls}`}/></label>}
                     <label className="block space-y-1 text-[11px] font-bold"><span>Menu Group</span><select value={selected.group} onChange={e=>update(selected.id,{group:e.target.value as NavigationMenuItem['group']})} className={`w-full h-9 rounded-lg border px-2 ${inputCls}`}><option value="primary">Top-level Header</option><option value="class">Class 5–12 Dropdown</option><option value="english">English Dropdown</option></select></label>
                     <div className="space-y-3 border-t border-slate-500/15 pt-3"><label className="flex items-center justify-between gap-3 text-[11px] font-bold"><span>Visible on website</span><input type="checkbox" checked={selected.active} onChange={e=>update(selected.id,{active:e.target.checked})} className="w-4 h-4 accent-orange-500"/></label><label className="flex items-center justify-between gap-3 text-[11px] font-bold"><span>Open in new tab</span><input type="checkbox" checked={Boolean(selected.openInNewTab)} onChange={e=>update(selected.id,{openInNewTab:e.target.checked})} className="w-4 h-4 accent-orange-500"/></label></div>
-                    <button type="button" onClick={()=>{if(!window.confirm(`Delete “${selected.labelEn||selected.labelBn}” from navigation?`))return;setDraft(prev=>({...prev,navigationMenus:(prev.navigationMenus??DEFAULT_NAVIGATION_MENU).filter(x=>x.id!==selected.id).map((x,index)=>({...x,order:index+1}))}));setSelectedNavigationId(null);}} className="w-full rounded-lg border border-rose-500/30 px-3 py-2.5 text-rose-500 font-bold text-xs inline-flex items-center justify-center gap-2"><Trash2 className="w-4 h-4"/> Delete Item</button>
+                    <button type="button" onClick={async ()=>{if (!(await confirmAction(`Delete “${selected.labelEn||selected.labelBn}” from navigation?`)))return;setDraft(prev=>({...prev,navigationMenus:(prev.navigationMenus??DEFAULT_NAVIGATION_MENU).filter(x=>x.id!==selected.id).map((x,index)=>({...x,order:index+1}))}));setSelectedNavigationId(null);}} className="w-full rounded-lg border border-rose-500/30 px-3 py-2.5 text-rose-500 font-bold text-xs inline-flex items-center justify-center gap-2"><Trash2 className="w-4 h-4"/> Delete Item</button>
                   </>}
                 </aside>
               </div>
