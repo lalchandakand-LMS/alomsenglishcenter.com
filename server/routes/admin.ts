@@ -1092,6 +1092,9 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
         "SELECT COALESCE(NULLIF(TRIM(c.category), ''), 'Other') AS category, SUM(CASE WHEN e.status <> 'suspended' THEN e.amount_paid_bdt ELSE 0 END) AS revenue, COUNT(*) AS total FROM enrollments e LEFT JOIN courses c ON c.id = e.course_id GROUP BY COALESCE(NULLIF(TRIM(c.category), ''), 'Other') ORDER BY revenue DESC"
       ),
     ]);
+    const attendanceModeCounts = await db.get<{ online: number | string; offline: number | string; hybrid: number | string }>(
+      "SELECT SUM(CASE WHEN mode = 'online' THEN 1 ELSE 0 END) AS online, SUM(CASE WHEN mode = 'offline' THEN 1 ELSE 0 END) AS offline, SUM(CASE WHEN mode = 'hybrid' THEN 1 ELSE 0 END) AS hybrid FROM attendance_records"
+    );
     const userCount = (role: string) => Number(userCounts.find((row) => row.role === role)?.total || 0);
     const userRegistrationsByMonth = Array.from({ length: 6 }, (_, index) => {
       const monthDate = new Date(trendStart);
@@ -1132,6 +1135,9 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       attendanceAbsentToday: Number(attendanceCounts?.absent || 0),
       attendanceExcusedToday: Number(attendanceCounts?.excused || 0),
       totalAttendanceRecords: Number(attendanceCounts?.all_time_total || 0),
+      attendanceOnlineRecords: Number(attendanceModeCounts?.online || 0),
+      attendanceOfflineRecords: Number(attendanceModeCounts?.offline || 0),
+      attendanceHybridRecords: Number(attendanceModeCounts?.hybrid || 0),
       totalAdmissionApplications: Number(admissionCounts?.total || 0),
       pendingAdmissionApplications: Number(admissionCounts?.pending || 0),
       approvedAdmissionApplications: Number(admissionCounts?.approved || 0),

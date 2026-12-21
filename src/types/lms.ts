@@ -181,6 +181,9 @@ export interface AdminAnalyticsSummary {
   attendanceAbsentToday: number;
   attendanceExcusedToday: number;
   totalAttendanceRecords: number;
+  attendanceOnlineRecords: number;
+  attendanceOfflineRecords: number;
+  attendanceHybridRecords: number;
   totalAdmissionApplications: number;
   pendingAdmissionApplications: number;
   approvedAdmissionApplications: number;
