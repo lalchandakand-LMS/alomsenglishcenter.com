@@ -2950,8 +2950,8 @@ h4,
 .aec-home-effects .aec-program-card::after,
 .aec-home-effects .aec-course-card::after,
 .aec-home-effects .aec-notice-update-card::after{
-  animation-name: aec-unified-home-card-sweep !important;
-  animation-duration: 6.4s !important;
+  animation-name: aec-home-shared-card-sweep !important;
+  animation-duration: var(--aec-card-sweep-speed,6.4s) !important;
   animation-timing-function: linear !important;
   animation-delay: calc(var(--aec-home-card-index, 0) * .72s) !important;
 }
