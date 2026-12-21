@@ -12,5 +12,6 @@ test('parses datetime-local values as Bangladesh time regardless of device timez
 
 test('invalid Bangladesh datetime-local values return an invalid date', () => {
   assert.equal(Number.isNaN(parseDhakaDateTimeLocal('not-a-date').getTime()), true);
+  assert.equal(Number.isNaN(parseDhakaDateTimeLocal('2026-02-31T12:00').getTime()), true);
   assert.equal(formatDhakaDateTimeLocal('not-a-date'), '');
 });
