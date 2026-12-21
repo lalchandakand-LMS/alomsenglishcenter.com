@@ -147,7 +147,6 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
     [data-aec-ve-admin="true"][data-aec-ve-border="false"] .aec-admin-reference-theme section[class*="rounded"][class*="border"],
     [data-aec-ve-admin="true"][data-aec-ve-border="false"] .aec-admin-reference-theme article[class*="rounded"][class*="border"] {
       animation: none !important;
-      box-shadow: none !important;
     }
     @media (max-width: 767px) {
       [data-aec-ve-mobile="false"] .aec-home-effects .aec-glass-card::after,
