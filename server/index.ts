@@ -84,7 +84,19 @@ export function buildRobotsTxt(siteUrl: string): string {
     'Disallow: /branch-manager',
     'Disallow: /employee',
     'Disallow: /student',
-    'Disallow: /teacher GTM takes precedence to avoid double-counting GA4. */
+    'Disallow: /teacher$',
+    'Disallow: /teacher/',
+    'Disallow: /teacher-studio',
+    'Disallow: /my-learning',
+    'Disallow: /classroom',
+    'Disallow: /live-classes',
+    'Disallow: /verify-cert',
+    'Disallow: /api/',
+    'Sitemap: ' + siteUrl + '/sitemap.xml',
+  ].join('\\n') + '\\n';
+}
+
+/** Inject one analytics provider for public pages. GTM takes precedence to avoid double-counting GA4. */
 export function injectAnalyticsTracking(html: string, settings: { gaMeasurementId?: string; gtmContainerId?: string }): string {
   const gtmId = String(settings.gtmContainerId || '').trim().toUpperCase();
   const gaId = String(settings.gaMeasurementId || '').trim().toUpperCase();
