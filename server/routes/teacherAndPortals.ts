@@ -1931,6 +1931,33 @@ portalsRouter.get(
         res.status(400).json({ error: 'A valid Bangladesh-local date (YYYY-MM-DD) is required.' });
         return;
       }
+      const [todayYear, todayMonth, todayDay] = today.split('-').map(Number);
+      const monthStartIso = new Date(Date.UTC(todayYear, todayMonth - 1, 1, -6)).toISOString();
+      const nextMonthStartIso = new Date(Date.UTC(todayYear, todayMonth, 1, -6)).toISOString();
+      const todayStartIso = new Date(`${today}T00:00:00+06:00`).toISOString();
+      const tomorrowStartIso = new Date(new Date(todayStartIso).getTime() + 24 * 60 * 60 * 1000).toISOString();
+      const admissionsSummaryRows = await db.all<Record<string, unknown>>(
+        isAdmin
+          ? `SELECT branch_id,
+              SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) AS month_count,
+              SUM(CASE WHEN LOWER(status) IN ('pending', 'submitted', 'unverified', 'due') THEN 1 ELSE 0 END) AS pending_count,
+              SUM(CASE WHEN created_at >= ? AND created_at < ? AND LOWER(status) IN ('paid', 'verified', 'success', 'completed', 'approved') THEN amount_bdt ELSE 0 END) AS today_collection
+             FROM payment_transactions WHERE gateway = 'Branch Cash' OR branch_id != '' GROUP BY branch_id`
+          : `SELECT branch_id,
+              SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) AS month_count,
+              SUM(CASE WHEN LOWER(status) IN ('pending', 'submitted', 'unverified', 'due') THEN 1 ELSE 0 END) AS pending_count,
+              SUM(CASE WHEN created_at >= ? AND created_at < ? AND LOWER(status) IN ('paid', 'verified', 'success', 'completed', 'approved') THEN amount_bdt ELSE 0 END) AS today_collection
+             FROM payment_transactions WHERE branch_id = ? GROUP BY branch_id`,
+        isAdmin
+          ? [monthStartIso, nextMonthStartIso, todayStartIso, tomorrowStartIso]
+          : [monthStartIso, nextMonthStartIso, todayStartIso, tomorrowStartIso, branchId]
+      );
+      const admissionsSummaryByBranch = admissionsSummaryRows.map((row) => ({
+        branchId: String(row.branch_id || ''),
+        monthAdmissionsCount: Number(row.month_count || 0),
+        pendingAdmissionsCount: Number(row.pending_count || 0),
+        todayCollectionBdt: Number(row.today_collection || 0),
+      }));
       const attendanceSummaryRows = await db.all<Record<string, unknown>>(
         isAdmin
           ? `SELECT branch_id, COUNT(*) AS total,
@@ -1991,6 +2018,7 @@ portalsRouter.get(
           classMode: String(row.class_mode || 'external'),
         })),
         attendanceSummaryByBranch,
+        admissionsSummaryByBranch,
         attendance: attendance.map((a) => ({
           id: String(a.id),
           studentId: String(a.student_id || ''),
