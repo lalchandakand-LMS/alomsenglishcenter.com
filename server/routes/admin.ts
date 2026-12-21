@@ -2128,14 +2128,21 @@ adminRouter.post('/payments/:paymentId/refunds', requireAdminPin, async (req: Au
     const created = await db.transaction(async (tx) => {
       // Serialize requests for the same payment on MySQL before checking its remaining refundable balance.
       if (tx.client === 'mysql') await tx.get('SELECT id FROM payment_transactions WHERE id = ? FOR UPDATE', [req.params.paymentId]);
-      return tx.run(
-      `INSERT INTO payment_refunds (id, payment_id, tx_id, user_id, amount_bdt, reason, status, requested_by, reviewed_by, review_note, requested_at, reviewed_at, paid_at)
-       SELECT ?, p.id, p.tx_id, p.user_id, ?, ?, 'requested', ?, '', '', ?, '', ''
-       FROM payment_transactions p
-       WHERE p.id = ? AND p.status = 'verified'
-         AND ? <= p.amount_bdt - COALESCE((SELECT SUM(r.amount_bdt) FROM payment_refunds r WHERE r.payment_id = p.id AND r.status IN ('requested', 'approved', 'paid')), 0)`,
-      [id, amount, reason, req.user!.email, now, req.params.paymentId, amount]
+      const result = await tx.run(
+        `INSERT INTO payment_refunds (id, payment_id, tx_id, user_id, amount_bdt, reason, status, requested_by, reviewed_by, review_note, requested_at, reviewed_at, paid_at)
+         SELECT ?, p.id, p.tx_id, p.user_id, ?, ?, 'requested', ?, '', '', ?, '', ''
+         FROM payment_transactions p
+         WHERE p.id = ? AND p.status = 'verified'
+           AND ? <= p.amount_bdt - COALESCE((SELECT SUM(r.amount_bdt) FROM payment_refunds r WHERE r.payment_id = p.id AND r.status IN ('requested', 'approved', 'paid')), 0)`,
+        [id, amount, reason, req.user!.email, now, req.params.paymentId, amount]
       );
+      if (result.changes === 1) {
+        await tx.run(
+          'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role, 'refund_requested', `Refund requested for payment ${req.params.paymentId}: ৳${amount}`, now]
+        );
+      }
+      return result;
     });
     if (created.changes === 0) {
       const payment = await db.get<{ id: string; status: string; amount_bdt: number }>('SELECT id, status, amount_bdt FROM payment_transactions WHERE id = ?', [req.params.paymentId]);
@@ -2144,10 +2151,6 @@ adminRouter.post('/payments/:paymentId/refunds', requireAdminPin, async (req: Au
       res.status(409).json({ error: 'Refund amount exceeds the remaining refundable balance.' });
       return;
     }
-    await db.run(
-      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role, 'refund_requested', `Refund requested for payment ${req.params.paymentId}: ৳${amount}`, now]
-    );
     const refund = await db.get<Record<string, unknown>>('SELECT * FROM payment_refunds WHERE id = ?', [id]);
     res.status(201).json({ refund: mapPaymentRefund(refund || {}) });
   } catch (err) {
