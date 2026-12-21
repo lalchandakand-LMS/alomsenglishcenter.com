@@ -3798,7 +3798,7 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   const response = await apiJson<{ analytics: {
     activeEnrollments: number; completedEnrollments: number; totalPaymentTransactions: number; verifiedPaymentCount: number; verifiedRevenueBdt: number;
     pendingPaymentCount: number; pendingRevenueBdt: number; rejectedPaymentCount: number; paymentGatewayBreakdown: Array<{ gateway: string; count: number; amountBdt: number }>; attendanceTotalToday: number; totalAttendanceRecords: number;
-    approvedAdmissionApplications: number; rejectedAdmissionApplications: number; attendancePresentToday: number; attendanceLateToday: number; attendanceAbsentToday: number; attendanceExcusedToday: number; totalAdmissionApplications: number; pendingAdmissionApplications: number; revenueByCategory: Array<{ category: string; count: number; revenueBdt: number }>;
+    approvedAdmissionApplications: number; rejectedAdmissionApplications: number; attendancePresentToday: number; attendanceLateToday: number; attendanceAbsentToday: number; attendanceExcusedToday: number; attendanceOnlineRecords: number; attendanceOfflineRecords: number; attendanceHybridRecords: number; totalAdmissionApplications: number; pendingAdmissionApplications: number; revenueByCategory: Array<{ category: string; count: number; revenueBdt: number }>;
   }; branchManagers: unknown[]; guardianReports: unknown[]; attendance: unknown[]; payments: Array<{ status: string }>; liveClassCount: number }>(`/api/admin/overview?today=${today}`, { token: adminToken, pinToken: adminPinToken });
   assert.equal(response.status, 200);
   assert.deepEqual(response.data.branchManagers, [], 'Branch managers are loaded only by the paginated workspace endpoint');
@@ -3855,6 +3855,12 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   assert.equal(summary.attendanceAbsentToday, Number(expectedAttendance?.absent || 0));
   assert.equal(summary.attendanceExcusedToday, Number(expectedAttendance?.excused || 0));
   assert.equal(summary.totalAttendanceRecords, Number(expectedAttendance?.allTimeTotal || 0));
+  const expectedAttendanceModes = await db.get<{ online: number; offline: number; hybrid: number }>(
+    "SELECT SUM(CASE WHEN mode = 'online' THEN 1 ELSE 0 END) AS online, SUM(CASE WHEN mode = 'offline' THEN 1 ELSE 0 END) AS offline, SUM(CASE WHEN mode = 'hybrid' THEN 1 ELSE 0 END) AS hybrid FROM attendance_records"
+  );
+  assert.equal(summary.attendanceOnlineRecords, Number(expectedAttendanceModes?.online || 0));
+  assert.equal(summary.attendanceOfflineRecords, Number(expectedAttendanceModes?.offline || 0));
+  assert.equal(summary.attendanceHybridRecords, Number(expectedAttendanceModes?.hybrid || 0));
   assert.ok(summary.totalAttendanceRecords >= response.data.attendance.length, 'all-time attendance total must cover the bounded overview preview');
   assert.equal(summary.totalAdmissionApplications, Number(expectedAdmissions?.total || 0));
   assert.equal(summary.pendingAdmissionApplications, Number(expectedAdmissions?.pending || 0));
