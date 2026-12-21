@@ -57,6 +57,10 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
       25% { opacity:${(alpha * .32).toFixed(2)}; }
       60%,100% { transform: translate3d(125%,0,0) skewX(-18deg); opacity:0; }
     }
+    @keyframes aec-ve-table-sweep {
+      0%,15% { background-position: -140% 0; }
+      60%,100% { background-position: 140% 0; }
+    }
     [data-aec-ve-home="true"][data-aec-ve-home-cards="true"] .aec-home-effects .aec-glass-card::after,
     [data-aec-ve-home="true"][data-aec-ve-home-cards="true"] .aec-home-effects .aec-program-card::after,
     [data-aec-ve-home="true"][data-aec-ve-home-cards="true"] .aec-home-effects .aec-course-card::after,
@@ -138,6 +142,20 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
       transition: border-color .25s ease, box-shadow .25s ease, filter .25s ease;
       position: relative;
       isolation: isolate;
+    }
+    [data-aec-ve-crud="true"][data-aec-ve-crud-tables="true"][data-aec-ve-sweep="true"] .aec-admin-reference-theme table,
+    [data-aec-ve-crud="true"][data-aec-ve-crud-tables="true"][data-aec-ve-sweep="true"] .aec-admin-reference-theme [role="table"] {
+      background-image: linear-gradient(105deg, transparent 0%, ${rgba(sweep, alpha * .06)} 42%, ${rgba(sweep, alpha * .18)} 50%, transparent 58%, transparent 100%);
+      background-size: 240% 100%;
+      background-repeat: no-repeat;
+      animation: ${value.lightSweepEnabled ? `aec-ve-table-sweep ${speed}ms ease-in-out infinite ${direction}` : 'none'};
+    }
+    [data-aec-ve-crud="true"][data-aec-ve-crud-tables="false"] .aec-admin-reference-theme table,
+    [data-aec-ve-crud="true"][data-aec-ve-crud-tables="false"] .aec-admin-reference-theme [role="table"],
+    [data-aec-ve-crud="true"][data-aec-ve-sweep="false"] .aec-admin-reference-theme table,
+    [data-aec-ve-crud="true"][data-aec-ve-sweep="false"] .aec-admin-reference-theme [role="table"] {
+      background-image: none !important;
+      animation: none !important;
     }
     [data-aec-ve-crud="true"][data-aec-ve-crud-forms="true"][data-aec-ve-sweep="true"] .aec-admin-reference-theme form::after,
     [data-aec-ve-crud="true"][data-aec-ve-admin-cards="true"][data-aec-ve-sweep="true"] .aec-admin-reference-theme [data-aec-crud-card]::after {
@@ -232,6 +250,8 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
       [data-aec-ve-mobile="false"] .aec-home-effects .aec-classroom-feature-card::after,
       [data-aec-ve-mobile="false"] .aec-admin-reference-theme form::after,
       [data-aec-ve-mobile="false"] .aec-admin-reference-theme [data-aec-crud-card]::after,
+      [data-aec-ve-mobile="false"] .aec-admin-reference-theme table,
+      [data-aec-ve-mobile="false"] .aec-admin-reference-theme [role="table"],
       [data-aec-ve-mobile="false"] .aec-admin-reference-theme section[class*="rounded"][class*="border"],
       [data-aec-ve-mobile="false"] .aec-admin-reference-theme article[class*="rounded"][class*="border"] { animation: none !important; }
     }
@@ -244,6 +264,8 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
       [data-aec-ve-desktop="false"] .aec-home-effects .aec-classroom-feature-card::after,
       [data-aec-ve-desktop="false"] .aec-admin-reference-theme form::after,
       [data-aec-ve-desktop="false"] .aec-admin-reference-theme [data-aec-crud-card]::after,
+      [data-aec-ve-desktop="false"] .aec-admin-reference-theme table,
+      [data-aec-ve-desktop="false"] .aec-admin-reference-theme [role="table"],
       [data-aec-ve-desktop="false"] .aec-admin-reference-theme section[class*="rounded"][class*="border"],
       [data-aec-ve-desktop="false"] .aec-admin-reference-theme article[class*="rounded"][class*="border"] { animation: none !important; }
     }
