@@ -14,7 +14,7 @@ test('robots.txt excludes private portal routes without blocking the public teac
   }
   assert.ok(robots.includes('Allow: /'));
   assert.ok(robots.includes('Sitemap: https://alomsenglishcenter.com/sitemap.xml'));
-  assert.ok(!robots.includes('Disallow: /teacher\\n'), 'do not block the public /teachers page');
+  assert.ok(!robots.split(String.fromCharCode(10)).includes('Disallow: /teacher'), 'do not block the public /teachers page');
 });
 
 test('custom Admin URL accepts safe slugs and rejects reserved or malformed paths', () => {
