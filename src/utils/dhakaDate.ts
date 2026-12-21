@@ -31,6 +31,6 @@ export function formatDhakaDateTimeLocal(value: Date | string): string {
 export function parseDhakaDateTimeLocal(value: string): Date {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return new Date(Number.NaN);
   const date = new Date(`${value}:00+06:00`);
-  if (!Number.isFinite(date.getTime())) return new Date(Number.NaN);
+  if (!Number.isFinite(date.getTime()) || formatDhakaDateTimeLocal(date) !== value) return new Date(Number.NaN);
   return date;
 }
