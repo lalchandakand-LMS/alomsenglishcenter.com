@@ -2176,6 +2176,11 @@ test('4e. Guardian and branch-manager portals enforce row-level account and bran
   assert.ok(guardianAOverview.data.reports.every((report) => report.guardianId === 'guardian-isolation-a'));
 
   // Two branch managers must only receive attendance records for their own branch.
+  const attendanceTodayParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const attendanceTodayValues = Object.fromEntries(attendanceTodayParts.map((part) => [part.type, part.value]));
+  const attendanceToday = `${attendanceTodayValues.year}-${attendanceTodayValues.month}-${attendanceTodayValues.day}`;
   for (const [id, name] of [['isolation-branch-a', 'Isolation Branch A'], ['isolation-branch-b', 'Isolation Branch B']]) {
     await db.run(
       'INSERT OR IGNORE INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0)',
@@ -2187,15 +2192,24 @@ test('4e. Guardian and branch-manager portals enforce row-level account and bran
     );
     await db.run(
       'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [`attendance-${id}`, studentUid, 'Isolation Test Student', 'nabila.student@example.com', id, name, '', 'Isolation Test Course', now.slice(0, 10), 'offline', 'present', 'test', now]
+      [`attendance-${id}`, studentUid, 'Isolation Test Student', 'nabila.student@example.com', id, name, '', 'Isolation Test Course', attendanceToday, 'offline', 'present', 'test', now]
+    );
+  }
+
+  for (let index = 0; index < 205; index += 1) {
+    const status = index < 100 ? 'present' : index < 130 ? 'late' : index < 180 ? 'absent' : 'excused';
+    const createdAt = new Date(Date.parse(now) - (205 - index) * 1000).toISOString();
+    await db.run(
+      'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [`attendance-isolation-a-${index}`, studentUid, 'Isolation Test Student', 'nabila.student@example.com', 'isolation-branch-a', 'Isolation Branch A', '', 'Isolation Test Course', attendanceToday, 'offline', status, 'test', createdAt]
     );
   }
 
   const branchAToken = signSessionToken('isolation-branch-a', 'branch_manager');
   const branchBToken = signSessionToken('isolation-branch-b', 'branch_manager');
   const [branchA, branchB] = await Promise.all([
-    apiJson<{ attendance: Array<{ id: string; branchId: string; branchName: string }> }>('/api/branch/overview', { token: branchAToken }),
-    apiJson<{ attendance: Array<{ id: string; branchId: string; branchName: string }> }>('/api/branch/overview', { token: branchBToken }),
+    apiJson<{ attendance: Array<{ id: string; branchId: string; branchName: string }>; attendanceSummaryByBranch: Array<{ branchId: string; total: number; present: number; late: number; absent: number; excused: number }> }>(`/api/branch/overview?today=${attendanceToday}`, { token: branchAToken }),
+    apiJson<{ attendance: Array<{ id: string; branchId: string; branchName: string }>; attendanceSummaryByBranch: Array<{ branchId: string; total: number; present: number; late: number; absent: number; excused: number }> }>(`/api/branch/overview?today=${attendanceToday}`, { token: branchBToken }),
   ]);
   assert.equal(branchA.status, 200);
   assert.equal(branchB.status, 200);
@@ -2205,6 +2219,11 @@ test('4e. Guardian and branch-manager portals enforce row-level account and bran
   assert.ok(branchB.data.attendance.some((record) => record.id === 'attendance-isolation-branch-b'));
   assert.ok(branchB.data.attendance.every((record) => record.branchId === 'isolation-branch-b'));
   assert.ok(branchB.data.attendance.every((record) => record.branchName !== 'Isolation Branch A'));
+  assert.equal(branchA.data.attendance.length, 200, 'the activity feed remains bounded');
+  const branchASummary = branchA.data.attendanceSummaryByBranch.find((row) => row.branchId === 'isolation-branch-a');
+  assert.deepEqual(branchASummary, { branchId: 'isolation-branch-a', total: 206, present: 101, late: 30, absent: 50, excused: 25 });
+  assert.deepEqual(branchB.data.attendanceSummaryByBranch, [{ branchId: 'isolation-branch-b', total: 1, present: 1, late: 0, absent: 0, excused: 0 }]);
+
 
   const originalStudent = await db.get<{ branch_id: string }>('SELECT branch_id FROM users WHERE uid = ?', [studentUid]);
   const originalCourse = await db.get<{ branch_id: string; instructor_id: string }>('SELECT branch_id, instructor_id FROM courses WHERE id = ?', ['ielts-band-8-mastery']);
