@@ -825,7 +825,7 @@ export const apiClient = {
   deleteBranchLiveClass: (id: string) =>
     request<{ deleted: string }>(`/api/branch/live-classes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
-  getBranchOverview: () =>
+  getBranchOverview: (today?: string) =>
     request<{
       branches: SiteSettings['campuses'];
       notices: SiteSettings['notices'];
@@ -835,6 +835,7 @@ export const apiClient = {
     courseId: string; batchId: string; classMode: string;
   }>;
       attendance: AttendanceRecord[];
+      attendanceSummaryByBranch: Array<{ branchId: string; total: number; present: number; late: number; absent: number; excused: number }>;
       admissions: Array<{
         id: string;
         branchId: string;
@@ -847,7 +848,7 @@ export const apiClient = {
         gateway: string;
         createdAt: string;
       }>;
-    }>('/api/branch/overview'),
+    }>(`/api/branch/overview${today ? `?today=${encodeURIComponent(today)}` : ''}`),
 
   updateAttendance: (id: string, patch: { sessionDate: string; mode: 'online' | 'offline' | 'hybrid'; status: 'present' | 'late' | 'absent' | 'excused'; teacherId?: string; notes?: string }) =>
     request<{ id: string; sessionDate: string; mode: string; status: string }>(
