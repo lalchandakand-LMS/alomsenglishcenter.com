@@ -158,6 +158,7 @@ export interface Enrollment {
 
 export interface AdminAnalyticsSummary {
   adminCount: number;
+  totalUserCount: number;
   studentCount: number;
   teacherCount: number;
   employeeCount: number;
