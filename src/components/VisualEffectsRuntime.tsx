@@ -125,12 +125,14 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
       background-image: linear-gradient(105deg, transparent 0%, ${rgba(sweep, alpha * .06)} 42%, ${rgba(sweep, alpha * .18)} 50%, transparent 58%, transparent 100%);
       background-size: 240% 100%;
       background-repeat: no-repeat;
-      animation: ${value.lightSweepEnabled ? `aec-ve-table-sweep ${speed}ms ease-in-out infinite ${direction};` : 'none'};
+      animation: ${[
+        value.borderGlowEnabled ? `aec-ve-border-glow ${Math.max(2600, value.pulseEnabled ? speed * .72 : speed)}ms ease-in-out infinite` : '',
+        value.lightSweepEnabled ? `aec-ve-table-sweep ${speed}ms ease-in-out infinite ${direction}` : '',
+      ].filter(Boolean).join(', ') || 'none'};
     }
     [data-aec-ve-crud="true"][data-aec-ve-sweep="false"] .aec-admin-reference-theme table,
     [data-aec-ve-crud="true"][data-aec-ve-sweep="false"] .aec-admin-reference-theme [role="table"] {
       background-image: none !important;
-      animation: none !important;
     }
     [data-aec-ve-crud="true"][data-aec-ve-sweep="true"] .aec-admin-reference-theme form::after,
     [data-aec-ve-crud="true"][data-aec-ve-sweep="true"] .aec-admin-reference-theme [data-aec-crud-card]::after {
@@ -196,7 +198,10 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
       [data-aec-ve-mobile="false"] .aec-admin-reference-theme form::after,
       [data-aec-ve-mobile="false"] .aec-admin-reference-theme [data-aec-crud-card]::after,
       [data-aec-ve-mobile="false"] .aec-admin-reference-theme section[class*="rounded"][class*="border"],
-      [data-aec-ve-mobile="false"] .aec-admin-reference-theme article[class*="rounded"][class*="border"] { animation: none !important; }
+      [data-aec-ve-mobile="false"] .aec-admin-reference-theme article[class*="rounded"][class*="border"],
+      [data-aec-ve-mobile="false"] .aec-admin-reference-theme div[class*="rounded"][class*="border"],
+      [data-aec-ve-mobile="false"] .aec-admin-reference-theme table,
+      [data-aec-ve-mobile="false"] .aec-admin-reference-theme [role="table"] { animation: none !important; }
     }
     @media (min-width: 768px) {
       [data-aec-ve-desktop="false"] .aec-home-effects .aec-glass-card::after,
@@ -208,7 +213,10 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
       [data-aec-ve-desktop="false"] .aec-admin-reference-theme form::after,
       [data-aec-ve-desktop="false"] .aec-admin-reference-theme [data-aec-crud-card]::after,
       [data-aec-ve-desktop="false"] .aec-admin-reference-theme section[class*="rounded"][class*="border"],
-      [data-aec-ve-desktop="false"] .aec-admin-reference-theme article[class*="rounded"][class*="border"] { animation: none !important; }
+      [data-aec-ve-desktop="false"] .aec-admin-reference-theme article[class*="rounded"][class*="border"],
+      [data-aec-ve-desktop="false"] .aec-admin-reference-theme div[class*="rounded"][class*="border"],
+      [data-aec-ve-desktop="false"] .aec-admin-reference-theme table,
+      [data-aec-ve-desktop="false"] .aec-admin-reference-theme [role="table"] { animation: none !important; }
     }
     @media (prefers-reduced-motion: reduce) {
       [data-aec-ve-home="true"] .aec-home-effects *,
