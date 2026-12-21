@@ -44,6 +44,39 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
+      - name: Verify generated PWA precache manifest
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+
+          const workerPath = path.join('dist', 'sw.js');
+          if (!fs.existsSync(workerPath)) {
+            throw new Error('PWA service worker was not generated at dist/sw.js');
+          }
+
+          const worker = fs.readFileSync(workerPath, 'utf8');
+          if (!worker.includes('precacheAndRoute')) {
+            throw new Error('Generated service worker has no Workbox precache route');
+          }
+          if (!worker.includes('index.html')) {
+            throw new Error('Generated precache manifest is missing index.html');
+          }
+
+          const assetDir = path.join('dist', 'assets');
+          const assets = fs.existsSync(assetDir) ? fs.readdirSync(assetDir) : [];
+          const appScript = assets.find((name) => name.endsWith('.js') && worker.includes(name));
+          const appStyle = assets.find((name) => name.endsWith('.css') && worker.includes(name));
+          if (!appScript || !appStyle) {
+            throw new Error('Generated precache manifest must include an app JavaScript bundle and CSS bundle');
+          }
+
+          const entries = (worker.match(/url\\s*:/g) || []).length;
+          if (entries < 3) {
+            throw new Error(`Generated precache manifest looks incomplete: only ${entries} entries found`);
+          }
+          console.log(`Verified PWA precache manifest: ${entries} entries, index.html, ${appScript}, ${appStyle}`);
+          NODE
       - name: Prepare runtime-only release dependencies
         run: npm prune --omit=dev --no-audit --no-fund
       - name: Create self-contained cPanel release ZIP
