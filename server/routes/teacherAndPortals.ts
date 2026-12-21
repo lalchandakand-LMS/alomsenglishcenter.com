@@ -1919,6 +1919,42 @@ portalsRouter.get(
         res.status(403).json({ error: 'Your account is not assigned to a branch.' });
         return;
       }
+      const requestedToday = String(req.query.today || '');
+      const dhakaParts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit',
+      }).formatToParts(new Date());
+      const dhakaValues = Object.fromEntries(dhakaParts.map((part) => [part.type, part.value]));
+      const defaultToday = `${dhakaValues.year}-${dhakaValues.month}-${dhakaValues.day}`;
+      const today = requestedToday || defaultToday;
+      const parsedToday = new Date(today + 'T00:00:00.000Z');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(today) || Number.isNaN(parsedToday.getTime()) || parsedToday.toISOString().slice(0, 10) !== today) {
+        res.status(400).json({ error: 'A valid Bangladesh-local date (YYYY-MM-DD) is required.' });
+        return;
+      }
+      const attendanceSummaryRows = await db.all<Record<string, unknown>>(
+        isAdmin
+          ? `SELECT branch_id, COUNT(*) AS total,
+              SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present,
+              SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late,
+              SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent,
+              SUM(CASE WHEN status = 'excused' THEN 1 ELSE 0 END) AS excused
+             FROM attendance_records WHERE DATE(session_date) = ? GROUP BY branch_id`
+          : `SELECT branch_id, COUNT(*) AS total,
+              SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present,
+              SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late,
+              SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent,
+              SUM(CASE WHEN status = 'excused' THEN 1 ELSE 0 END) AS excused
+             FROM attendance_records WHERE DATE(session_date) = ? AND branch_id = ? GROUP BY branch_id`,
+        isAdmin ? [today] : [today, branchId]
+      );
+      const attendanceSummaryByBranch = attendanceSummaryRows.map((row) => ({
+        branchId: String(row.branch_id || ''),
+        total: Number(row.total || 0),
+        present: Number(row.present || 0),
+        late: Number(row.late || 0),
+        absent: Number(row.absent || 0),
+        excused: Number(row.excused || 0),
+      }));
       const attendance = isAdmin
         ? await db.all<Record<string, unknown>>(
             'SELECT * FROM attendance_records ORDER BY created_at DESC LIMIT 200'
@@ -1954,6 +1990,7 @@ portalsRouter.get(
           courseId: String(row.course_id || ''), batchId: String(row.batch_id || ''),
           classMode: String(row.class_mode || 'external'),
         })),
+        attendanceSummaryByBranch,
         attendance: attendance.map((a) => ({
           id: String(a.id),
           studentId: String(a.student_id || ''),
