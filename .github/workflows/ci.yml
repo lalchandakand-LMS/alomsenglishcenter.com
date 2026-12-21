@@ -71,7 +71,7 @@ jobs:
             throw new Error('Generated precache manifest must include an app JavaScript bundle and CSS bundle');
           }
 
-          const entries = (worker.match(/url\\s*:/g) || []).length;
+          const entries = (worker.match(/url\s*:/g) || []).length;
           if (entries < 3) {
             throw new Error(`Generated precache manifest looks incomplete: only ${entries} entries found`);
           }
