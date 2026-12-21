@@ -3600,26 +3600,41 @@ adminRouter.get('/analytics-overview', requireAdminPin, async (req: Authenticate
 adminRouter.get('/visitor-analytics', requireAdminPin, async (_req: AuthenticatedRequest, res) => {
   try {
     const db = getDb();
-    const today = new Date().toISOString().slice(0, 10);
+    const dhakaToday = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date());
+    const todayStart = new Date(`${dhakaToday}T00:00:00+06:00`);
+    const todayStartIso = todayStart.toISOString();
+    const tomorrowStartIso = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000).toISOString();
+    const dailyStartIso = new Date(todayStart.getTime() - 29 * 24 * 60 * 60 * 1000).toISOString();
+    const monthlyStartIso = new Date(todayStart.getTime() - 364 * 24 * 60 * 60 * 1000).toISOString();
+    // Page-view timestamps are stored in UTC. Group them using a fixed Bangladesh
+    // offset so "today", daily chart labels, and monthly chart labels share one calendar.
+    const localDayExpression = db.client === 'mysql'
+      ? "DATE_FORMAT(DATE_ADD(STR_TO_DATE(SUBSTR(viewed_at, 1, 19), '%Y-%m-%dT%H:%i:%s'), INTERVAL 6 HOUR), '%Y-%m-%d')"
+      : "DATE(viewed_at, '+6 hours')";
+    const localMonthExpression = db.client === 'mysql'
+      ? "DATE_FORMAT(DATE_ADD(STR_TO_DATE(SUBSTR(viewed_at, 1, 19), '%Y-%m-%dT%H:%i:%s'), INTERVAL 6 HOUR), '%Y-%m')"
+      : "SUBSTR(DATE(viewed_at, '+6 hours'), 1, 7)";
     const totals = await db.get<{ total: number | string; unique_total: number | string; today_total: number | string; today_unique: number | string }>(
       `SELECT COUNT(*) AS total, COUNT(DISTINCT visitor_hash) AS unique_total,
-              SUM(CASE WHEN SUBSTR(viewed_at, 1, 10) = ? THEN 1 ELSE 0 END) AS today_total,
-              COUNT(DISTINCT CASE WHEN SUBSTR(viewed_at, 1, 10) = ? THEN visitor_hash ELSE NULL END) AS today_unique
-       FROM public_page_views`, [today, today]
+              SUM(CASE WHEN viewed_at >= ? AND viewed_at < ? THEN 1 ELSE 0 END) AS today_total,
+              COUNT(DISTINCT CASE WHEN viewed_at >= ? AND viewed_at < ? THEN visitor_hash ELSE NULL END) AS today_unique
+       FROM public_page_views`, [todayStartIso, tomorrowStartIso, todayStartIso, tomorrowStartIso]
     );
     const pages = await db.all<{ page_path: string; views: number | string; unique_views: number | string; last_viewed_at: string }>(
       `SELECT page_path, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS unique_views, MAX(viewed_at) AS last_viewed_at
        FROM public_page_views GROUP BY page_path ORDER BY views DESC LIMIT 20`
     );
     const daily = await db.all<{ day: string; views: number | string; visitors: number | string }>(
-      `SELECT SUBSTR(viewed_at, 1, 10) AS day, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS visitors
-       FROM public_page_views WHERE viewed_at >= ? GROUP BY SUBSTR(viewed_at, 1, 10) ORDER BY day ASC`,
-      [new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10)]
+      `SELECT ${localDayExpression} AS day, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS visitors
+       FROM public_page_views WHERE viewed_at >= ? GROUP BY ${localDayExpression} ORDER BY day ASC`,
+      [dailyStartIso]
     );
     const monthly = await db.all<{ month: string; views: number | string; visitors: number | string }>(
-      `SELECT SUBSTR(viewed_at, 1, 7) AS month, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS visitors
-       FROM public_page_views WHERE viewed_at >= ? GROUP BY SUBSTR(viewed_at, 1, 7) ORDER BY month ASC`,
-      [new Date(Date.now() - 364 * 86400000).toISOString().slice(0, 10)]
+      `SELECT ${localMonthExpression} AS month, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS visitors
+       FROM public_page_views WHERE viewed_at >= ? GROUP BY ${localMonthExpression} ORDER BY month ASC`,
+      [monthlyStartIso]
     );
     res.setHeader('Cache-Control', 'no-store');
     res.json({
