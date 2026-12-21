@@ -2196,6 +2196,10 @@ test('4e. Guardian and branch-manager portals enforce row-level account and bran
       'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [`attendance-${id}`, studentUid, 'Isolation Test Student', 'nabila.student@example.com', id, name, '', 'Isolation Test Course', attendanceToday, 'offline', 'present', 'test', now]
     );
+    await db.run(
+      'INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, course_id, course_title, gateway, amount_bdt, original_price_bdt, status, branch_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [`payment-${id}`, `payment-${id}`, studentUid, 'Isolation Test Student', 'nabila.student@example.com', '', 'Isolation Test Course', 'Branch Cash', id === 'isolation-branch-a' ? 1000 : 500, id === 'isolation-branch-a' ? 1000 : 500, id === 'isolation-branch-a' ? 'verified' : 'pending', id, now]
+    );
   }
 
   for (let index = 0; index < 205; index += 1) {
@@ -2207,10 +2211,19 @@ test('4e. Guardian and branch-manager portals enforce row-level account and bran
     );
   }
 
+  for (let index = 0; index < 105; index += 1) {
+    const status = index < 50 ? 'pending' : 'verified';
+    const amount = index < 50 ? 25 : 100;
+    await db.run(
+      'INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, course_id, course_title, gateway, amount_bdt, original_price_bdt, status, branch_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [`payment-isolation-a-${index}`, `payment-isolation-a-${index}`, studentUid, 'Isolation Test Student', 'nabila.student@example.com', '', 'Isolation Test Course', 'Branch Cash', amount, amount, status, 'isolation-branch-a', now]
+    );
+  }
+
   const branchAToken = signSessionToken('isolation-branch-a', 'branch_manager');
   const branchBToken = signSessionToken('isolation-branch-b', 'branch_manager');
   const [branchA, branchB] = await Promise.all([
-    apiJson<{ attendance: Array<{ id: string; branchId: string; branchName: string }>; attendanceSummaryByBranch: Array<{ branchId: string; total: number; present: number; late: number; absent: number; excused: number }> }>(`/api/branch/overview?today=${attendanceToday}`, { token: branchAToken }),
+    apiJson<{ attendance: Array<{ id: string; branchId: string; branchName: string }>; attendanceSummaryByBranch: Array<{ branchId: string; total: number; present: number; late: number; absent: number; excused: number }>; admissionsSummaryByBranch: Array<{ branchId: string; monthAdmissionsCount: number; pendingAdmissionsCount: number; todayCollectionBdt: number }>; admissions: Array<{ id: string }> }>(`/api/branch/overview?today=${attendanceToday}`, { token: branchAToken }),
     apiJson<{ attendance: Array<{ id: string; branchId: string; branchName: string }>; attendanceSummaryByBranch: Array<{ branchId: string; total: number; present: number; late: number; absent: number; excused: number }> }>(`/api/branch/overview?today=${attendanceToday}`, { token: branchBToken }),
   ]);
   assert.equal(branchA.status, 200);
@@ -2225,6 +2238,9 @@ test('4e. Guardian and branch-manager portals enforce row-level account and bran
   const branchASummary = branchA.data.attendanceSummaryByBranch.find((row) => row.branchId === 'isolation-branch-a');
   assert.deepEqual(branchASummary, { branchId: 'isolation-branch-a', total: 206, present: 101, late: 30, absent: 50, excused: 25 });
   assert.deepEqual(branchB.data.attendanceSummaryByBranch, [{ branchId: 'isolation-branch-b', total: 1, present: 1, late: 0, absent: 0, excused: 0 }]);
+  assert.equal(branchA.data.admissions.length, 100, 'the branch payment activity feed remains bounded');
+  assert.deepEqual(branchA.data.admissionsSummaryByBranch, [{ branchId: 'isolation-branch-a', monthAdmissionsCount: 106, pendingAdmissionsCount: 50, todayCollectionBdt: 6500 }]);
+  assert.deepEqual(branchB.data.admissionsSummaryByBranch, [{ branchId: 'isolation-branch-b', monthAdmissionsCount: 1, pendingAdmissionsCount: 1, todayCollectionBdt: 0 }]);
 
 
   const originalStudent = await db.get<{ branch_id: string }>('SELECT branch_id FROM users WHERE uid = ?', [studentUid]);
