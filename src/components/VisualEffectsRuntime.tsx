@@ -133,9 +133,29 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
     }
     [data-aec-ve-crud="true"] .aec-admin-reference-theme form > *,
     [data-aec-ve-crud="true"] .aec-admin-reference-theme [data-aec-crud-card] > * { position: relative; z-index: 1; }
+    [data-aec-ve-home="true"][data-aec-ve-hover="true"] .aec-home-effects .aec-glass-card:hover,
+    [data-aec-ve-home="true"][data-aec-ve-hover="true"] .aec-home-effects .aec-program-card:hover,
+    [data-aec-ve-home="true"][data-aec-ve-hover="true"] .aec-home-effects .aec-course-card:hover,
+    [data-aec-ve-home="true"][data-aec-ve-hover="true"] .aec-home-effects .aec-notice-update-card:hover,
+    [data-aec-ve-home="true"][data-aec-ve-hover="true"] .aec-home-effects .aec-custom-home-section:hover {
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.34), inset 0 0 26px ${rgba(sweep, alpha * .07)}, 0 24px 42px rgba(0,0,0,.52), 0 0 26px ${rgba(glow, alpha * .28)} !important;
+      filter: brightness(1.025);
+    }
+    [data-aec-ve-home="true"][data-aec-ve-hover="false"] .aec-home-effects .aec-glass-card:hover,
+    [data-aec-ve-home="true"][data-aec-ve-hover="false"] .aec-home-effects .aec-program-card:hover,
+    [data-aec-ve-home="true"][data-aec-ve-hover="false"] .aec-home-effects .aec-course-card:hover,
+    [data-aec-ve-home="true"][data-aec-ve-hover="false"] .aec-home-effects .aec-notice-update-card:hover,
+    [data-aec-ve-home="true"][data-aec-ve-hover="false"] .aec-home-effects .aec-custom-home-section:hover {
+      filter: none;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 24px 42px rgba(0,0,0,.52) !important;
+    }
     [data-aec-ve-admin="true"][data-aec-ve-hover="true"] .aec-admin-reference-theme button:not(:disabled):hover {
       filter: brightness(1.08);
       box-shadow: 0 0 0 1px ${rgba(border, alpha * .7)}, 0 0 ${Math.round(8 + alpha * 18)}px ${rgba(glow, alpha * .32)} !important;
+    }
+    [data-aec-ve-crud="true"][data-aec-ve-hover="true"] .aec-admin-reference-theme table tbody tr:hover,
+    [data-aec-ve-crud="true"][data-aec-ve-hover="true"] .aec-admin-reference-theme [role="table"] [role="row"]:hover {
+      filter: drop-shadow(0 0 8px ${rgba(glow, alpha * .24)});
     }
     [data-aec-ve-admin="true"][data-aec-ve-hover="true"] .aec-admin-reference-theme input:focus,
     [data-aec-ve-admin="true"][data-aec-ve-hover="true"] .aec-admin-reference-theme select:focus,
