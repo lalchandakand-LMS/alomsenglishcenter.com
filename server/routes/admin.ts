@@ -1279,6 +1279,12 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
     const current = await getSiteSettings(db);
     const incomingSweep = (incoming.themeColors || {}) as NonNullable<SiteSettings['themeColors']>;
     const currentSweep = (current.themeColors || {}) as NonNullable<SiteSettings['themeColors']>;
+    const incomingVisualEffects = incoming.visualEffects || {};
+    const currentVisualEffects = current.visualEffects || {};
+    const safeVisualColor = (value: unknown, fallback: string) => {
+      const candidate = String(value ?? fallback);
+      return /^#[0-9a-fA-F]{6}$/.test(candidate) ? candidate.toUpperCase() : fallback;
+    };
     const clampSweepNumber = (value: unknown, fallback: number, min: number, max: number) => {
       const parsed = Number(value);
       return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
@@ -1321,6 +1327,26 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
         textEn: incoming.loadingScreen?.textEn ?? current.loadingScreen?.textEn ?? 'Loading, please wait...',
         backgroundColor: incoming.loadingScreen?.backgroundColor ?? current.loadingScreen?.backgroundColor ?? '#050814',
         speedMs: Math.min(3000, Math.max(600, Number(incoming.loadingScreen?.speedMs ?? current.loadingScreen?.speedMs ?? 1400))),
+      },
+      visualEffects: {
+        enabled: incomingVisualEffects.enabled === undefined ? currentVisualEffects.enabled !== false : incomingVisualEffects.enabled === true,
+        homepageEnabled: incomingVisualEffects.homepageEnabled === undefined ? currentVisualEffects.homepageEnabled !== false : incomingVisualEffects.homepageEnabled === true,
+        adminEnabled: incomingVisualEffects.adminEnabled === undefined ? currentVisualEffects.adminEnabled !== false : incomingVisualEffects.adminEnabled === true,
+        crudEnabled: incomingVisualEffects.crudEnabled === undefined ? currentVisualEffects.crudEnabled !== false : incomingVisualEffects.crudEnabled === true,
+        lightSweepEnabled: incomingVisualEffects.lightSweepEnabled === undefined ? currentVisualEffects.lightSweepEnabled !== false : incomingVisualEffects.lightSweepEnabled === true,
+        borderGlowEnabled: incomingVisualEffects.borderGlowEnabled === undefined ? currentVisualEffects.borderGlowEnabled !== false : incomingVisualEffects.borderGlowEnabled === true,
+        hoverGlowEnabled: incomingVisualEffects.hoverGlowEnabled === undefined ? currentVisualEffects.hoverGlowEnabled !== false : incomingVisualEffects.hoverGlowEnabled === true,
+        pulseEnabled: incomingVisualEffects.pulseEnabled === undefined ? currentVisualEffects.pulseEnabled === true : incomingVisualEffects.pulseEnabled === true,
+        desktopEnabled: incomingVisualEffects.desktopEnabled === undefined ? currentVisualEffects.desktopEnabled !== false : incomingVisualEffects.desktopEnabled === true,
+        mobileEnabled: incomingVisualEffects.mobileEnabled === undefined ? currentVisualEffects.mobileEnabled !== false : incomingVisualEffects.mobileEnabled === true,
+        sweepColor: safeVisualColor(incomingVisualEffects.sweepColor ?? currentVisualEffects.sweepColor, '#FF9B45'),
+        borderColor: safeVisualColor(incomingVisualEffects.borderColor ?? currentVisualEffects.borderColor, '#FB923C'),
+        glowColor: safeVisualColor(incomingVisualEffects.glowColor ?? currentVisualEffects.glowColor, '#F97316'),
+        intensity: clampSweepNumber(incomingVisualEffects.intensity ?? currentVisualEffects.intensity, 65, 0, 100),
+        speedMs: clampSweepNumber(incomingVisualEffects.speedMs ?? currentVisualEffects.speedMs, 6400, 1800, 12000),
+        staggerMs: clampSweepNumber(incomingVisualEffects.staggerMs ?? currentVisualEffects.staggerMs, 720, 150, 2400),
+        borderWidth: clampSweepNumber(incomingVisualEffects.borderWidth ?? currentVisualEffects.borderWidth, 1.5, 1, 4),
+        direction: incomingVisualEffects.direction === 'rtl' || (incomingVisualEffects.direction === undefined && currentVisualEffects.direction === 'rtl') ? 'rtl' : 'ltr',
       },
       themeColors: {
         ...current.themeColors!,

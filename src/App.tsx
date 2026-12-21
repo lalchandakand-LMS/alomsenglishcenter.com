@@ -54,6 +54,7 @@ import { StudyCoachWidget } from './components/StudyCoachWidget';
 import { SeoPixelManager } from './components/SeoPixelManager';
 import { AecLoadingOverlay } from './components/AecLoadingOverlay';
 import { LegalPagesManager } from './components/LegalPagesManager';
+import { VisualEffectsRuntime } from './components/VisualEffectsRuntime';
 
 const SEEN_NOTIF_KEY = 'aec_seen_notifications';
 const SEO_SITE_URL = 'https://alomsenglishcenter.com';
@@ -906,9 +907,21 @@ export default function App() {
   }
 
   const scrollToCatalog = () => handleNavigateCategory('all');
+  const visualEffects = siteSettings.visualEffects;
+  const visualEffectsEnabled = visualEffects?.enabled !== false;
 
   return (
-    <div className="min-h-screen bg-black text-slate-900">
+    <div
+      className="min-h-screen bg-black text-slate-900"
+      data-aec-ve-home={visualEffectsEnabled && visualEffects?.homepageEnabled !== false ? 'true' : 'false'}
+      data-aec-ve-admin={visualEffectsEnabled && visualEffects?.adminEnabled !== false ? 'true' : 'false'}
+      data-aec-ve-crud={visualEffectsEnabled && visualEffects?.adminEnabled !== false && visualEffects?.crudEnabled !== false ? 'true' : 'false'}
+      data-aec-ve-sweep={visualEffectsEnabled && visualEffects?.lightSweepEnabled !== false ? 'true' : 'false'}
+      data-aec-ve-border={visualEffectsEnabled && visualEffects?.borderGlowEnabled !== false ? 'true' : 'false'}
+      data-aec-ve-hover={visualEffectsEnabled && visualEffects?.hoverGlowEnabled !== false ? 'true' : 'false'}
+      data-aec-ve-mobile={visualEffects?.mobileEnabled !== false ? 'true' : 'false'}
+      data-aec-ve-desktop={visualEffects?.desktopEnabled !== false ? 'true' : 'false'}
+    >
       <SeoPixelManager settings={siteSettings} />
       {siteSettings.loadingScreen?.enabled !== false && (!installerState.checked || !authChecked || apiLoadingCount > 0) && (
         <AecLoadingOverlay settings={siteSettings.loadingScreen} lang={lang} />
@@ -1254,6 +1267,7 @@ export default function App() {
           onOpenCourse={openCourseDetail}
         />
       )}
+      <VisualEffectsRuntime settings={siteSettings.visualEffects} />
     </div>
   );
 }

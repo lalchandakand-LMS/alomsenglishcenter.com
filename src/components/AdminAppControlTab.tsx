@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, BookOpen, Code, CreditCard, GraduationCap, Image, MousePointer2, PauseCircle, Save, ShieldCheck, Smartphone, UserPlus, Video } from 'lucide-react';
 import type { MobileAppControlSettings, SiteSettings } from '../types/lms';
 import { ImagePickerField } from './ImagePickerField';
+import { AdminVisualEffectsPanel } from './AdminVisualEffectsPanel';
 
 interface AdminAppControlTabProps {
   draft: SiteSettings;
@@ -137,6 +138,8 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
         <p>{isBn ? 'গুরুত্বপূর্ণ: Maintenance Mode চালু করলে Public Website ও Native App maintenance-এ যাবে; Admin access চালু থাকবে। অন্য feature switch-গুলো শুধু Native App-এর জন্য। Website ও App একই Admin account ব্যবহার করে—আলাদা Admin তৈরি হয় না।' : 'Important: Maintenance Mode pauses the public website and app while preserving Admin sign-in and Admin control access. Browser-side protection only discourages casual inspection; it cannot fully hide code delivered to a browser.'}</p>
       </div>
+
+      <AdminVisualEffectsPanel draft={draft} onSaveSettings={onSaveSettings} saving={saving} lang={lang} />
 
       <section className="rounded-2xl border border-orange-500/20 bg-white/70 p-4 shadow-sm dark:bg-slate-950/35">
         <div className="mb-4 flex items-center gap-2"><Image className="h-5 w-5 text-orange-600" /><div><h3 className="text-sm font-black">{isBn ? 'App Branding ও পরিচিতি' : 'App Branding & Identity'}</h3><p className="text-[11px] text-slate-500">{isBn ? 'এখান থেকেই Website Media Library থেকে ছবি বেছে নিন অথবা নতুন ছবি আপলোড করুন।' : 'Choose an existing image or upload a new one directly from the Website Media Library.'}</p></div></div>

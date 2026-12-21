@@ -994,6 +994,27 @@ export interface LegalPage {
   order: number;
 }
 
+export interface VisualEffectsSettings {
+  enabled: boolean;
+  homepageEnabled: boolean;
+  adminEnabled: boolean;
+  crudEnabled: boolean;
+  lightSweepEnabled: boolean;
+  borderGlowEnabled: boolean;
+  hoverGlowEnabled: boolean;
+  pulseEnabled: boolean;
+  desktopEnabled: boolean;
+  mobileEnabled: boolean;
+  sweepColor: string;
+  borderColor: string;
+  glowColor: string;
+  intensity: number;
+  speedMs: number;
+  staggerMs: number;
+  borderWidth: number;
+  direction: 'ltr' | 'rtl';
+}
+
 export interface SiteSettings {
   /** Admin-managed bilingual legal and informational public pages. */
   legalPages?: LegalPage[];
@@ -1007,6 +1028,8 @@ export interface SiteSettings {
     websiteUrl?: string;
     profileUrl?: string;
   };
+  /** Admin-managed border, glow and light-sweep effects for homepage and Admin CRUD. */
+  visualEffects?: Partial<VisualEffectsSettings>;
   /** Native mobile app branding and runtime controls, shared with Admin. */
   appSettings?: MobileAppControlSettings;
   brandName: string;
