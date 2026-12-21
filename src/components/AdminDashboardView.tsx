@@ -104,6 +104,7 @@ import { AdminUpdateCenterTab } from './AdminUpdateCenterTab';
 import { AdminAddonManagerTab } from './AdminAddonManagerTab';
 import { AdminWebsiteCmsTab } from './AdminWebsiteCmsTab';
 import { AdminStoreInventoryPanel } from './AdminStoreInventoryPanel';
+import { AdminRefundLedgerTab } from './AdminRefundLedgerTab';
 import { AdminAppControlTab } from './AdminAppControlTab';
 import { AdminMediaLibraryTab } from './AdminMediaLibraryTab';
 import { AdminStudentIdCardsTab } from './AdminStudentIdCardsTab';
@@ -167,6 +168,7 @@ type AdminTab =
   | 'assignments'
   | 'attendance'
   | 'payments'
+  | 'refunds'
   | 'finance'
   | 'enrollments'
   | 'student-id-cards'
@@ -739,6 +741,7 @@ export function AdminDashboardView({
       items: [
         { id: 'enrollments', label: lang === 'bn' ? 'ভর্তি (এনরোলমেন্ট)' : 'Enrollments', icon: <UserPlus className="w-4 h-4" /> },
         { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট' : 'Payments', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
+        { id: 'refunds', label: lang === 'bn' ? 'রিফান্ড ব্যবস্থাপনা' : 'Refund Management', icon: <RefreshCw className="w-4 h-4" /> },
         { id: 'coupons', label: lang === 'bn' ? 'কুপন ও ছাড়' : 'Coupons & Discounts', icon: <TicketPercent className="w-4 h-4" /> },
         { id: 'finance', label: lang === 'bn' ? 'রিপোর্ট ও আয়' : 'Reports & Income', icon: <Wallet className="w-4 h-4" /> },
         { id: 'student-id-cards', label: lang === 'bn' ? 'আইডি কার্ড' : 'ID Cards', icon: <IdCard className="w-4 h-4" /> },
@@ -3644,6 +3647,8 @@ function AdminOperationsPanels({
       </section>
     );
   }
+
+  if (tab === 'refunds') return <AdminRefundLedgerTab lang={lang} />;
 
   if (tab === 'payments') {
     const visible = paymentHistory;
