@@ -1,4 +1,5 @@
 name: Deploy LMS to cPanel
+# Re-run guarded production release after branch dashboard aggregate fixes.
 # Approved homepage release: deploy only after exact-SHA CI, verified backup, Passenger restart and live health checks.
 # Re-run the guarded release pipeline after the December 21 verified production fixes.
 on:
