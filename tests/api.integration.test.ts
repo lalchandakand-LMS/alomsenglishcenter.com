@@ -1327,6 +1327,44 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(approveRes.status, 200);
   assert.equal(approveRes.data.status, 'verified');
 
+  const refundRequest = await apiJson<{ refund: { id: string; amountBdt: number; status: string; txId: string } }>(
+    `/api/admin/payments/${createdPaymentId}/refunds`,
+    { method: 'POST', token: adminToken, pinToken: adminPinToken, body: { amountBdt: 1500, reason: 'Duplicate payment review' } }
+  );
+  assert.equal(refundRequest.status, 201);
+  assert.equal(refundRequest.data.refund.status, 'requested');
+  assert.equal(refundRequest.data.refund.amountBdt, 1500);
+  assert.equal(refundRequest.data.refund.txId, 'BKA99TEST77');
+  const overRefundRequest = await apiJson<{ error: string }>(
+    `/api/admin/payments/${createdPaymentId}/refunds`,
+    { method: 'POST', token: adminToken, pinToken: adminPinToken, body: { amountBdt: 500, reason: 'Exceeds remaining balance' } }
+  );
+  assert.equal(overRefundRequest.status, 409, 'requested refunds must reserve the refundable balance');
+  const refundList = await apiJson<{ refunds: Array<{ id: string; status: string }>; total: number }>(
+    '/api/admin/refunds?status=requested&search=BKA99TEST77',
+    { token: adminToken, pinToken: adminPinToken }
+  );
+  assert.equal(refundList.status, 200);
+  assert.ok(refundList.data.refunds.some((item) => item.id === refundRequest.data.refund.id));
+  const approveRefund = await apiJson<{ refund: { status: string } }>(
+    `/api/admin/refunds/${refundRequest.data.refund.id}/status`,
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', note: 'Approved after review' } }
+  );
+  assert.equal(approveRefund.status, 200);
+  assert.equal(approveRefund.data.refund.status, 'approved');
+  const paidRefund = await apiJson<{ refund: { status: string; paidAt: string } }>(
+    `/api/admin/refunds/${refundRequest.data.refund.id}/status`,
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'paid', note: 'Manual payout confirmed' } }
+  );
+  assert.equal(paidRefund.status, 200);
+  assert.equal(paidRefund.data.refund.status, 'paid');
+  assert.ok(paidRefund.data.refund.paidAt);
+  const duplicateRefundTransition = await apiJson<{ error: string }>(
+    `/api/admin/refunds/${refundRequest.data.refund.id}/status`,
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved' } }
+  );
+  assert.equal(duplicateRefundTransition.status, 409, 'paid refunds must not be transitioned back to approved');
+
   const idCardRegisterBlocked = await apiJson('/api/admin/student-id-cards', { token: adminToken, skipPinToken: true });
   assert.equal(idCardRegisterBlocked.status, 403);
   const idCardRegister = await apiJson<{ cards: Array<{ studentId: string; courseId: string; verifyUrl: string }> }>(
