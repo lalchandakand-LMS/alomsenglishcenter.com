@@ -106,7 +106,6 @@ import { AdminWebsiteCmsTab } from './AdminWebsiteCmsTab';
 import { AdminStoreInventoryPanel } from './AdminStoreInventoryPanel';
 import { AdminRefundLedgerTab } from './AdminRefundLedgerTab';
 import { AdminAppControlTab } from './AdminAppControlTab';
-import { AdminVisualEffectsPanel } from './AdminVisualEffectsPanel';
 import { AdminMediaLibraryTab } from './AdminMediaLibraryTab';
 import { AdminStudentIdCardsTab } from './AdminStudentIdCardsTab';
 import { AdminCertificatesPanel } from './AdminCertificatesPanel';
@@ -903,10 +902,7 @@ export function AdminDashboardView({
           lang={lang}
         />
       ) : activeTab === 'app-control' ? (
-        <div className="space-y-6">
-          <AdminAppControlTab draft={cmsDraft} onSaveSettings={handleSaveSecuritySettings} saving={savingSettings} lang={lang} />
-          <AdminVisualEffectsPanel draft={cmsDraft} onSaveSettings={handleSaveSettings} saving={savingSettings} lang={lang} />
-        </div>
+        <AdminAppControlTab draft={cmsDraft} onSaveSettings={handleSaveSecuritySettings} saving={savingSettings} lang={lang} />
       ) : activeTab === 'student-id-cards' ? (
         <AdminStudentIdCardsTab />
       ) : activeTab === 'updates' ? (
