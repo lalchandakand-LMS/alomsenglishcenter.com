@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { LegalPage, SiteSettings } from '../types/lms';
 import type { AppLanguage } from '../i18n/translations';
+import { confirmAction } from '../utils/confirmDialog';
 
 interface Props {
   draft?: SiteSettings;
@@ -38,8 +39,8 @@ export function LegalPagesManager({ draft, setDraft, lang, slug, settings }: Pro
     setDraft((current) => ({ ...current, legalPages: [...pages, next] }));
     setSelectedId(next.id);
   };
-  const removePage = () => {
-    if (!selected || !window.confirm(lang === 'bn' ? 'এই পেজটি মুছে ফেলবেন?' : 'Delete this page?')) return;
+  const removePage = async () => {
+    if (!selected || !(await confirmAction(lang === 'bn' ? 'এই পেজটি মুছে ফেলবেন?' : 'Delete this page?', { title: lang === 'bn' ? 'পেজ মুছে ফেলুন' : 'Delete page' }))) return;
     const next = pages.filter((page) => page.id !== selected.id);
     setDraft((current) => ({ ...current, legalPages: next }));
     setSelectedId(next[0]?.id || '');
