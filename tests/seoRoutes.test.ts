@@ -4,8 +4,18 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { parseInitialAppRoute, resolveLegalPageDocumentTitle } from '../src/utils/lmsLogic.js';
-import { injectAnalyticsTracking, injectSeoMetadata, resolveCategorySeo } from '../server/index.js';
+import { buildRobotsTxt, injectAnalyticsTracking, injectSeoMetadata, resolveCategorySeo } from '../server/index.js';
 import { resolveCustomAdminEntryPath } from '../server/config/env.js';
+
+test('robots.txt excludes private portal routes without blocking the public teachers landing page', () => {
+  const robots = buildRobotsTxt('https://alomsenglishcenter.com');
+  for (const route of ['/admin', '/admin-secret', '/guardian', '/branch-manager', '/employee', '/student', '/teacher$', '/teacher/', '/teacher-studio', '/my-learning', '/classroom', '/live-classes', '/verify-cert', '/api/']) {
+    assert.ok(robots.includes('Disallow: ' + route), `robots.txt should disallow ${route}`);
+  }
+  assert.ok(robots.includes('Allow: /'));
+  assert.ok(robots.includes('Sitemap: https://alomsenglishcenter.com/sitemap.xml'));
+  assert.ok(!robots.includes('Disallow: /teacher\\n'), 'do not block the public /teachers page');
+});
 
 test('custom Admin URL accepts safe slugs and rejects reserved or malformed paths', () => {
   assert.equal(resolveCustomAdminEntryPath('my-private-admin'), '/my-private-admin');
