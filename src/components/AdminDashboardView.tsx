@@ -3097,7 +3097,7 @@ function AdminOperationsPanels({
       title={lang === 'bn' ? 'লাইভ ক্লাস ও পরীক্ষা ড্যাশবোর্ড' : 'Live Classes & Exams Dashboard'}
       description={lang === 'bn' ? 'লাইভ ক্লাস, পরীক্ষা, অ্যাসাইনমেন্ট ও উপস্থিতির কাজ এক জায়গা থেকে পর্যবেক্ষণ করুন।' : 'Monitor live classes, exams, assignments and attendance from one focused workspace.'}
       stats={[
-        { label: lang === 'bn' ? 'আজকের লাইভ ক্লাস' : "Today's live classes", value: todayLiveClasses.length, detail: lang === 'bn' ? 'আজ নির্ধারিত সক্রিয় ক্লাস' : 'Active classes scheduled today' },
+        { label: lang === 'bn' ? 'আজকের লাইভ ক্লাস' : "Today's live classes", value: analyticsSummary?.todayLiveClassCount ?? todayLiveClasses.length, detail: lang === 'bn' ? 'সার্ভারের আজকের পূর্ণ গণনা' : 'Complete server count for today' },
         { label: lang === 'bn' ? 'গ্রেডিং অপেক্ষমাণ' : 'Pending grading', value: pendingGradingCount, detail: lang === 'bn' ? 'জমা পড়েছে, মূল্যায়ন হয়নি' : 'Submitted work awaiting review' },
         { label: lang === 'bn' ? 'আসন্ন সক্রিয় পরীক্ষা' : 'Upcoming active exams', value: upcomingExamCount, detail: lang === 'bn' ? 'সক্রিয় পরীক্ষার সংখ্যা' : 'Active exams available' },
         { label: lang === 'bn' ? 'মোট অ্যাসাইনমেন্ট' : 'Assignments', value: assignments.length, detail: lang === 'bn' ? 'শিক্ষার্থীদের কাজ' : 'Student coursework' },
