@@ -148,6 +148,7 @@ export function AdminWebsiteCmsTab({
   lang,
 }: AdminWebsiteCmsTabProps) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
+  const [cmsActionError, setCmsActionError] = useState('');
   const [cmsTab, setCmsTab] = useState<CmsSubTab>('carousel');
   const [homepageSubTab, setHomepageSubTab] = useState<'visibility' | 'order' | 'offline_highlights' | 'cards_crud' | 'custom_sections' | 'section_content'>('visibility');
   const [settingsSearch, setSettingsSearch] = useState('');
@@ -351,8 +352,9 @@ export function AdminWebsiteCmsTab({
   const handleFontFileUpload = async (file?: File) => {
     if (!file) return;
     const extension = file.name.split('.').pop()?.toLowerCase();
-    if (!['woff2', 'woff', 'ttf', 'otf'].includes(extension || '')) { window.alert('শুধু WOFF2, WOFF, TTF বা OTF ফন্ট ফাইল আপলোড করুন।'); return; }
-    if (file.size > 5 * 1024 * 1024) { window.alert('ফন্ট ফাইল সর্বোচ্চ 5 MB হতে পারবে।'); return; }
+    if (!['woff2', 'woff', 'ttf', 'otf'].includes(extension || '')) { setCmsActionError('শুধু WOFF2, WOFF, TTF বা OTF ফন্ট ফাইল আপলোড করুন।'); return; }
+    if (file.size > 5 * 1024 * 1024) { setCmsActionError('ফন্ট ফাইল সর্বোচ্চ 5 MB হতে পারবে।'); return; }
+    setCmsActionError('');
     setFontUploading(true);
     try {
       const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -363,15 +365,16 @@ export function AdminWebsiteCmsTab({
       });
       const result = await apiClient.uploadFont({ dataUrl, filename: file.name });
       setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), uploadedFonts: [result.font, ...(prev.themeColors?.uploadedFonts || [])] } }));
-    } catch (error) { window.alert(error instanceof Error ? error.message : 'ফন্ট আপলোড করা যায়নি।'); }
+    } catch (error) { setCmsActionError(error instanceof Error ? error.message : 'ফন্ট আপলোড করা যায়নি।'); }
     finally { setFontUploading(false); }
   };
   const handleFontDelete = async (font: NonNullable<typeof theme.uploadedFonts>[number]) => {
     if (!window.confirm('এই ফন্টটি Font Library থেকে মুছে ফেলবেন?')) return;
+    setCmsActionError('');
     try {
       await apiClient.deleteFont(font.url.split('/').pop() || '');
       setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), uploadedFonts: (prev.themeColors?.uploadedFonts || []).filter((item) => item.id !== font.id) } }));
-    } catch (error) { window.alert(error instanceof Error ? error.message : 'ফন্ট মুছতে সমস্যা হয়েছে।'); }
+    } catch (error) { setCmsActionError(error instanceof Error ? error.message : 'ফন্ট মুছতে সমস্যা হয়েছে।'); }
   };
   const seo = {
     ...SEED_SITE_SETTINGS.seoMeta!,
@@ -868,6 +871,7 @@ export function AdminWebsiteCmsTab({
 
   return (
     <div className="space-y-6" data-testid="admin-website-cms">
+      {cmsActionError && <p role="alert" className="rounded-xl border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-xs font-semibold text-rose-600 dark:text-rose-300">{cmsActionError}</p>}
       <div className="mb-4 flex min-h-12 flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 px-3 py-2.5 backdrop-blur-xl">
         <div className="flex min-w-0 items-center gap-2"><button type="button" onClick={() => setMobileSidebarOpen(true)} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-bold xl:hidden" aria-label="Open settings menu">☰</button><span className="text-xs text-slate-400">Settings</span><span className="text-slate-500">/</span><span className="truncate text-xs font-extrabold">{cmsTab.replaceAll('_',' ').replace(/\b\w/g,s=>s.toUpperCase())}</span></div>
         <div className="flex items-center gap-3"><span className="hidden text-[10px] text-slate-400 sm:inline">{lastPublishedAt ? `Last published ${new Date(lastPublishedAt).toLocaleString()}` : 'Published settings'}</span><button type="button" onClick={() => setPreviewOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold">Preview Site <ExternalLink className="h-3.5 w-3.5"/></button></div>
