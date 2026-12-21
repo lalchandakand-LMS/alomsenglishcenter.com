@@ -3798,7 +3798,7 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   const response = await apiJson<{ analytics: {
     activeEnrollments: number; completedEnrollments: number; totalPaymentTransactions: number; verifiedPaymentCount: number; verifiedRevenueBdt: number;
     pendingPaymentCount: number; pendingRevenueBdt: number; rejectedPaymentCount: number; paymentGatewayBreakdown: Array<{ gateway: string; count: number; amountBdt: number }>; attendanceTotalToday: number; totalAttendanceRecords: number;
-    approvedAdmissionApplications: number; rejectedAdmissionApplications: number; attendancePresentToday: number; attendanceLateToday: number; attendanceAbsentToday: number; attendanceExcusedToday: number; attendanceOnlineRecords: number; attendanceOfflineRecords: number; attendanceHybridRecords: number; totalAdmissionApplications: number; pendingAdmissionApplications: number; revenueByCategory: Array<{ category: string; count: number; revenueBdt: number }>;
+    approvedAdmissionApplications: number; rejectedAdmissionApplications: number; attendancePresentToday: number; attendanceLateToday: number; attendanceAbsentToday: number; attendanceExcusedToday: number; attendanceOnlineRecords: number; attendanceOfflineRecords: number; attendanceHybridRecords: number; todayLiveClassCount: number; totalAdmissionApplications: number; pendingAdmissionApplications: number; revenueByCategory: Array<{ category: string; count: number; revenueBdt: number }>;
   }; branchManagers: unknown[]; guardianReports: unknown[]; attendance: unknown[]; payments: Array<{ status: string }>; liveClassCount: number }>(`/api/admin/overview?today=${today}`, { token: adminToken, pinToken: adminPinToken });
   assert.equal(response.status, 200);
   assert.deepEqual(response.data.branchManagers, [], 'Branch managers are loaded only by the paginated workspace endpoint');
@@ -3807,6 +3807,11 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   assert.ok(response.data.payments.length <= 200, 'overview payments are a bounded preview, not a complete total');
   const expectedLiveClasses = await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM live_classes WHERE active = 1');
   assert.equal(response.data.liveClassCount, Number(expectedLiveClasses?.total || 0), 'liveClassCount reports every active live class, not only the upcoming preview');
+  const expectedTodayLiveClasses = await db.get<{ total: number }>(
+    'SELECT COUNT(*) AS total FROM live_classes WHERE active = 1 AND scheduled_iso >= ? AND scheduled_iso < ?',
+    [new Date(today + 'T00:00:00+06:00').toISOString(), new Date(new Date(today + 'T00:00:00+06:00').getTime() + 24 * 60 * 60 * 1000).toISOString()]
+  );
+  assert.equal(response.data.analytics.todayLiveClassCount, Number(expectedTodayLiveClasses?.total || 0), 'todayLiveClassCount must include every active class scheduled on the Dhaka-local date, not only the three-item upcoming preview');
   const summary = response.data.analytics;
   const expectedCourseCounts = await db.get<{ published: number; draft: number }>(
     'SELECT SUM(CASE WHEN published = 1 THEN 1 ELSE 0 END) AS published, SUM(CASE WHEN published = 0 THEN 1 ELSE 0 END) AS draft FROM courses WHERE trashed = 0'
