@@ -41,7 +41,7 @@ export function AdminVisualEffectsPanel({ draft, onSaveSettings, saving, lang }:
     setValues({ ...defaults, ...(draft.visualEffects || {}) });
   }, [draft.visualEffects]);
 
-  const update = <K extends keyof VisualEffectsSettings>(key: K, value: VisualEffectsSettings[K]) => {
+  const update = <K extends keyof VisualEffectsSettings,>(key: K, value: VisualEffectsSettings[K]) => {
     setValues(current => ({ ...current, [key]: value }));
   };
 
