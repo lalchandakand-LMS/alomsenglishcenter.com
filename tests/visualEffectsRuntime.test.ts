@@ -38,3 +38,38 @@ test('visual effects runtime includes separate switches for homepage, Admin CRUD
   assert.match(markup, /data-aec-ve-mobile="false"/);
   assert.match(markup, /data-aec-ve-desktop="false"/);
 });
+
+test('Admin CRUD cards and tables receive animated borders and independent table light sweeps', () => {
+  const markup = renderToStaticMarkup(createElement(VisualEffectsRuntime, {
+    settings: {
+      enabled: true,
+      adminEnabled: true,
+      crudEnabled: true,
+      borderGlowEnabled: true,
+      lightSweepEnabled: true,
+      pulseEnabled: false,
+      speedMs: 7200,
+      sweepColor: '#ff8800',
+    },
+  }));
+
+  assert.match(markup, /aec-admin-reference-theme div\[class\*="rounded"\]\[class\*="border"\]/);
+  assert.match(markup, /aec-admin-reference-theme table/);
+  assert.match(markup, /aec-ve-border-glow 7200ms ease-in-out infinite/);
+  assert.match(markup, /aec-ve-table-sweep 7200ms ease-in-out infinite normal/);
+});
+
+test('Admin visual effects switches can disable border glow and CRUD table light sweep', () => {
+  const markup = renderToStaticMarkup(createElement(VisualEffectsRuntime, {
+    settings: {
+      enabled: true,
+      adminEnabled: true,
+      crudEnabled: true,
+      borderGlowEnabled: false,
+      lightSweepEnabled: false,
+    },
+  }));
+
+  assert.match(markup, /animation: none !important/);
+  assert.match(markup, /background-image: none !important/);
+});
