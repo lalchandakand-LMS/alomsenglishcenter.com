@@ -1927,7 +1927,7 @@ portalsRouter.get(
       const defaultToday = `${dhakaValues.year}-${dhakaValues.month}-${dhakaValues.day}`;
       const today = requestedToday || defaultToday;
       const parsedToday = new Date(today + 'T00:00:00.000Z');
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(today) || Number.isNaN(parsedToday.getTime()) || parsedToday.toISOString().slice(0, 10) !== today) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(today) || Number.isNaN(parsedToday.getTime()) || parsedToday.toISOString().slice(0, 10) !== today) {
         res.status(400).json({ error: 'A valid Bangladesh-local date (YYYY-MM-DD) is required.' });
         return;
       }
