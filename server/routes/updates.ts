@@ -115,8 +115,33 @@ updatesRouter.post('/backups/:backupId/restore', async (req: AuthenticatedReques
 updatesRouter.get('/source-zip', async (_req, res) => {
   try {
     const scriptPath = path.join(ENV.projectRoot, 'scripts', 'packageZip.ts');
+    const tsxCliPath = path.join(ENV.projectRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs');
     const outZip = path.join(ENV.projectRoot, 'release', 'aloms-english-center-lms.zip');
-    const proc = spawn('npx', ['--no-install', 'tsx', scriptPath], {
+
+    if (!fs.existsSync(scriptPath) || !fs.existsSync(tsxCliPath)) {
+      res.status(503).json({ error: 'Source ZIP export is unavailable because the local packaging runtime is not installed.' });
+      return;
+    }
+
+    // packageZip.ts invokes Python 3 to create the archive. Detect a missing
+    // interpreter before spawning the packager so Admin receives a clear 503.
+    const pythonAvailable = await new Promise<boolean>((resolve) => {
+      let settled = false;
+      const finish = (available: boolean) => {
+        if (settled) return;
+        settled = true;
+        resolve(available);
+      };
+      const check = spawn('python3', ['--version'], { stdio: 'ignore' });
+      check.once('error', () => finish(false));
+      check.once('close', (code) => finish(code === 0));
+    });
+    if (!pythonAvailable) {
+      res.status(503).json({ error: 'Source ZIP export requires Python 3 on the application host. Please contact the hosting administrator.' });
+      return;
+    }
+
+    const proc = spawn(process.execPath, [tsxCliPath, scriptPath], {
       cwd: ENV.projectRoot,
       stdio: ['ignore', 'ignore', 'pipe'],
     });
