@@ -638,6 +638,7 @@ export function HomeShowcaseSections({
             filter: blur(var(--aec-card-sweep-blur, 5px)) brightness(calc(var(--aec-card-sweep-brightness, .82) * 1.2));
             transform: translate3d(-180%, 0, 0) skewX(-18deg);
             animation: aec-hero-card-sweep var(--aec-card-sweep-speed, 3.4s) ease-in-out infinite !important;
+            animation-delay: calc(var(--aec-home-card-index, 0) * .72s) !important;
             opacity: 1;
           }
           .aec-home-effects[data-aec-classroom-sweep="false"] .aec-classroom-feature-card.aec-glass-sweep::after {
