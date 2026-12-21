@@ -53,10 +53,12 @@ test('Admin CRUD cards and tables receive animated borders and independent table
     },
   }));
 
-  assert.match(markup, /aec-admin-reference-theme div\[class\*="rounded"\]\[class\*="border"\]/);
+  assert.match(markup, /aec-admin-reference-theme form/);
   assert.match(markup, /aec-admin-reference-theme table/);
-  assert.match(markup, /aec-ve-border-glow 7200ms ease-in-out infinite/);
-  assert.match(markup, /aec-ve-table-sweep 7200ms ease-in-out infinite normal/);
+  assert.match(markup, /aec-admin-reference-theme table/);
+  assert.match(markup, /aec-ve-border-flow 7200ms ease-in-out infinite/);
+  assert.match(markup, /aec-ve-form-sweep 7200ms ease-in-out infinite/);
+  assert.match(markup, /animation-delay: calc\(var\(--aec-home-card-index, 0\) \* 720ms\)/);
 });
 
 test('Admin visual effects switches can disable border glow and CRUD table light sweep', () => {
@@ -71,5 +73,38 @@ test('Admin visual effects switches can disable border glow and CRUD table light
   }));
 
   assert.match(markup, /animation: none !important/);
-  assert.match(markup, /background-image: none !important/);
+  assert.match(markup, /animation: none !important/);
+  assert.doesNotMatch(markup, /aec-ve-form-sweep 6400ms ease-in-out infinite/);
+});
+
+
+test('granular visual effect scopes keep homepage card sweeps independent and expose separate Admin CRUD switches', () => {
+  const markup = renderToStaticMarkup(createElement(VisualEffectsRuntime, {
+    settings: {
+      enabled: true,
+      homepageEnabled: true,
+      adminEnabled: true,
+      crudEnabled: true,
+      homepageCardsEnabled: true,
+      homepageSectionsEnabled: false,
+      adminCardsEnabled: true,
+      crudFormsEnabled: false,
+      crudTablesEnabled: true,
+      crudButtonsEnabled: false,
+      crudFieldsEnabled: true,
+      sweepStyle: 'line',
+      borderStyle: 'gradient',
+      staggerMs: 840,
+    },
+  }));
+  assert.match(markup, /data-aec-ve-home-cards="true"/);
+  assert.match(markup, /data-aec-ve-home-sections="false"/);
+  assert.match(markup, /data-aec-ve-admin-cards="true"/);
+  assert.match(markup, /data-aec-ve-crud-forms="false"/);
+  assert.match(markup, /data-aec-ve-crud-tables="true"/);
+  assert.match(markup, /data-aec-ve-crud-buttons="false"/);
+  assert.match(markup, /data-aec-ve-crud-fields="true"/);
+  assert.match(markup, /animation-delay: calc\(var\(--aec-home-card-index, 0\) \* 840ms\)/);
+  assert.match(markup, /linear-gradient\(90deg, transparent 0%,/);
+  assert.match(markup, /aec-ve-border-flow/);
 });

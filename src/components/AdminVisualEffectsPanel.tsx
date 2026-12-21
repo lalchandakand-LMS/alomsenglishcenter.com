@@ -28,6 +28,15 @@ const defaults: VisualEffectsSettings = {
   staggerMs: 720,
   borderWidth: 1.5,
   direction: 'ltr',
+  homepageCardsEnabled: true,
+  homepageSectionsEnabled: true,
+  adminCardsEnabled: true,
+  crudFormsEnabled: true,
+  crudTablesEnabled: true,
+  crudButtonsEnabled: true,
+  crudFieldsEnabled: true,
+  sweepStyle: 'beam',
+  borderStyle: 'glow',
 };
 
 const colorKeys = ['sweepColor', 'borderColor', 'glowColor'] as const;
@@ -45,11 +54,18 @@ export function AdminVisualEffectsPanel({ draft, onSaveSettings, saving, lang }:
     setValues(current => ({ ...current, [key]: value }));
   };
 
-  const toggleItems: Array<{ key: keyof Pick<VisualEffectsSettings, 'enabled' | 'homepageEnabled' | 'adminEnabled' | 'crudEnabled' | 'lightSweepEnabled' | 'borderGlowEnabled' | 'hoverGlowEnabled' | 'pulseEnabled' | 'desktopEnabled' | 'mobileEnabled'>; bn: string; en: string; noteBn?: string; noteEn?: string }> = [
+  const toggleItems: Array<{ key: keyof Pick<VisualEffectsSettings, 'enabled' | 'homepageEnabled' | 'adminEnabled' | 'crudEnabled' | 'lightSweepEnabled' | 'borderGlowEnabled' | 'hoverGlowEnabled' | 'pulseEnabled' | 'desktopEnabled' | 'mobileEnabled' | 'homepageCardsEnabled' | 'homepageSectionsEnabled' | 'adminCardsEnabled' | 'crudFormsEnabled' | 'crudTablesEnabled' | 'crudButtonsEnabled' | 'crudFieldsEnabled'>; bn: string; en: string; noteBn?: string; noteEn?: string }> = [
     { key: 'enabled', bn: 'সব Visual Effects', en: 'All visual effects', noteBn: 'Master switch — বন্ধ করলে সব border ও light animation বন্ধ হবে।', noteEn: 'Master switch — turns off all border and light animations.' },
     { key: 'homepageEnabled', bn: 'Homepage Cards ও Sections', en: 'Homepage cards & sections' },
     { key: 'adminEnabled', bn: 'Admin Panel Effects', en: 'Admin panel effects' },
     { key: 'crudEnabled', bn: 'সব CRUD Form, Table ও Action', en: 'All CRUD forms, tables & actions' },
+    { key: 'homepageCardsEnabled', bn: 'Homepage-এর প্রতিটি Card', en: 'Homepage individual cards' },
+    { key: 'homepageSectionsEnabled', bn: 'Homepage Section Border', en: 'Homepage section borders' },
+    { key: 'adminCardsEnabled', bn: 'Admin Cards ও Modules', en: 'Admin cards & modules' },
+    { key: 'crudFormsEnabled', bn: 'CRUD Forms', en: 'CRUD forms' },
+    { key: 'crudTablesEnabled', bn: 'CRUD Tables ও Rows', en: 'CRUD tables & rows' },
+    { key: 'crudButtonsEnabled', bn: 'CRUD Buttons', en: 'CRUD buttons' },
+    { key: 'crudFieldsEnabled', bn: 'CRUD Input / Select Fields', en: 'CRUD input / select fields' },
     { key: 'lightSweepEnabled', bn: 'Moving Light Sweep', en: 'Moving light sweep' },
     { key: 'borderGlowEnabled', bn: 'Animated Border Glow', en: 'Animated border glow' },
     { key: 'hoverGlowEnabled', bn: 'Hover Light / Glow', en: 'Hover light / glow' },
@@ -111,6 +127,8 @@ export function AdminVisualEffectsPanel({ draft, onSaveSettings, saving, lang }:
         <label className="space-y-2"><span className="block text-xs font-bold">{bn ? 'Border Color' : 'Border color'}</span><span className="flex items-center gap-3"><input type="color" value={values.borderColor} onChange={e => update('borderColor', e.target.value)} className="h-10 w-14 cursor-pointer rounded-lg border-0 bg-transparent" /><input value={values.borderColor} onChange={e => update('borderColor', e.target.value)} className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm uppercase dark:border-slate-700 dark:bg-slate-900" /></span></label>
         <label className="space-y-2"><span className="block text-xs font-bold">{bn ? 'Glow Color' : 'Glow color'}</span><span className="flex items-center gap-3"><input type="color" value={values.glowColor} onChange={e => update('glowColor', e.target.value)} className="h-10 w-14 cursor-pointer rounded-lg border-0 bg-transparent" /><input value={values.glowColor} onChange={e => update('glowColor', e.target.value)} className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm uppercase dark:border-slate-700 dark:bg-slate-900" /></span></label>
         <label className="space-y-2"><span className="block text-xs font-bold">{bn ? 'Light Direction' : 'Light direction'}</span><select value={values.direction} onChange={e => update('direction', e.target.value as 'ltr' | 'rtl')} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900"><option value="ltr">{bn ? 'বাম থেকে ডানে' : 'Left to right'}</option><option value="rtl">{bn ? 'ডান থেকে বামে' : 'Right to left'}</option></select></label>
+        <label className="space-y-2"><span className="block text-xs font-bold">{bn ? 'Light Sweep Style' : 'Light sweep style'}</span><select value={values.sweepStyle || 'beam'} onChange={e => update('sweepStyle', e.target.value as 'beam' | 'soft' | 'line')} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900"><option value="beam">{bn ? 'Bright Beam' : 'Bright beam'}</option><option value="soft">{bn ? 'Soft Glow' : 'Soft glow'}</option><option value="line">{bn ? 'Thin Light Line' : 'Thin light line'}</option></select></label>
+        <label className="space-y-2"><span className="block text-xs font-bold">{bn ? 'Border Animation Style' : 'Border animation style'}</span><select value={values.borderStyle || 'glow'} onChange={e => update('borderStyle', e.target.value as 'glow' | 'gradient' | 'solid')} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900"><option value="glow">{bn ? 'Neon Glow' : 'Neon glow'}</option><option value="gradient">{bn ? 'Moving Gradient' : 'Moving gradient'}</option><option value="solid">{bn ? 'Static Border' : 'Static border'}</option></select></label>
       </section>
 
       <section className="grid gap-5 rounded-xl border border-slate-500/15 p-4 md:grid-cols-2">
