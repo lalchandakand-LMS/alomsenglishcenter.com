@@ -979,6 +979,48 @@ export function HomeShowcaseSections({
             border-radius: 36px !important;
           }
         }
+        /* Classroom branch + offline programme cards: one consistent neon-glass finish. */
+        .aec-home-effects .aec-classroom-feature-card,
+        .aec-home-effects .aec-program-card {
+          border: 1.5px solid transparent !important;
+          border-radius: 24px !important;
+          background-clip: padding-box;
+          -webkit-backdrop-filter: blur(18px) saturate(135%);
+          backdrop-filter: blur(18px) saturate(135%);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 24px rgba(255,255,255,.055), 0 14px 30px rgba(0,0,0,.38), 0 0 12px rgba(56,189,248,.12) !important;
+          transform-style: preserve-3d;
+          transition: transform 380ms cubic-bezier(.16,1,.3,1), box-shadow 380ms cubic-bezier(.16,1,.3,1), filter 380ms cubic-bezier(.16,1,.3,1), border-color 380ms ease !important;
+        }
+        .aec-home-effects .aec-classroom-feature-card::before,
+        .aec-home-effects .aec-program-card::before {
+          padding: 1.5px;
+          background:
+            radial-gradient(circle at var(--aec-home-card-pointer-x,50%) var(--aec-home-card-pointer-y,50%), rgba(255,255,255,.96) 0%, rgba(56,189,248,.82) 13%, transparent 42%),
+            linear-gradient(145deg, rgba(125,211,252,.95) 0%, rgba(56,189,248,.52) 28%, rgba(255,255,255,.18) 55%, rgba(34,211,238,.68) 78%, rgba(125,211,252,.92) 100%);
+          opacity: .96;
+        }
+        .aec-home-effects .aec-program-card--featured::before {
+          background:
+            radial-gradient(circle at var(--aec-home-card-pointer-x,50%) var(--aec-home-card-pointer-y,50%), rgba(255,255,255,.98) 0%, rgba(251,146,60,.92) 14%, transparent 42%),
+            linear-gradient(145deg, #fff0d5 0%, #ffb36b 22%, #e54a43 56%, #ff8b52 78%, #fff0d5 100%);
+        }
+        .aec-home-effects .aec-classroom-feature-card:hover,
+        .aec-home-effects .aec-program-card:hover {
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.34), inset 0 0 28px rgba(56,189,248,.12), 0 24px 42px rgba(0,0,0,.52), 0 0 26px rgba(56,189,248,.26) !important;
+          filter: brightness(1.06) saturate(1.08);
+        }
+        .aec-home-effects .aec-program-card--featured:hover {
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.36), inset 0 0 28px rgba(255,145,48,.18), 0 24px 42px rgba(0,0,0,.52), 0 0 28px rgba(255,145,48,.30) !important;
+        }
+        @media (max-width: 639px) {
+          .aec-home-effects .aec-classroom-feature-card,
+          .aec-home-effects .aec-program-card { border-radius: 22px !important; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .aec-home-effects .aec-classroom-feature-card,
+          .aec-home-effects .aec-program-card { transition: none !important; }
+        }
+
       `}</style>
       <CosmicStarfieldCanvas variant="section" enabled={animationsEnabled} starCount={settings.heroStarCount ?? SEED_SITE_SETTINGS.heroStarCount ?? 90} />
       {/* SECTION 3: OFFLINE CENTRES & PROGRAMMES — existing CMS branches and programme data */}
