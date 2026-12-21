@@ -7436,22 +7436,30 @@ test('visitor analytics uses the Bangladesh calendar day and remains Admin-PIN p
   const marker = 'visitor-analytics-dhaka-' + crypto.randomUUID();
   const beforeId = crypto.randomUUID();
   const todayId = crypto.randomUUID();
-  await db.run('INSERT INTO public_page_views (id, page_path, visitor_hash, viewed_at) VALUES (?, ?, ?, ?)', [beforeId, '/__visitor-analytics-test__', marker + '-before', beforeStart]);
-  await db.run('INSERT INTO public_page_views (id, page_path, visitor_hash, viewed_at) VALUES (?, ?, ?, ?)', [todayId, '/__visitor-analytics-test__', marker + '-today', atStart]);
   try {
     const denied = await apiJsonRaw<{ error: string }>('/api/admin/visitor-analytics', { token: adminToken });
     assert.equal(denied.status, 403);
+    const baseline = await apiJson<{
+      todayViews: number; todayUniqueVisitors: number;
+      daily: Array<{ date: string; views: number; visitors: number }>;
+    }>('/api/admin/visitor-analytics', { token: adminToken });
+    assert.equal(baseline.status, 200);
+    const baselineDayViews = baseline.data.daily.find((item) => item.date === dayKey)?.views || 0;
+
+    await db.run('INSERT INTO public_page_views (id, page_path, visitor_hash, viewed_at) VALUES (?, ?, ?, ?)', [beforeId, '/__visitor-analytics-test__', marker + '-before', beforeStart]);
+    await db.run('INSERT INTO public_page_views (id, page_path, visitor_hash, viewed_at) VALUES (?, ?, ?, ?)', [todayId, '/__visitor-analytics-test__', marker + '-today', atStart]);
+
     const response = await apiJson<{
       todayViews: number; todayUniqueVisitors: number;
       popularPages: Array<{ path: string; views: number }>;
       daily: Array<{ date: string; views: number; visitors: number }>;
     }>('/api/admin/visitor-analytics', { token: adminToken });
     assert.equal(response.status, 200);
-    assert.equal(response.data.todayViews, 1);
-    assert.equal(response.data.todayUniqueVisitors, 1);
+    assert.equal(response.data.todayViews, baseline.data.todayViews + 1);
+    assert.equal(response.data.todayUniqueVisitors, baseline.data.todayUniqueVisitors + 1);
     const page = response.data.popularPages.find((item) => item.path === '/__visitor-analytics-test__');
     assert.equal(page?.views, 2);
-    assert.equal(response.data.daily.find((item) => item.date === dayKey)?.views, 1);
+    assert.equal(response.data.daily.find((item) => item.date === dayKey)?.views, baselineDayViews + 1);
   } finally {
     await db.run('DELETE FROM public_page_views WHERE id IN (?, ?)', [beforeId, todayId]);
   }
