@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, CheckCircle2, CircleAlert, PlugZap, RefreshCw, ShieldCheck } from 'lucide-react';
 import { ApiError, apiClient } from '../lib/apiClient';
 import type { AppLanguage } from '../i18n/translations';
+import { confirmAction } from '../utils/confirmDialog';
 
 type AddonLifecycleState = 'installed' | 'configured' | 'tested' | 'enabled' | 'degraded' | 'disabled';
 interface AddonRecord {
@@ -105,7 +106,7 @@ export function AdminAddonManagerTab({ lang }: { lang: AppLanguage }) {
     const prompt = isBn
       ? `${addon.addonId} Addon-এর অবস্থা ${label} করতে চান?`
       : `Change ${addon.addonId} to ${label}?`;
-    if (!window.confirm(prompt)) return;
+    if (!(await confirmAction(prompt, { title: isBn ? 'Addon পরিবর্তন নিশ্চিত করুন' : 'Confirm addon change' }))) return;
     setBusyAddon(addon.addonId);
     setError('');
     setNotice('');
