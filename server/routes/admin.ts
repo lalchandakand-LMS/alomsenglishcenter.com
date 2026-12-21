@@ -1100,6 +1100,7 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       "SELECT SUM(CASE WHEN mode = 'online' THEN 1 ELSE 0 END) AS online, SUM(CASE WHEN mode = 'offline' THEN 1 ELSE 0 END) AS offline, SUM(CASE WHEN mode = 'hybrid' THEN 1 ELSE 0 END) AS hybrid FROM attendance_records"
     );
     const userCount = (role: string) => Number(userCounts.find((row) => row.role === role)?.total || 0);
+    const totalUserCount = userCounts.reduce((total, row) => total + Number(row.total || 0), 0);
     const userRegistrationsByMonth = Array.from({ length: 6 }, (_, index) => {
       const monthDate = new Date(trendStart);
       monthDate.setUTCMonth(monthDate.getUTCMonth() + index);
@@ -1116,6 +1117,7 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
     });
     const analytics = {
       adminCount: userCount('admin'),
+      totalUserCount,
       studentCount: userCount('student'),
       teacherCount: userCount('teacher'),
       employeeCount: userCount('employee'),
