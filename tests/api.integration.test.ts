@@ -985,11 +985,13 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(verifyPinRes.data.verified, true);
   adminPinToken = verifyPinRes.data.pinToken;
 
-  const overviewAnalytics = await apiJson<{ analytics: { adminCount: number; userRegistrationsByMonth: Array<{ month: string; studentCount: number; teacherCount: number }>; verifiedRevenueByMonth: Array<{ month: string; revenueBdt: number }> } }>(
+  const overviewAnalytics = await apiJson<{ analytics: { adminCount: number; totalUserCount: number; userRegistrationsByMonth: Array<{ month: string; studentCount: number; teacherCount: number }>; verifiedRevenueByMonth: Array<{ month: string; revenueBdt: number }> } }>(
     '/api/admin/overview', { token: adminToken }
   );
   assert.equal(overviewAnalytics.status, 200);
   assert.ok(overviewAnalytics.data.analytics.adminCount >= 1);
+  const expectedTotalUsers = await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM users');
+  assert.equal(overviewAnalytics.data.analytics.totalUserCount, Number(expectedTotalUsers?.total || 0));
   assert.equal(overviewAnalytics.data.analytics.userRegistrationsByMonth.length, 6);
   assert.equal(overviewAnalytics.data.analytics.verifiedRevenueByMonth.length, 6);
   assert.ok(overviewAnalytics.data.analytics.verifiedRevenueByMonth.every((item) => /^\d{4}-\d{2}$/.test(item.month) && Number.isFinite(item.revenueBdt)));
