@@ -7428,3 +7428,32 @@ test('Branch Manager batch and room CRUD stays inside the effective branch and p
     await db.run('DELETE FROM branches WHERE id IN (?, ?)', [branchA, branchB]);
   }
 });
+
+test('visitor analytics uses the Bangladesh calendar day and remains Admin-PIN protected', async () => {
+  const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const dayStart = new Date(dayKey + 'T00:00:00+06:00');
+  const beforeStart = new Date(dayStart.getTime() - 1).toISOString();
+  const atStart = dayStart.toISOString();
+  const marker = 'visitor-analytics-dhaka-' + crypto.randomUUID();
+  const beforeId = crypto.randomUUID();
+  const todayId = crypto.randomUUID();
+  await db.run('INSERT INTO public_page_views (id, page_path, visitor_hash, viewed_at) VALUES (?, ?, ?, ?)', [beforeId, '/__visitor-analytics-test__', marker + '-before', beforeStart]);
+  await db.run('INSERT INTO public_page_views (id, page_path, visitor_hash, viewed_at) VALUES (?, ?, ?, ?)', [todayId, '/__visitor-analytics-test__', marker + '-today', atStart]);
+  try {
+    const denied = await apiJsonRaw<{ error: string }>('/api/admin/visitor-analytics', { token: adminToken });
+    assert.equal(denied.status, 403);
+    const response = await apiJson<{
+      todayViews: number; todayUniqueVisitors: number;
+      popularPages: Array<{ path: string; views: number }>;
+      daily: Array<{ date: string; views: number; visitors: number }>;
+    }>('/api/admin/visitor-analytics', { token: adminToken });
+    assert.equal(response.status, 200);
+    assert.equal(response.data.todayViews, 1);
+    assert.equal(response.data.todayUniqueVisitors, 1);
+    const page = response.data.popularPages.find((item) => item.path === '/__visitor-analytics-test__');
+    assert.equal(page?.views, 2);
+    assert.equal(response.data.daily.find((item) => item.date === dayKey)?.views, 1);
+  } finally {
+    await db.run('DELETE FROM public_page_views WHERE id IN (?, ?)', [beforeId, todayId]);
+  }
+});
