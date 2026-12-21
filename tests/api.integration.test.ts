@@ -2228,6 +2228,8 @@ test('4e. Guardian and branch-manager portals enforce row-level account and bran
   ]);
   assert.equal(branchA.status, 200);
   assert.equal(branchB.status, 200);
+  const invalidBranchDate = await apiJson('/api/branch/overview?today=2026-02-31', { token: branchAToken });
+  assert.equal(invalidBranchDate.status, 400, 'branch overview must reject normalized invalid calendar dates');
   assert.ok(branchA.data.attendance.some((record) => record.id === 'attendance-isolation-branch-a'));
   assert.ok(branchA.data.attendance.every((record) => record.branchId === 'isolation-branch-a'));
   assert.ok(branchA.data.attendance.every((record) => record.branchName !== 'Isolation Branch B'));
