@@ -1031,8 +1031,8 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
     timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(new Date());
   assert.deepEqual(visitorAnalytics.data.daily.map((item) => item.date), [todayDhaka]);
-  assert.ok(visitorAnalytics.data.monthly.every((item) => /^\\d{4}-\\d{2}$/.test(item.month)));
-  assert.match(visitorAnalytics.data.monthly[0]?.month || '', /^\\d{4}-\\d{2}$/);
+  assert.ok(visitorAnalytics.data.monthly.every((item) => /^\d{4}-\d{2}$/.test(item.month)));
+  assert.match(visitorAnalytics.data.monthly[0]?.month || '', /^\d{4}-\d{2}$/);
 
   const adminExamNoPin = await apiJson('/api/admin/exams', { token: adminToken, skipPinToken: true });
   assert.equal(adminExamNoPin.status, 403);
