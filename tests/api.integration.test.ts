@@ -2224,7 +2224,7 @@ test('4e. Guardian and branch-manager portals enforce row-level account and bran
   const branchBToken = signSessionToken('isolation-branch-b', 'branch_manager');
   const [branchA, branchB] = await Promise.all([
     apiJson<{ attendance: Array<{ id: string; branchId: string; branchName: string }>; attendanceSummaryByBranch: Array<{ branchId: string; total: number; present: number; late: number; absent: number; excused: number }>; admissionsSummaryByBranch: Array<{ branchId: string; monthAdmissionsCount: number; pendingAdmissionsCount: number; todayCollectionBdt: number }>; admissions: Array<{ id: string }> }>(`/api/branch/overview?today=${attendanceToday}`, { token: branchAToken }),
-    apiJson<{ attendance: Array<{ id: string; branchId: string; branchName: string }>; attendanceSummaryByBranch: Array<{ branchId: string; total: number; present: number; late: number; absent: number; excused: number }> }>(`/api/branch/overview?today=${attendanceToday}`, { token: branchBToken }),
+    apiJson<{ attendance: Array<{ id: string; branchId: string; branchName: string }>; attendanceSummaryByBranch: Array<{ branchId: string; total: number; present: number; late: number; absent: number; excused: number }>; admissionsSummaryByBranch: Array<{ branchId: string; monthAdmissionsCount: number; pendingAdmissionsCount: number; todayCollectionBdt: number }>; admissions: Array<{ id: string }> }>(`/api/branch/overview?today=${attendanceToday}`, { token: branchBToken }),
   ]);
   assert.equal(branchA.status, 200);
   assert.equal(branchB.status, 200);
