@@ -427,10 +427,11 @@ export function EmployeePortalView({
             <h2 className="text-lg font-extrabold">{bn ? 'উপস্থিতি' : 'Attendance'}</h2>
             {profile?.permissions.includes('attendance.manage') && (
               <form onSubmit={createAttendance} className="mt-4 grid gap-3 rounded-2xl border border-orange-400/15 bg-slate-500/5 p-4 sm:grid-cols-2">
-                <label className="grid gap-1 text-xs font-semibold">
-                  {bn ? 'শিক্ষার্থী নির্বাচন' : 'Select student'}
-                  <input type="search" value={attendanceOptionsSearch} onChange={(event) => { setAttendanceOptionsSearch(event.target.value); setAttendanceOptionsPage(1); setAttendanceForm((current) => ({ ...current, studentEmail: '', courseTitle: '' })); }} placeholder={bn ? 'নাম, ইমেইল বা ফোন দিয়ে খুঁজুন' : 'Search by name, email or phone'} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm" />
-                  <select required value={attendanceForm.studentEmail} onChange={(event) => setAttendanceForm((current) => ({ ...current, studentEmail: event.target.value, courseTitle: '' }))} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm">
+                <div className="grid gap-1 text-xs font-semibold">
+                  <label htmlFor="employee-attendance-search">{bn ? 'শিক্ষার্থী খুঁজুন' : 'Search students'}</label>
+                  <input id="employee-attendance-search" type="search" value={attendanceOptionsSearch} onChange={(event) => { setAttendanceOptionsSearch(event.target.value); setAttendanceOptionsPage(1); setAttendanceForm((current) => ({ ...current, studentEmail: '', courseTitle: '' })); }} placeholder={bn ? 'নাম, ইমেইল বা ফোন দিয়ে খুঁজুন' : 'Search by name, email or phone'} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm" />
+                  <label htmlFor="employee-attendance-student">{bn ? 'শিক্ষার্থী নির্বাচন' : 'Select student'}</label>
+                  <select id="employee-attendance-student" required value={attendanceForm.studentEmail} onChange={(event) => setAttendanceForm((current) => ({ ...current, studentEmail: event.target.value, courseTitle: '' }))} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm">
                     <option value="">{attendanceOptionsLoading ? (bn ? 'লোড হচ্ছে…' : 'Loading…') : (bn ? 'শিক্ষার্থী বাছাই করুন' : 'Choose a student')}</option>
                     {attendanceOptions.students.map((student) => <option key={student.uid} value={student.email}>{student.displayName} · {student.email}</option>)}
                   </select>
@@ -442,7 +443,7 @@ export function EmployeePortalView({
                     </span>
                   </span>
                   {attendanceOptionsError && <span className="text-[11px] font-normal text-rose-500">{attendanceOptionsError}</span>}
-                </label>
+                </div>
                 <label className="grid gap-1 text-xs font-semibold">
                   {bn ? 'ভর্তি থাকা কোর্স নির্বাচন' : 'Select enrolled course'}
                   <select required disabled={!selectedAttendanceStudent || selectedAttendanceStudent.courses.length === 0} value={attendanceForm.courseTitle} onChange={(event) => setAttendanceForm((current) => ({ ...current, courseTitle: event.target.value }))} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm disabled:opacity-50">
