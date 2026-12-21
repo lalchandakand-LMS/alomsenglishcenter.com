@@ -1013,6 +1013,7 @@ export function HomeShowcaseSections({
               const selected = trialForm.branch === camp.nameEn;
               return (
                 <SpotlightSurface
+                  key={camp.id}
                   spotlightColor={spotlightColor}
                   spotlightRadius={260}
                   intensityAlpha={0.22}
@@ -1022,7 +1023,6 @@ export function HomeShowcaseSections({
                   className="min-w-0 rounded-2xl"
                 >
                 <button
-                  key={camp.id}
                   type="button"
                   onClick={() => setTrialForm((prev) => ({ ...prev, branch: camp.nameEn }))}
                   aria-pressed={selected}
@@ -1049,6 +1049,7 @@ export function HomeShowcaseSections({
           <div className="relative z-10 mt-8 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             {offlinePrograms.filter((prog) => prog.active !== false).map((prog, idx) => (
               <SpotlightSurface
+                key={prog.id}
                 spotlightColor={spotlightColor}
                 spotlightRadius={240}
                 intensityAlpha={0.2}
@@ -1058,7 +1059,6 @@ export function HomeShowcaseSections({
                 className="min-w-0 rounded-[28px] sm:rounded-[34px]"
               >
               <button
-                key={prog.id}
                 type="button"
                 onClick={() => {
                   setTrialForm((prev) => ({ ...prev, track: prog.category }));
