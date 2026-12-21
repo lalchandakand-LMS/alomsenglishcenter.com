@@ -1815,7 +1815,7 @@ export function AdminWebsiteCmsTab({
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => setDraft((prev) => ({ ...prev, admissionBanner: { ...SEED_SITE_SETTINGS.admissionBanner!, enabled: true } }))} className="rounded-lg border border-emerald-500/30 px-3 py-2 text-[11px] font-bold text-emerald-400">Create / Restore Banner</button>
-                <button type="button" onClick={() => {
+                <button type="button" onClick={async () => {
                   if (!(await confirmAction('Remove the homepage admission banner content? You can restore the default banner later.'))) return;
                   updateAdmission({ enabled: false, badgeBn: '', badgeEn: '', headlineBn: '', headlineEn: '', subBn: '', subEn: '', ctaBn: '', ctaEn: '', imageUrl: '' });
                 }} className="rounded-lg border border-rose-500/30 px-3 py-2 text-[11px] font-bold text-rose-400">Remove Banner</button>
@@ -1965,7 +1965,7 @@ export function AdminWebsiteCmsTab({
                       </label>
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={async () => {
                           if (!(await confirmAction(`Remove campus branch "${c.nameEn}" from website settings?`))) return;
                           setDraft({
                             ...draft,
@@ -2180,7 +2180,7 @@ export function AdminWebsiteCmsTab({
                     />
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
                         if (!(await confirmAction(`Delete notice "${n.titleEn || n.titleBn}"?`))) return;
                         setDraft({
                           ...draft,
