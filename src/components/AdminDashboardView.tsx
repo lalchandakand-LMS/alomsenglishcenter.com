@@ -1481,7 +1481,7 @@ function AdminOperationsPanels({
   const [auditLogLoading, setAuditLogLoading] = useState(false);
   const [auditLogError, setAuditLogError] = useState<string | null>(null);
   const [attendanceRows, setAttendanceRows] = useState<AttendanceRecord[]>(attendance);
-  const [attendanceSummary, setAttendanceSummary] = useState({ total: 0, present: 0, late: 0, absent: 0, online: 0, offline: 0 });
+  const [attendanceSummary, setAttendanceSummary] = useState({ total: 0, present: 0, late: 0, absent: 0, excused: 0, online: 0, offline: 0, hybrid: 0 });
   const [attendancePage, setAttendancePage] = useState(1);
   const [attendanceTotal, setAttendanceTotal] = useState(0);
   const [attendancePages, setAttendancePages] = useState(1);
@@ -2168,14 +2168,15 @@ function AdminOperationsPanels({
     const eligibleCourses = courses.filter((course) => !course.trashed && enrolledCourseIds.has(course.id));
     return (
       <>
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" data-testid="attendance-kpi-stats">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-7" data-testid="attendance-kpi-stats">
         {[
           { label: 'Total records', value: attendanceSummary.total, tone: 'text-sky-500', detail: 'All recorded sessions' },
-          { label: 'Attendance rate', value: attendanceSummary.total ? Math.round(((attendanceSummary.present + attendanceSummary.late) / attendanceSummary.total) * 100) + '%' : '0%', tone: 'text-cyan-500', detail: 'Present + Late' },
+          { label: 'Attendance rate', value: Math.max(0, attendanceSummary.total - attendanceSummary.excused) ? Math.round(((attendanceSummary.present + attendanceSummary.late) / Math.max(1, attendanceSummary.total - attendanceSummary.excused)) * 100) + '%' : '0%', tone: 'text-cyan-500', detail: 'Present + Late; excludes excused' },
           { label: 'Present', value: attendanceSummary.present, tone: 'text-emerald-500', detail: 'On-time attendance' },
           { label: 'Late', value: attendanceSummary.late, tone: 'text-amber-500', detail: 'Late arrivals' },
           { label: 'Absent', value: attendanceSummary.absent, tone: 'text-rose-500', detail: 'Not attended' },
-          { label: 'Online / Offline', value: attendanceSummary.online + ' / ' + attendanceSummary.offline, tone: 'text-violet-500', detail: 'Session modes' },
+          { label: 'Excused', value: attendanceSummary.excused, tone: 'text-sky-500', detail: 'Approved leave / excused' },
+          { label: 'Online / Offline / Hybrid', value: attendanceSummary.online + ' / ' + attendanceSummary.offline + ' / ' + attendanceSummary.hybrid, tone: 'text-violet-500', detail: 'Session modes' },
         ].map((stat) => <article key={stat.label} className={`rounded-xl border border-slate-500/15 p-3 ${panelCls}`}><p className={`text-[10px] font-semibold ${mutedText}`}>{stat.label}</p><p className={`mt-1 text-2xl font-black tabular-nums ${stat.tone}`}>{stat.value}</p><p className={`mt-1 text-[10px] ${mutedText}`}>{stat.detail}</p></article>)}
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
