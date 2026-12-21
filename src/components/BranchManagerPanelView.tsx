@@ -36,6 +36,7 @@ import {
   type PortalNavGroup,
 } from './PortalWorkspaceShell';
 import { formatLocalizedBdt, toLocalizedDigits, type AppLanguage } from '../i18n/translations';
+import { getDhakaDateKey } from '../utils/dhakaDate';
 
 interface BranchManagerPanelViewProps {
   user: UserProfile | null;
@@ -118,7 +119,7 @@ function BranchTabContent({
   const [now, setNow] = useState(() => Date.now());
   const [selectedBranchId, setSelectedBranchId] = useState(user.role === 'admin' ? 'all' : user.branchId || '');
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
-  const localDateKey = (value: string | number) => { const d = new Date(value); if (Number.isNaN(d.getTime())) return ''; return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+  const localDateKey = (value: string | number) => { const d = new Date(value); return Number.isNaN(d.getTime()) ? '' : getDhakaDateKey(d); };
   const todayKey = localDateKey(now);
   const monthKey = todayKey.slice(0,7);
   const scopedAttendance = attendance.filter((a) => selectedBranchId === 'all' ? user.role === 'admin' : a.branchId === selectedBranchId || (selectedBranchId === user.branchId && a.branchName === assignedBranchName));
@@ -148,7 +149,7 @@ function BranchTabContent({
     status: 'present' as 'present' | 'late' | 'absent' | 'excused',
   });
   const [attendanceEntryMode, setAttendanceEntryMode] = useState<'single' | 'bulk'>('single');
-  const [bulkSessionDate, setBulkSessionDate] = useState(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10));
+  const [bulkSessionDate, setBulkSessionDate] = useState(() => getDhakaDateKey());
   const [bulkAttendanceMode, setBulkAttendanceMode] = useState<'online' | 'offline' | 'hybrid'>('offline');
   const [bulkAttendanceRows, setBulkAttendanceRows] = useState<Record<string, { courseId: string; status: 'present' | 'late' | 'absent' | 'excused' | '' }>>({});
   const [bulkAttendanceSaving, setBulkAttendanceSaving] = useState(false);
