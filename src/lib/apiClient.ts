@@ -836,6 +836,7 @@ export const apiClient = {
   }>;
       attendance: AttendanceRecord[];
       attendanceSummaryByBranch: Array<{ branchId: string; total: number; present: number; late: number; absent: number; excused: number }>;
+      admissionsSummaryByBranch: Array<{ branchId: string; monthAdmissionsCount: number; pendingAdmissionsCount: number; todayCollectionBdt: number }>;
       admissions: Array<{
         id: string;
         branchId: string;
