@@ -847,7 +847,7 @@ export function AdminDashboardView({
       }
     >
 
-      {saveConfirmOpen && <div className="fixed inset-0 z-[230] grid place-items-center overflow-y-auto bg-[#020617]/85 p-4 backdrop-blur-md" onClick={cancelAdminAction}>
+      {saveConfirmOpen && <div className="fixed inset-0 z-[230] grid place-items-center overflow-y-auto bg-[#020617]/85 p-4 backdrop-blur-md" onClick={cancelAdminAction} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); cancelAdminAction(); } }}>
         <div role="dialog" aria-modal="true" aria-labelledby="admin-save-confirm-title" className="relative w-full max-w-[460px] overflow-hidden rounded-[28px] border border-orange-300/25 bg-gradient-to-b from-slate-900 via-slate-950 to-[#080d1d] p-7 text-white shadow-[0_30px_100px_rgba(0,0,0,.7),0_0_55px_rgba(249,115,22,.16)]" onClick={(event) => event.stopPropagation()}>
           <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-orange-500/15 blur-3xl" />
           <div className="relative flex items-center justify-between"><span className="rounded-full border border-orange-300/25 bg-orange-400/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.2em] text-orange-200">Secure Admin Action</span><span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">AEC Control Center</span></div>
@@ -855,7 +855,7 @@ export function AdminDashboardView({
           <h3 id="admin-save-confirm-title" className="relative mt-5 text-center text-2xl font-black">Are you sure?</h3>
           <p className="relative mt-2 text-center text-sm leading-6 text-slate-300">Confirm before applying this change to your website or LMS.</p>
           <div className="relative mt-5 rounded-2xl border border-cyan-300/15 bg-cyan-300/[.06] p-4"><p className="text-[10px] font-black uppercase tracking-widest text-cyan-200">Action to confirm</p><p className="mt-1 text-sm font-extrabold text-white">{pendingAdminAction.current?.label || 'Save changes'}</p></div>
-          <div className="relative mt-6 grid grid-cols-2 gap-3"><button type="button" onClick={cancelAdminAction} className="rounded-xl border border-white/15 bg-white/[.04] px-4 py-3 text-sm font-bold text-slate-200 hover:bg-white/10">No, Go Back</button><button type="button" onClick={() => void confirmAdminAction()} disabled={saveActionBusy} className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-400 px-4 py-3 text-sm font-black text-white shadow-lg shadow-orange-950/40 disabled:opacity-60"><ShieldCheck className="h-4 w-4" /> Yes, Confirm</button></div>
+          <div className="relative mt-6 grid grid-cols-2 gap-3"><button type="button" autoFocus onClick={cancelAdminAction} className="rounded-xl border border-white/15 bg-white/[.04] px-4 py-3 text-sm font-bold text-slate-200 hover:bg-white/10">No, Go Back</button><button type="button" onClick={() => void confirmAdminAction()} disabled={saveActionBusy} className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-400 px-4 py-3 text-sm font-black text-white shadow-lg shadow-orange-950/40 disabled:opacity-60"><ShieldCheck className="h-4 w-4" /> Yes, Confirm</button></div>
           <p className="relative mt-4 text-center text-[10px] text-slate-500">Your unsaved form data will remain available if you go back.</p>
         </div>
       </div>}
@@ -865,7 +865,7 @@ export function AdminDashboardView({
           <span className={`rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-widest ${saveResult === 'success' ? 'border-emerald-300/20 bg-emerald-300/10 text-emerald-200' : 'border-rose-300/20 bg-rose-300/10 text-rose-200'}`}>{saveResult === 'success' ? 'Completed successfully' : 'Action failed'}</span>
           <h3 id="admin-save-result-title" className="mt-4 text-2xl font-black">{saveResult === 'success' ? 'Successfully Saved!' : 'Could Not Save'}</h3>
           <p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-slate-300">{saveResult === 'success' ? 'Your admin changes have been saved successfully.' : 'The action was not completed. Please review the message on the page and try again.'}</p>
-          <button type="button" onClick={() => setSaveResult(null)} className={`mt-6 w-full rounded-xl px-5 py-3 text-sm font-black text-white ${saveResult === 'success' ? 'bg-gradient-to-r from-emerald-600 to-teal-500' : 'bg-gradient-to-r from-rose-600 to-red-500'}`}>Continue</button>
+          <button type="button" autoFocus onClick={() => setSaveResult(null)} className={`mt-6 w-full rounded-xl px-5 py-3 text-sm font-black text-white ${saveResult === 'success' ? 'bg-gradient-to-r from-emerald-600 to-teal-500' : 'bg-gradient-to-r from-rose-600 to-red-500'}`}>Continue</button>
         </div>
       </div>}
       {feedback && (
