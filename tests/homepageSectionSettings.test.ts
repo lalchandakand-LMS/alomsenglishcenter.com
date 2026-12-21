@@ -14,7 +14,7 @@ test('homepage card light sweeps use an independent staggered phase per card', a
   assert.match(home, /card\.style\.setProperty\('--aec-home-card-index', phase\)/);
   assert.match(home, /observer\.observe\(root, \{ childList: true, subtree: true \}\)/);
   assert.match(home, /animation-delay: calc\(var\(--aec-home-card-index,0\) \* \.72s\)/);
-  assert.match(home, /width: 46%/);
+  assert.match(home, /width: var\\(--aec-card-sweep-width,46%\\)/);
   assert.match(home, /filter: blur\(3\.2px\)/);
   assert.match(home, /rgba\(255,255,255,\.72\) 50%/);
 });
@@ -83,4 +83,23 @@ test('homepage light sweep phases target cards, not the entire custom section wr
   const sweepStart = home.indexOf('.aec-home-effects .aec-glass-card::after');
   const sweepEnd = home.indexOf('{', sweepStart);
   assert.doesNotMatch(home.slice(sweepStart, sweepEnd), /aec-custom-home-section/);
+});
+
+
+test('homepage Admin light-sweep settings control the actual card animation', async () => {
+  const home = await read('../src/components/HomeShowcaseSections.tsx');
+  const globalCss = await read('../src/index.css');
+  const admin = await read('../src/components/AdminWebsiteCmsTab.tsx');
+
+  assert.match(admin, /Card light sweep speed/);
+  assert.match(admin, /Card light sweep brightness/);
+  assert.match(admin, /Card light sweep color/);
+  assert.match(admin, /Card light sweep style/);
+  assert.match(home, /cardLightSweepSpeedSeconds/);
+  assert.match(home, /cardLightSweepBrightness/);
+  assert.match(home, /cardLightSweepColor/);
+  assert.match(home, /cardLightSweepStyle/);
+  assert.match(globalCss, /animation-name: aec-home-shared-card-sweep !important/);
+  assert.match(globalCss, /animation-duration: var\\(--aec-card-sweep-speed,6\\.4s\\) !important/);
+  assert.doesNotMatch(globalCss, /animation-name: aec-unified-home-card-sweep/);
 });
