@@ -1711,8 +1711,8 @@ test('4b2. Student overview preserves hybrid and excused attendance values', asy
     const overview = await apiJson<{ attendance: Array<{ id: string; mode: string; status: string }> }>('/api/student/overview', { token: studentToken });
     assert.equal(overview.status, 200);
     assert.deepEqual(overview.data.attendance.filter((item) => ids.includes(item.id)).map(({ id, mode, status }) => ({ id, mode, status })).sort((a, b) => a.id.localeCompare(b.id)), [
-      { id: ids[0], mode: 'hybrid', status: 'excused' },
       { id: ids[1], mode: 'offline', status: 'excused' },
+      { id: ids[0], mode: 'hybrid', status: 'excused' },
     ]);
   } finally {
     await db.run('DELETE FROM attendance_records WHERE id IN (?, ?)', ids);
