@@ -111,3 +111,26 @@ test('granular visual effect scopes keep homepage card sweeps independent and ex
   assert.match(markup, /linear-gradient\(90deg, transparent 0%,/);
   assert.match(markup, /aec-ve-border-flow/);
 });
+
+test('homepage sweep runtime preserves the dedicated Theme Settings color, brightness, style and speed', () => {
+  const markup = renderToStaticMarkup(createElement(VisualEffectsRuntime, {
+    settings: {
+      enabled: true,
+      homepageEnabled: true,
+      homepageCardsEnabled: true,
+      lightSweepEnabled: true,
+      speedMs: 9000,
+      sweepColor: '#123456',
+      intensity: 25,
+      staggerMs: 840,
+      direction: 'rtl',
+    },
+  }));
+  const rule = markup.match(/\\[data-aec-ve-home="true"\\]\\[data-aec-ve-home-cards="true"\\][\\s\\S]*?\\.aec-home-effects \\.aec-classroom-feature-card::after\\s*\\{([^}]*)\\}/)?.[1] || '';
+  assert.ok(rule, 'homepage card runtime rule should exist');
+  assert.doesNotMatch(rule, /background:/);
+  assert.doesNotMatch(rule, /animation-duration:/);
+  assert.doesNotMatch(rule, /filter:/);
+  assert.match(rule, /animation-delay: calc\\(var\\(--aec-home-card-index, 0\\) \\* 840ms\\)/);
+  assert.match(rule, /animation-direction: reverse/);
+});
