@@ -997,6 +997,45 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal('userOptions' in overviewAnalytics.data, false, 'Admin overview must not return an unbounded user list');
   assert.ok(overviewAnalytics.data.analytics.userRegistrationsByMonth.every((item) => /^\d{4}-\d{2}$/.test(item.month)));
 
+  for (const privatePath of ['/admin-secret?tab=overview', '/student', '/live-classes', '/teacher-studio', '/guardian', '/branch-manager', '/employee', '/classroom', '/teacher', '/verify-cert']) {
+    const rejectedPrivatePage = await apiJsonRaw('/api/visitor/track', {
+      method: 'POST', body: { path: privatePath },
+    });
+    assert.equal(rejectedPrivatePage.status, 400, `private route ${privatePath} must never enter public visitor analytics`);
+  }
+  const rejectedTraversal = await apiJsonRaw('/api/visitor/track', {
+    method: 'POST', body: { path: '/../admin' },
+  });
+  assert.equal(rejectedTraversal.status, 400, 'path traversal must be rejected');
+
+  const trackedPublicPage = await apiJsonRaw('/api/visitor/track', {
+    method: 'POST', body: { path: '/courses?campaign=integration-test' },
+  });
+  assert.equal(trackedPublicPage.status, 204, 'public page views should be accepted without returning visitor identifiers');
+
+  const visitorAnalytics = await apiJson<{
+    totalViews: number;
+    uniqueVisitors: number;
+    todayViews: number;
+    todayUniqueVisitors: number;
+    popularPages: Array<{ path: string; views: number; uniqueViews: number }>;
+    daily: Array<{ date: string; views: number; visitors: number }>;
+    monthly: Array<{ month: string; views: number; visitors: number }>;
+  }>('/api/admin/visitor-analytics', { token: adminToken });
+  assert.equal(visitorAnalytics.status, 200);
+  assert.equal(visitorAnalytics.data.totalViews, 1);
+  assert.equal(visitorAnalytics.data.todayViews, 1);
+  assert.equal(visitorAnalytics.data.uniqueVisitors, 1);
+  assert.equal(visitorAnalytics.data.todayUniqueVisitors, 1);
+  assert.equal(visitorAnalytics.data.popularPages[0]?.path, '/courses');
+  assert.equal(visitorAnalytics.data.popularPages[0]?.views, 1);
+  const todayDhaka = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date());
+  assert.deepEqual(visitorAnalytics.data.daily.map((item) => item.date), [todayDhaka]);
+  assert.ok(visitorAnalytics.data.monthly.every((item) => /^\d{4}-\d{2}$/.test(item.month)));
+  assert.match(visitorAnalytics.data.monthly[0]?.month || '', /^\d{4}-\d{2}$/);
+
   const adminExamNoPin = await apiJson('/api/admin/exams', { token: adminToken, skipPinToken: true });
   assert.equal(adminExamNoPin.status, 403);
   const adminExamDirectory = await apiJson<{ exams: Array<{ id: string; courseId: string; questionCount: number }> }>(
