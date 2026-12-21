@@ -623,6 +623,7 @@ employeePortalRouter.get('/employee/attendance/options', requireRole('employee')
       total,
       totalPages,
       hasMore: page < totalPages,
+      truncated: page < totalPages,
     });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load attendance roster options.' });
