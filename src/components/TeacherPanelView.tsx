@@ -48,6 +48,7 @@ import {
 import { COURSE_CATEGORIES, isSafeNavigationUrl, sanitizeSlug } from '../utils/lmsLogic';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
 import { getDhakaDateKey } from '../utils/dhakaDate';
+import { confirmAction } from '../utils/confirmDialog';
 
 interface TeacherPanelViewProps {
   user: UserProfile | null;
