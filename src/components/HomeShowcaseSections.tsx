@@ -835,12 +835,12 @@ export function HomeShowcaseSections({
           top: -32%;
           bottom: -32%;
           left: -46%;
-          width: 46%;
+          width: var(--aec-card-sweep-width,46%);
           pointer-events: none;
-          background: linear-gradient(90deg,transparent 0%,rgba(255,255,255,.08) 16%,rgba(255,255,255,.24) 34%,rgba(255,255,255,.72) 50%,rgba(255,255,255,.26) 66%,rgba(255,255,255,.08) 84%,transparent 100%);
-          filter: blur(3.2px);
+          background: linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--aec-card-sweep-color,#FFFFFF) 8%,transparent) 16%,color-mix(in srgb,var(--aec-card-sweep-color,#FFFFFF) 24%,transparent) 34%,color-mix(in srgb,var(--aec-card-sweep-color,#FFFFFF) 72%,transparent) 50%,color-mix(in srgb,var(--aec-card-sweep-color,#FFFFFF) 26%,transparent) 66%,color-mix(in srgb,var(--aec-card-sweep-color,#FFFFFF) 8%,transparent) 84%,transparent 100%);
+          filter: blur(var(--aec-card-sweep-blur,3.2px)) brightness(var(--aec-card-sweep-brightness,1));
           transform: translate3d(-125%,0,0) skewX(-22deg);
-          animation: aec-home-shared-card-sweep 6.4s cubic-bezier(.35,0,.25,1) infinite;
+          animation: aec-home-shared-card-sweep var(--aec-card-sweep-speed,6.4s) cubic-bezier(.35,0,.25,1) infinite;
           animation-delay: calc(var(--aec-home-card-index,0) * .72s);
           will-change: transform,opacity;
         }
