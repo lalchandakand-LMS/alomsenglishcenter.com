@@ -93,7 +93,7 @@ export function buildRobotsTxt(siteUrl: string): string {
     'Disallow: /verify-cert',
     'Disallow: /api/',
     'Sitemap: ' + siteUrl + '/sitemap.xml',
-  ].join('\\n') + '\\n';
+  ].join('\n') + '\n';
 }
 
 /** Inject one analytics provider for public pages. GTM takes precedence to avoid double-counting GA4. */
@@ -822,7 +822,7 @@ if (isEntrypoint) {
     'Disallow: /verify-cert',
     'Disallow: /api/',
     'Sitemap: ' + siteUrl + '/sitemap.xml',
-  ].join('\\n') + '\\n';
+  ].join('\n') + '\n';
 }
 
 /** Inject one analytics provider for public pages. GTM takes precedence to avoid double-counting GA4. */
