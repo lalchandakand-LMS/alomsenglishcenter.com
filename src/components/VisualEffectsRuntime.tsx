@@ -95,10 +95,16 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
     [data-aec-ve-home="true"][data-aec-ve-home-cards="true"][data-aec-ve-border="true"] .aec-home-effects .aec-program-card,
     [data-aec-ve-home="true"][data-aec-ve-home-cards="true"][data-aec-ve-border="true"] .aec-home-effects .aec-course-card,
     [data-aec-ve-home="true"][data-aec-ve-home-cards="true"][data-aec-ve-border="true"] .aec-home-effects .aec-notice-update-card,
+    [data-aec-ve-home="true"][data-aec-ve-home-sections="true"][data-aec-ve-border="true"] .aec-home-effects [data-aec-home-section] {
+      border-color: ${rgba(border, alpha * .42)} !important;
+      border-width: ${width}px !important;
+      animation: ${value.borderGlowEnabled ? borderAnimation : "none"} !important;
+      box-shadow: 0 0 0 1px ${rgba(border, alpha * .10)}, 0 0 ${Math.round(8 + alpha * 14)}px ${rgba(glow, alpha * .10)} !important;
+    }
     [data-aec-ve-home="true"][data-aec-ve-home-sections="true"][data-aec-ve-border="true"] .aec-home-effects .aec-custom-home-section {
       border-width: ${width}px !important;
       border-color: ${rgba(border, alpha * .7)} !important;
-      animation: ${value.pulseEnabled ? borderAnimation : 'none'} !important;
+      animation: ${value.borderGlowEnabled ? borderAnimation : 'none'} !important;
     }
     [data-aec-ve-home="true"][data-aec-ve-home-cards="true"][data-aec-ve-border="true"] .aec-home-effects .aec-glass-card::before,
     [data-aec-ve-home="true"][data-aec-ve-home-cards="true"][data-aec-ve-border="true"] .aec-home-effects .aec-program-card::before,
