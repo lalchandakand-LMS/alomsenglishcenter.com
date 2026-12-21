@@ -3,6 +3,7 @@ import { CalendarClock, Check, Edit2, Loader2, Plus, RefreshCw, Trash2, X } from
 import type { AppLanguage } from '../i18n/translations';
 import type { LiveClass } from '../types/lms';
 import { apiClient } from '../lib/apiClient';
+import { formatDhakaDateTimeLocal, parseDhakaDateTimeLocal } from '../utils/dhakaDate';
 import { usePortalTheme } from './PortalWorkspaceShell';
 
 type ScheduleOptions = Awaited<ReturnType<typeof apiClient.getBranchLiveClassOptions>>;
@@ -15,9 +16,7 @@ type ScheduleForm = {
 
 function toLocalInput(value?: string) {
   const date = value ? new Date(value) : new Date(Date.now() + 60 * 60 * 1000);
-  if (!Number.isFinite(date.getTime())) return '';
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 16);
+  return formatDhakaDateTimeLocal(date);
 }
 
 const emptyForm = (): ScheduleForm => ({
@@ -79,7 +78,7 @@ export function BranchLiveClassScheduleManager({ lang }: { lang: AppLanguage }) 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setMessage(null);
-    const scheduledDate = new Date(form.scheduledLocal);
+    const scheduledDate = parseDhakaDateTimeLocal(form.scheduledLocal);
     if (!Number.isFinite(scheduledDate.getTime())) {
       setMessage({ type: 'error', text: t('সঠিক তারিখ ও সময় দিন।', 'Enter a valid date and time.') });
       return;
@@ -94,7 +93,7 @@ export function BranchLiveClassScheduleManager({ lang }: { lang: AppLanguage }) 
         title: form.title.trim(),
         instructorId: form.instructorId,
         track: form.track.trim() || 'IELTS',
-        scheduledAtLabel: scheduledDate.toLocaleString(bn ? 'bn-BD' : 'en-GB'),
+        scheduledAtLabel: scheduledDate.toLocaleString(bn ? 'bn-BD' : 'en-GB', { timeZone: 'Asia/Dhaka' }),
         scheduledIso: scheduledDate.toISOString(),
         durationMinutes: Number(form.durationMinutes),
         meetingLink: form.meetingLink.trim(),
@@ -174,7 +173,7 @@ export function BranchLiveClassScheduleManager({ lang }: { lang: AppLanguage }) 
           <label className="block text-[11px] font-bold">{t('ক্লাসের ধরন', 'Class type')}<select value={form.classMode} onChange={(e) => setForm({ ...form, classMode: e.target.value as ScheduleForm['classMode'], courseId: '', batchId: '' })} className={`mt-1 h-10 w-full rounded-lg border px-3 ${inputCls}`}><option value="external">External meeting</option><option value="p2p">AEC P2P classroom</option><option value="livekit">AEC LiveKit classroom</option></select></label>
           <label className="block text-[11px] font-bold">{t('কোর্স', 'Course')}<select value={form.courseId} onChange={(e) => setForm({ ...form, courseId: e.target.value, batchId: '' })} className={`mt-1 h-10 w-full rounded-lg border px-3 ${inputCls}`}><option value="">{t('কোর্স নির্বাচন (ঐচ্ছিক)', 'Select course (optional)')}</option>{availableCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
           <label className="block text-[11px] font-bold">{t('ব্যাচ', 'Batch')}<select value={form.batchId} onChange={(e) => setForm({ ...form, batchId: e.target.value })} disabled={!form.courseId} className={`mt-1 h-10 w-full rounded-lg border px-3 ${inputCls}`}><option value="">{t('ব্যাচ নির্বাচন (ঐচ্ছিক)', 'Select batch (optional)')}</option>{availableBatches.map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}</select></label>
-          <label className="block text-[11px] font-bold">{t('তারিখ ও সময়', 'Date and time')}<input required type="datetime-local" min={toLocalInput()} value={form.scheduledLocal} onChange={(e) => setForm({ ...form, scheduledLocal: e.target.value })} className={`mt-1 h-10 w-full rounded-lg border px-3 ${inputCls}`} /></label>
+          <label className="block text-[11px] font-bold">{t('তারিখ ও সময়', 'Date and time')}<input required type="datetime-local" min={toLocalInput(new Date().toISOString())} value={form.scheduledLocal} onChange={(e) => setForm({ ...form, scheduledLocal: e.target.value })} className={`mt-1 h-10 w-full rounded-lg border px-3 ${inputCls}`} /></label>
           <div className="grid grid-cols-2 gap-3"><label className="block text-[11px] font-bold">{t('সময় (মিনিট)', 'Duration (min)')}<input type="number" min={15} max={240} step={1} required value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: Number(e.target.value) })} className={`mt-1 h-10 w-full rounded-lg border px-3 ${inputCls}`} /></label><label className="block text-[11px] font-bold">{t('ট্র্যাক', 'Track')}<input value={form.track} onChange={(e) => setForm({ ...form, track: e.target.value })} className={`mt-1 h-10 w-full rounded-lg border px-3 ${inputCls}`} /></label></div>
           {form.classMode === 'external' && <label className="block text-[11px] font-bold">{t('মিটিং লিংক', 'Meeting link')}<input type="url" required placeholder="https://" value={form.meetingLink} onChange={(e) => setForm({ ...form, meetingLink: e.target.value })} className={`mt-1 h-10 w-full rounded-lg border px-3 ${inputCls}`} /></label>}
           {form.classMode !== 'external' && <p className="rounded-lg border border-cyan-300/20 bg-cyan-400/5 p-3 text-[10px] text-cyan-200">{t('এই AEC ক্লাসরুমের জন্য কোর্স ও ব্যাচ নির্বাচন বাধ্যতামূলক।', 'Course and batch selection is required for AEC classrooms.')}</p>}
