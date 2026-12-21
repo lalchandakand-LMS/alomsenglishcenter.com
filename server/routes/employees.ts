@@ -546,6 +546,20 @@ employeePortalRouter.get('/employee/attendance/options', requireRole('employee')
     const branchId = await getActiveEmployeeBranch(req);
     if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
     const db = getDb();
+    const parsePositive = (value: unknown, fallback: number, max: number) => {
+      const parsed = Number.parseInt(String(value ?? ''), 10);
+      return Number.isFinite(parsed) ? Math.max(1, Math.min(max, parsed)) : fallback;
+    };
+    const page = parsePositive(req.query.page, 1, 100000);
+    const limit = parsePositive(req.query.limit, 50, 100);
+    const offset = (page - 1) * limit;
+    const search = String(req.query.search || '').trim().slice(0, 120);
+    const searchClause = search
+      ? " AND (LOWER(u.display_name) LIKE LOWER(?) OR LOWER(u.email) LIKE LOWER(?) OR COALESCE(u.phone, '') LIKE ?)"
+      : '';
+    const searchPattern = '%' + search + '%';
+    const params: Array<string | number> = [branchId, branchId];
+    if (search) params.push(searchPattern, searchPattern, searchPattern);
     const [students, count] = await Promise.all([
       db.all<{ uid: string; email: string; display_name: string; phone: string }>(
         `SELECT u.uid, u.email, u.display_name, COALESCE(u.phone, '') AS phone
@@ -556,10 +570,10 @@ employeePortalRouter.get('/employee/attendance/options', requireRole('employee')
              INNER JOIN courses c ON c.id = e.course_id
              WHERE e.user_id = u.uid AND e.status IN ('active', 'completed') AND c.trashed = 0
                AND (c.branch_id = ? OR COALESCE(c.branch_id, '') = '')
-           )
-         ORDER BY u.display_name ASC, u.email ASC
-         LIMIT 500`,
-        [branchId, branchId]
+           )${searchClause}
+         ORDER BY LOWER(u.display_name) ASC, LOWER(u.email) ASC, u.uid ASC
+         LIMIT ? OFFSET ?`,
+        [...params, limit, offset]
       ),
       db.get<{ total: number | string }>(
         `SELECT COUNT(*) AS total FROM users u
@@ -569,8 +583,8 @@ employeePortalRouter.get('/employee/attendance/options', requireRole('employee')
              INNER JOIN courses c ON c.id = e.course_id
              WHERE e.user_id = u.uid AND e.status IN ('active', 'completed') AND c.trashed = 0
                AND (c.branch_id = ? OR COALESCE(c.branch_id, '') = '')
-           )`,
-        [branchId, branchId]
+           )${searchClause}`,
+        params
       ),
     ]);
     const studentIds = students.map((student) => String(student.uid));
@@ -594,6 +608,7 @@ employeePortalRouter.get('/employee/attendance/options', requireRole('employee')
       coursesByStudent.set(key, courses);
     }
     const total = Number(count?.total || 0);
+    const totalPages = Math.max(1, Math.ceil(total / limit));
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       students: students.map((student) => ({
@@ -603,8 +618,11 @@ employeePortalRouter.get('/employee/attendance/options', requireRole('employee')
         phone: String(student.phone || ''),
         courses: coursesByStudent.get(String(student.uid)) || [],
       })),
+      page,
+      limit,
       total,
-      truncated: total > students.length,
+      totalPages,
+      hasMore: page < totalPages,
     });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load attendance roster options.' });
