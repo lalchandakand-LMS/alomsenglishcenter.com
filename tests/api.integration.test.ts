@@ -1696,6 +1696,29 @@ test('4b1. Admin can record attendance for an inactive registered student accoun
   }
 });
 
+test('4b2. Student overview preserves hybrid and excused attendance values', async () => {
+  const ids = ['student-overview-hybrid-regression', 'student-overview-excused-regression'];
+  const now = new Date().toISOString();
+  try {
+    await db.run(
+      'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [ids[0], studentUid, 'Nabila Rahman', 'nabila.student@alomsenglishcenter.com', 'camp-uttara', 'Uttara', 'ielts-band-8-mastery', 'IELTS Band 8 Mastery', now.slice(0, 10), 'hybrid', 'excused', 'test-fixture', now]
+    );
+    await db.run(
+      'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [ids[1], studentUid, 'Nabila Rahman', 'nabila.student@alomsenglishcenter.com', 'camp-uttara', 'Uttara', 'ielts-band-8-mastery', 'IELTS Band 8 Mastery', now.slice(0, 10), 'offline', 'excused', 'test-fixture', now]
+    );
+    const overview = await apiJson<{ attendance: Array<{ id: string; mode: string; status: string }> }>('/api/student/overview', { token: studentToken });
+    assert.equal(overview.status, 200);
+    assert.deepEqual(overview.data.attendance.filter((item) => ids.includes(item.id)).map(({ id, mode, status }) => ({ id, mode, status })).sort((a, b) => a.id.localeCompare(b.id)), [
+      { id: ids[0], mode: 'hybrid', status: 'excused' },
+      { id: ids[1], mode: 'offline', status: 'excused' },
+    ]);
+  } finally {
+    await db.run('DELETE FROM attendance_records WHERE id IN (?, ?)', ids);
+  }
+});
+
 test('4c. Assigned teacher can record attendance and only receives their attendance register', async () => {
   const login = await apiJson<{ token: string; user: { role: string; displayName: string } }>('/api/auth/login', {
     method: 'POST',
