@@ -75,6 +75,7 @@ export interface SeoMetadataInput {
 
 /** Keep authenticated portal routes out of search indexes without blocking /teachers. */
 export function buildRobotsTxt(siteUrl: string): string {
+  const newline = String.fromCharCode(10);
   return [
     'User-agent: *',
     'Allow: /',
@@ -93,7 +94,7 @@ export function buildRobotsTxt(siteUrl: string): string {
     'Disallow: /verify-cert',
     'Disallow: /api/',
     'Sitemap: ' + siteUrl + '/sitemap.xml',
-  ].join('\n') + '\n';
+  ].join(newline) + newline;
 }
 
 /** Inject one analytics provider for public pages. GTM takes precedence to avoid double-counting GA4. */
