@@ -4633,12 +4633,21 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   });
   assert.equal(relogin.status, 200);
   const newToken = relogin.data.token;
-  const attendanceOptions = await apiJson<{ students: Array<{ uid: string; email: string; courses: Array<{ id: string; title: string }> }>; total: number; truncated: boolean }>('/api/employee/attendance/options', { token: newToken });
+  const attendanceOptions = await apiJson<{ students: Array<{ uid: string; email: string; courses: Array<{ id: string; title: string }> }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean; truncated: boolean }>('/api/employee/attendance/options', { token: newToken });
   assert.equal(attendanceOptions.status, 200);
   const eligibleStudent = attendanceOptions.data.students.find((student) => student.uid === testStudentUid);
   assert.ok(eligibleStudent, 'attendance options must include eligible students from the assigned branch');
   assert.ok(eligibleStudent.courses.some((course) => course.id === testCourse.id && course.title === testCourse.title), 'attendance options must include only courses the student is enrolled in');
+  assert.equal(attendanceOptions.data.page, 1);
+  assert.equal(attendanceOptions.data.limit, 50);
+  assert.ok(attendanceOptions.data.total >= 1);
+  assert.ok(attendanceOptions.data.totalPages >= 1);
+  assert.equal(typeof attendanceOptions.data.hasMore, 'boolean');
   assert.equal(typeof attendanceOptions.data.truncated, 'boolean');
+  const searchedAttendanceOptions = await apiJson<{ students: Array<{ uid: string; email: string }>; total: number }>('/api/employee/attendance/options?search=' + encodeURIComponent(testStudentEmail), { token: newToken });
+  assert.equal(searchedAttendanceOptions.status, 200);
+  assert.equal(searchedAttendanceOptions.data.total, 1, 'employee attendance roster search must filter within the assigned branch');
+  assert.ok(searchedAttendanceOptions.data.students.some((student) => student.uid === testStudentUid));
   const invalidEmployeeAttendance = await apiJson('/api/employee/attendance', {
     method: 'POST', token: newToken,
     body: { studentEmail: 'not-an-email', courseTitle: '', sessionDate: '2026-02-30', mode: 'onsite', status: 'unknown' },

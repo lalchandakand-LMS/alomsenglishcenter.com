@@ -1269,8 +1269,10 @@ export const apiClient = {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
 
-  getEmployeeAttendanceOptions: () =>
-    request<{ students: Array<{ uid: string; email: string; displayName: string; phone: string; courses: Array<{ id: string; title: string }> }>; total: number; truncated: boolean }>('/api/employee/attendance/options'),
+  getEmployeeAttendanceOptions: (filters: { page?: number; limit?: number; search?: string } = {}) => {
+    const params = new URLSearchParams({ page: String(filters.page || 1), limit: String(filters.limit || 50), search: filters.search || '' });
+    return request<{ students: Array<{ uid: string; email: string; displayName: string; phone: string; courses: Array<{ id: string; title: string }> }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean }>('/api/employee/attendance/options?' + params.toString());
+  },
 
   getEmployeeAttendance: () =>
     request<{ attendance: Array<{ id: string; studentName: string; courseTitle: string; sessionDate: string; mode: string; status: string }> }>('/api/employee/attendance'),
