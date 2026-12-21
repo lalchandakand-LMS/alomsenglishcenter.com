@@ -47,6 +47,7 @@ import {
 } from './PortalWorkspaceShell';
 import { COURSE_CATEGORIES, isSafeNavigationUrl, sanitizeSlug } from '../utils/lmsLogic';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
+import { getDhakaDateKey } from '../utils/dhakaDate';
 
 interface TeacherPanelViewProps {
   user: UserProfile | null;
@@ -110,7 +111,7 @@ function TeacherTabContent({
   useEffect(() => { const timer = window.setInterval(() => setClockNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   const [editingLiveClass, setEditingLiveClass] = useState<LiveClass | null>(null);
   const q = searchQuery.trim().toLowerCase();
-  const dateKey = (value: string | number) => { const d = new Date(value); if (Number.isNaN(d.getTime())) return ''; return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+  const dateKey = (value: string | number) => { const d = new Date(value); return Number.isNaN(d.getTime()) ? '' : getDhakaDateKey(d); };
   const todayKey = dateKey(clockNow);
   const todayLiveClasses = liveClasses.filter((item) => item.active && !item.trashed && dateKey(item.scheduledIso) === todayKey).sort((a,b) => Date.parse(a.scheduledIso)-Date.parse(b.scheduledIso));
   const todayAttendance = attendance.filter((item) => dateKey(item.sessionDate) === todayKey);
@@ -226,7 +227,7 @@ function TeacherTabContent({
     : recordableCourses[0]?.id || '';
   const [attendanceEntryMode, setAttendanceEntryMode] = useState<'single' | 'bulk'>('single');
   const [bulkAttendanceCourseId, setBulkAttendanceCourseId] = useState(currentAttendanceCourseId);
-  const [bulkSessionDate, setBulkSessionDate] = useState(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10));
+  const [bulkSessionDate, setBulkSessionDate] = useState(() => getDhakaDateKey());
   const [bulkAttendanceMode, setBulkAttendanceMode] = useState<'online' | 'offline' | 'hybrid'>('online');
   const [bulkAttendanceStatuses, setBulkAttendanceStatuses] = useState<Record<string, 'present' | 'late' | 'absent' | 'excused' | ''>>({});
   const [bulkAttendanceSaving, setBulkAttendanceSaving] = useState(false);
