@@ -997,10 +997,12 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal('userOptions' in overviewAnalytics.data, false, 'Admin overview must not return an unbounded user list');
   assert.ok(overviewAnalytics.data.analytics.userRegistrationsByMonth.every((item) => /^\d{4}-\d{2}$/.test(item.month)));
 
-  const rejectedPrivatePage = await apiJsonRaw('/api/visitor/track', {
-    method: 'POST', body: { path: '/admin-secret?tab=overview' },
-  });
-  assert.equal(rejectedPrivatePage.status, 400, 'private Admin routes must never enter public visitor analytics');
+  for (const privatePath of ['/admin-secret?tab=overview', '/student', '/live-classes', '/teacher-studio', '/guardian', '/branch-manager', '/employee', '/classroom', '/teacher', '/verify-cert']) {
+    const rejectedPrivatePage = await apiJsonRaw('/api/visitor/track', {
+      method: 'POST', body: { path: privatePath },
+    });
+    assert.equal(rejectedPrivatePage.status, 400, `private route ${privatePath} must never enter public visitor analytics`);
+  }
   const rejectedTraversal = await apiJsonRaw('/api/visitor/track', {
     method: 'POST', body: { path: '/../admin' },
   });
