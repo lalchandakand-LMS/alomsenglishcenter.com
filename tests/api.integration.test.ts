@@ -81,7 +81,6 @@ async function apiJson<T = Record<string, unknown>>(
 
 before(async () => {
   setVerificationMailerForTests(async (_email, code) => { if (failVerificationDelivery) throw new Error('simulated mail provider failure'); latestVerificationCode = code; });
-  setVerificationMailerForTests(async (_email, code) => { if (failVerificationDelivery) throw new Error('simulated mail provider failure'); latestVerificationCode = code; });
   db = createDatabaseAdapter({ client: 'sqlite', sqlitePath: TEMP_DB });
   setDbForTesting(db);
   const app = await createLmsApp({ db, serveFrontend: false });
