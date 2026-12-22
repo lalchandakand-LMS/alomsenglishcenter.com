@@ -545,6 +545,14 @@ export const apiClient = {
       assignments: Assignment[];
       submissions: AssignmentSubmission[];
       attendance: AttendanceRecord[];
+      attendanceSummaryByDate: Array<{
+        sessionDate: string;
+        total: number;
+        present: number;
+        late: number;
+        absent: number;
+        excused: number;
+      }>;
     }>('/api/teacher/overview'),
 
   saveTeacherCourse: (course: Partial<Course>) =>

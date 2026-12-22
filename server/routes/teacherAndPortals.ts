@@ -238,6 +238,29 @@ portalsRouter.get(
              ORDER BY session_date DESC, created_at DESC LIMIT 300`,
             [teacherId]
           );
+      const attendanceSummaryRows = await db.all<Record<string, unknown>>(
+        isAdmin
+          ? `SELECT session_date,
+                    COUNT(*) AS total,
+                    COUNT(CASE WHEN status = 'present' THEN 1 END) AS present,
+                    COUNT(CASE WHEN status = 'late' THEN 1 END) AS late,
+                    COUNT(CASE WHEN status = 'absent' THEN 1 END) AS absent,
+                    COUNT(CASE WHEN status = 'excused' THEN 1 END) AS excused
+             FROM attendance_records
+             GROUP BY session_date
+             ORDER BY session_date DESC`
+          : `SELECT session_date,
+                    COUNT(*) AS total,
+                    COUNT(CASE WHEN status = 'present' THEN 1 END) AS present,
+                    COUNT(CASE WHEN status = 'late' THEN 1 END) AS late,
+                    COUNT(CASE WHEN status = 'absent' THEN 1 END) AS absent,
+                    COUNT(CASE WHEN status = 'excused' THEN 1 END) AS excused
+             FROM attendance_records
+             WHERE course_id IN (SELECT id FROM courses WHERE instructor_id = ?)
+             GROUP BY session_date
+             ORDER BY session_date DESC`,
+        isAdmin ? [] : [teacherId]
+      );
       const submissions = await db.all<Record<string, unknown>>(
         `SELECT s.*, a.title AS assignment_title, a.max_marks AS assignment_max_marks, u.display_name AS student_name, u.email AS student_email
          FROM assignment_submissions s
@@ -286,6 +309,14 @@ portalsRouter.get(
           maxMarks: Number(a.max_marks ?? 100),
           active: Number(a.active ?? 1) === 1,
           createdAt: String(a.created_at),
+        })),
+        attendanceSummaryByDate: attendanceSummaryRows.map((row) => ({
+          sessionDate: String(row.session_date || ''),
+          total: Number(row.total || 0),
+          present: Number(row.present || 0),
+          late: Number(row.late || 0),
+          absent: Number(row.absent || 0),
+          excused: Number(row.excused || 0),
         })),
         attendance: attendanceRows.map((a) => ({
           id: String(a.id),

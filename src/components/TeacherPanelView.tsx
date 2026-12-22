@@ -48,6 +48,7 @@ import {
 import { COURSE_CATEGORIES, isSafeNavigationUrl, sanitizeSlug } from '../utils/lmsLogic';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
 import { getDhakaDateKey } from '../utils/dhakaDate';
+import { getTeacherAttendanceDaySummary, type TeacherAttendanceDailySummary } from '../utils/teacherAttendanceSummary';
 import { confirmAction } from '../utils/confirmDialog';
 
 interface TeacherPanelViewProps {
@@ -78,6 +79,7 @@ function TeacherTabContent({
   assignments,
   submissions,
   attendance,
+  attendanceSummaryByDate,
   onReload,
   onSelectTab,
   lang,
@@ -92,6 +94,7 @@ function TeacherTabContent({
   assignments: Assignment[];
   submissions: AssignmentSubmission[];
   attendance: AttendanceRecord[];
+  attendanceSummaryByDate: TeacherAttendanceDailySummary[];
   onReload: () => Promise<void>;
   onSelectTab: (tab: TeacherTab) => void;
   lang: AppLanguage;
@@ -116,8 +119,9 @@ function TeacherTabContent({
   const todayKey = dateKey(clockNow);
   const todayLiveClasses = liveClasses.filter((item) => item.active && !item.trashed && dateKey(item.scheduledIso) === todayKey).sort((a,b) => Date.parse(a.scheduledIso)-Date.parse(b.scheduledIso));
   const todayAttendance = attendance.filter((item) => dateKey(item.sessionDate) === todayKey);
+  const todayAttendanceSummary = getTeacherAttendanceDaySummary(attendanceSummaryByDate, todayKey, dateKey);
   const pendingScripts = submissions.filter((item) => item.status === 'submitted');
-  const weeklyAttendance = Array.from({length:7},(_,index) => { const d = new Date(clockNow); d.setDate(d.getDate()-(6-index)); const key = dateKey(d.getTime()); return { key, label: d.toLocaleDateString('en-US',{weekday:'short'}), count: attendance.filter((item) => dateKey(item.sessionDate) === key).length }; });
+  const weeklyAttendance = Array.from({length:7},(_,index) => { const d = new Date(clockNow); d.setDate(d.getDate()-(6-index)); const key = dateKey(d.getTime()); const summary = getTeacherAttendanceDaySummary(attendanceSummaryByDate, key, dateKey); return { key, label: d.toLocaleDateString('en-US',{weekday:'short'}), count: summary.total }; });
   const weeklyMax = Math.max(1,...weeklyAttendance.map((item) => item.count));
   const teacherCourses = courses.filter((course) => !course.trashed).slice(0,8);
 
@@ -792,9 +796,9 @@ function TeacherTabContent({
             </section>
             <section className={`aec-teacher-widget rounded-2xl p-5 space-y-4 ${panelCls}`}>
               <div><h2 className="text-sm font-extrabold">Attendance & Performance Snapshot</h2><p className={`mt-1 text-[10px] ${mutedText}`}>Today's attendance records and last 7 days activity</p></div>
-              <div className="grid grid-cols-3 gap-2">{[{label:'Present',value:todayAttendance.filter((a)=>a.status==='present').length,color:'text-emerald-300'},{label:'Late',value:todayAttendance.filter((a)=>a.status==='late').length,color:'text-amber-300'},{label:'Absent',value:todayAttendance.filter((a)=>a.status==='absent').length,color:'text-rose-300'}].map((item)=><div key={item.label} className={`rounded-xl p-3 text-center ${subPanelCls}`}><p className={`text-xl font-black font-mono ${item.color}`}>{item.value}</p><p className={`text-[10px] ${mutedText}`}>{item.label}</p></div>)}</div>
+              <div className="grid grid-cols-3 gap-2">{[{label:'Present',value:todayAttendanceSummary?.present ?? 0,color:'text-emerald-300'},{label:'Late',value:todayAttendanceSummary?.late ?? 0,color:'text-amber-300'},{label:'Absent',value:todayAttendanceSummary?.absent ?? 0,color:'text-rose-300'}].map((item)=><div key={item.label} className={`rounded-xl p-3 text-center ${subPanelCls}`}><p className={`text-xl font-black font-mono ${item.color}`}>{item.value}</p><p className={`text-[10px] ${mutedText}`}>{item.label}</p></div>)}</div>
               <div className="flex items-end justify-between gap-2 h-24">{weeklyAttendance.map((day)=><div key={day.key} className="flex-1 flex flex-col items-center justify-end gap-1 h-full"><span className="text-[9px] font-mono">{day.count}</span><div className="w-full max-w-7 rounded-t-md bg-gradient-to-t from-blue-600 to-cyan-300 shadow-[0_0_12px_rgba(34,211,238,.25)]" style={{height:`${Math.max(5,(day.count/weeklyMax)*68)}px`}}/><span className={`text-[9px] ${mutedText}`}>{day.label}</span></div>)}</div>
-              <div className={`flex items-center justify-between rounded-xl px-3 py-2 ${subPanelCls}`}><span className={`text-[10px] ${mutedText}`}>Today's class attendance records</span><strong className="text-sm font-mono">{todayAttendance.length}</strong></div>
+              <div className={`flex items-center justify-between rounded-xl px-3 py-2 ${subPanelCls}`}><span className={`text-[10px] ${mutedText}`}>Today's class attendance records</span><strong className="text-sm font-mono">{todayAttendanceSummary?.total ?? 0}</strong></div>
               <button type="button" onClick={()=>onSelectTab('attendance')} className="text-[11px] font-bold text-cyan-300">Open attendance register →</button>
             </section>
           </div>
@@ -1626,6 +1630,7 @@ export function TeacherPanelView({
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [submissions, setSubmissions] = useState<AssignmentSubmission[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [attendanceSummaryByDate, setAttendanceSummaryByDate] = useState<TeacherAttendanceDailySummary[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const isTeacherOrAdmin =
@@ -1643,6 +1648,7 @@ export function TeacherPanelView({
       setAssignments(data.assignments);
       setSubmissions(data.submissions);
       setAttendance(data.attendance);
+      setAttendanceSummaryByDate(data.attendanceSummaryByDate || []);
       await onRefreshBootstrap();
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Unable to load Teacher Studio data.');
@@ -1744,6 +1750,7 @@ export function TeacherPanelView({
         assignments={assignments}
         submissions={submissions}
         attendance={attendance}
+        attendanceSummaryByDate={attendanceSummaryByDate}
         onReload={loadTeacherData}
         onSelectTab={setActiveTab}
         lang="en"
