@@ -2638,7 +2638,7 @@ function AdminOperationsPanels({
         { label: lang === 'bn' ? 'বাতিল' : 'Rejected', value: rejectedApplications, detail: lang === 'bn' ? 'সার্ভারের সব বাতিল আবেদন' : 'Server count of rejected applications' },
         { label: lang === 'bn' ? 'রূপান্তর হার' : 'Conversion rate', value: conversionRate + '%', detail: lang === 'bn' ? 'সার্ভারের মোট আবেদনের মধ্যে অনুমোদিত' : 'Approved out of all server-recorded applications' },
         { label: lang === 'bn' ? 'সক্রিয় এনরোলমেন্ট' : 'Active enrollments', value: analyticsSummary?.activeEnrollments ?? enrollments.length, detail: lang === 'bn' ? 'সক্রিয় কোর্স ভর্তি' : 'Active course enrollments' },
-        { label: lang === 'bn' ? 'শিক্ষার্থী' : 'Students', value: analyticsSummary?.studentCount ?? 0, detail: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Registered student accounts' },
+        { label: lang === 'bn' ? 'শিক্ষার্থী' : 'Students', value: analyticsSummary?.studentCount ?? '…', detail: lang === 'bn' ? 'সার্ভারের নিবন্ধিত শিক্ষার্থী গণনা' : 'Server-reported registered student count' },
       ]}
       actions={[
         { label: lang === 'bn' ? 'ভর্তি ও এনরোলমেন্ট' : 'Admissions & enrollments', onClick: () => onSelectTab('enrollments') },
@@ -2722,8 +2722,8 @@ function AdminOperationsPanels({
       title={lang === 'bn' ? 'কর্মী মডিউল ড্যাশবোর্ড' : 'Employee Module Dashboard'}
       description={lang === 'bn' ? 'একজন Admin-এর অধীনে শিক্ষক, ম্যানেজার, মার্কেটিং অফিসার ও অ্যাকাউন্টেন্টদের অ্যাক্সেস পরিচালনা করুন।' : 'Manage teacher, manager, marketing officer and accountant access under the single Admin account.'}
       stats={[
-        { label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', value: analyticsSummary?.teacherCount ?? 0, detail: lang === 'bn' ? 'শিক্ষক অ্যাকাউন্ট' : 'Teacher accounts' },
-        { label: lang === 'bn' ? 'কর্মচারী' : 'Employees', value: analyticsSummary?.employeeCount ?? 0, detail: lang === 'bn' ? 'কর্মচারী অ্যাকাউন্ট' : 'Employee accounts' },
+        { label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', value: analyticsSummary?.teacherCount ?? '…', detail: lang === 'bn' ? 'সার্ভারের শিক্ষক অ্যাকাউন্ট গণনা' : 'Server-reported teacher account count' },
+        { label: lang === 'bn' ? 'কর্মচারী' : 'Employees', value: employeeSnapshot.loading ? '…' : employeeSnapshot.error ? '—' : employeeSnapshot.activeEmployees + employeeSnapshot.inactiveEmployees, detail: employeeSnapshot.error ? (lang === 'bn' ? 'তথ্য লোড হয়নি — নিচে আবার চেষ্টা করুন' : 'Could not load employee records — retry below') : (lang === 'bn' ? 'কর্মী API থেকে সক্রিয় ও নিষ্ক্রিয় অ্যাকাউন্টের যোগফল' : 'Active and inactive accounts from the employee API') },
         { label: lang === 'bn' ? 'শাখা ম্যানেজার' : 'Branch managers', value: employeeSnapshot.branchManagerTotal ?? branchManagerCount ?? '—', detail: employeeSnapshot.error ? (lang === 'bn' ? 'তথ্য লোড হয়নি — আবার চেষ্টা করুন' : 'Could not load — retry') : (lang === 'bn' ? 'সার্ভার থেকে পাওয়া মোট ম্যানেজার' : 'Server-reported branch manager total') },
         { label: lang === 'bn' ? 'ক্যাম্পাস / শাখা' : 'Campuses / branches', value: campuses.length, detail: lang === 'bn' ? 'প্রতিষ্ঠানের শাখা' : 'Institution branches' },
       ]}
