@@ -1,11 +1,11 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { ExternalLink } from 'lucide-react';
-import type { LandingPageSeo, SiteSettings } from '../types/lms';
+import type { SiteSettings } from '../types/lms';
 import { ImagePickerField } from './ImagePickerField';
 
 interface AdminSeoSecuritySettingsProps {
   draft: SiteSettings;
-  seo: LandingPageSeo;
+  seo: NonNullable<SiteSettings['seoMeta']>;
   sec: NonNullable<SiteSettings['securitySettings']>;
   seoPublicOrigin: string;
   setDraft: Dispatch<SetStateAction<SiteSettings>>;
