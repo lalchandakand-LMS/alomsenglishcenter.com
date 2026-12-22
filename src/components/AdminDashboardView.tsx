@@ -95,6 +95,7 @@ import {
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
 import { getDhakaDateKey } from '../utils/dhakaDate';
 import { getUpcomingAdminLiveClasses } from '../utils/adminDashboardData';
+import { getAdminEmployeeRoleCounts } from '../utils/adminEmployeeDashboard';
 import { AdminVisitorAnalyticsPanel } from './AdminVisitorAnalyticsPanel';
 import { downloadPaymentReceipt, getPaymentReceiptBranding, printPaymentReceipt } from '../utils/paymentReceipt';
 import { ImagePickerField } from './ImagePickerField';
@@ -1186,15 +1187,11 @@ function AdminOperationsPanels({
       adminApi.getAdminBranchManagers({ page: 1, limit: 1 }),
     ]).then(([employeeResult, managers]) => {
       if (!active) return;
-      const roleCounts = new Map<string, number>();
-      employeeResult.employees.forEach((entry) => {
-        const role = entry.jobTitle?.trim() || 'Other';
-        roleCounts.set(role, (roleCounts.get(role) || 0) + 1);
-      });
+      const roleCounts = getAdminEmployeeRoleCounts(employeeResult.employees);
       setEmployeeSnapshot({
         activeEmployees: employeeResult.employees.filter((entry) => entry.user.active).length,
         inactiveEmployees: employeeResult.employees.filter((entry) => !entry.user.active).length,
-        roleCounts: [...roleCounts.entries()].map(([role, count]) => ({ role, count })).sort((a, b) => b.count - a.count),
+        roleCounts,
         branchManagerTotal: managers.total,
         loading: false,
         error: '',
@@ -3063,7 +3060,7 @@ function AdminOperationsPanels({
         { label: lang === 'bn' ? 'শাখা' : 'Branches', onClick: () => onSelectTab('branches') },
       ]}
       >
-        <section className={`rounded-2xl border p-4 ${panelCls}`}><div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-black">{lang==='bn'?'কর্মী সারাংশ':'Staff overview'}</h3><button type="button" onClick={()=>setEmployeeRetryKey((key)=>key+1)} className="rounded-lg border border-orange-400/30 px-2.5 py-1.5 text-[10px] font-bold text-orange-600">{lang==='bn'?'আবার চেষ্টা':'Retry'}</button></div><div className="grid grid-cols-2 gap-2"><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang==='bn'?'যাচাই অপেক্ষমাণ শিক্ষক':'Pending teacher verification'}</p><strong className="text-xl text-orange-500">{employeeSnapshot.loading?'…':(analyticsSummary?.pendingTeacherVerificationCount ?? 0)}</strong></div><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang==='bn'?'সক্রিয় কর্মী':'Active employees'}</p><strong className="text-xl text-emerald-600">{employeeSnapshot.loading?'…':employeeSnapshot.activeEmployees}</strong></div><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang==='bn'?'নিষ্ক্রিয় কর্মী':'Inactive employees'}</p><strong className="text-xl text-rose-600">{employeeSnapshot.loading?'…':employeeSnapshot.inactiveEmployees}</strong></div><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang==='bn'?'শাখা ম্যানেজার':'Branch managers'}</p><strong className="text-xl text-orange-500">{employeeSnapshot.branchManagerTotal ?? branchManagerCount ?? '—'}</strong></div></div>{employeeSnapshot.error && <p className="mt-2 text-xs text-rose-500">{employeeSnapshot.error}</p>}<div className="mt-3 space-y-1">{employeeSnapshot.roleCounts.slice(0,4).map(item=><div key={item.role} className="flex justify-between border-b border-slate-500/10 py-1.5 text-xs"><span>{item.role}</span><strong>{item.count}</strong></div>)}</div></section>
+        <section className={`rounded-2xl border p-4 ${panelCls}`}><div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-black">{lang==='bn'?'কর্মী সারাংশ':'Staff overview'}</h3><button type="button" onClick={()=>setEmployeeRetryKey((key)=>key+1)} className="rounded-lg border border-orange-400/30 px-2.5 py-1.5 text-[10px] font-bold text-orange-600">{lang==='bn'?'আবার চেষ্টা':'Retry'}</button></div><div className="grid grid-cols-2 gap-2"><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang==='bn'?'যাচাই অপেক্ষমাণ শিক্ষক':'Pending teacher verification'}</p><strong className="text-xl text-orange-500">{employeeSnapshot.loading?'…':(analyticsSummary?.pendingTeacherVerificationCount ?? 0)}</strong></div><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang==='bn'?'সক্রিয় কর্মী':'Active employees'}</p><strong className="text-xl text-emerald-600">{employeeSnapshot.loading?'…':employeeSnapshot.activeEmployees}</strong></div><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang==='bn'?'নিষ্ক্রিয় কর্মী':'Inactive employees'}</p><strong className="text-xl text-rose-600">{employeeSnapshot.loading?'…':employeeSnapshot.inactiveEmployees}</strong></div><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang==='bn'?'শাখা ম্যানেজার':'Branch managers'}</p><strong className="text-xl text-orange-500">{employeeSnapshot.branchManagerTotal ?? branchManagerCount ?? '—'}</strong></div></div>{employeeSnapshot.error && <p className="mt-2 text-xs text-rose-500">{employeeSnapshot.error}</p>}<div className="mt-3 space-y-1">{employeeSnapshot.roleCounts.map(item=><div key={item.role} className="flex justify-between border-b border-slate-500/10 py-1.5 text-xs"><span>{item.role}</span><strong>{item.count}</strong></div>)}</div></section>
         <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang==='bn'?'কর্মী ব্যবস্থাপনা':'Staff management'}</h3><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>onSelectTab('employees')} className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs font-bold">{lang==='bn'?'রোল ও অনুমতি':'Roles & permissions'}</button><button type="button" onClick={()=>onSelectTab('guardians')} className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs font-bold">{lang==='bn'?'অভিভাবক':'Guardians'}</button></div></section>
       </AdminModuleDashboard>;
   }
