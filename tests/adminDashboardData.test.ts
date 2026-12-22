@@ -1,4 +1,6 @@
 import test from 'node:test';
+import fs from 'node:fs';
+import path from 'node:path';
 import assert from 'node:assert/strict';
 import { getUpcomingAdminLiveClasses } from '../src/utils/adminDashboardData.js';
 
@@ -34,4 +36,33 @@ test('attendance dashboard course count counts distinct non-empty course IDs', a
     {},
   ]), 2);
   assert.equal(getDistinctAttendanceCourseCount([]), 0);
+});
+
+
+test('course and payment module KPIs never substitute capped overview arrays for server totals', () => {
+  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
+  const courseStart = dashboard.indexOf("if (tab === 'course-dashboard')");
+  const paymentStart = dashboard.indexOf("if (tab === 'payments-dashboard')");
+  const trialStart = dashboard.indexOf("if (tab === 'trial-bookings')");
+  assert.ok(courseStart >= 0 && paymentStart > courseStart && trialStart > paymentStart);
+
+  const courseDashboard = dashboard.slice(courseStart, paymentStart);
+  assert.match(courseDashboard, /value: courseStats\?\.totalCourses \?\? '—'/);
+  assert.match(courseDashboard, /value: courseStats\?\.publishedCount \?\? '—'/);
+  assert.match(courseDashboard, /value: courseStats\?\.draftCount \?\? '—'/);
+  assert.match(courseDashboard, /value: courseStats\?\.trashedCount \?\? '—'/);
+  assert.match(courseDashboard, /value: courseStats\?\.lowStockCount \?\? '—'/);
+  assert.match(courseDashboard, /Inventory statistics are unavailable/);
+  assert.match(courseDashboard, /Enrollment statistics are unavailable/);
+  assert.doesNotMatch(courseDashboard, /value: courseStats\?\.[A-Za-z]+ \?\? courses\./);
+
+  const paymentDashboard = dashboard.slice(paymentStart, trialStart);
+  assert.match(paymentDashboard, /totalPaymentTransactions \?\? '—'/);
+  assert.match(paymentDashboard, /pendingPaymentCount \?\? '—'/);
+  assert.match(paymentDashboard, /verifiedPaymentCount \?\? '—'/);
+  assert.match(paymentDashboard, /verifiedRevenueBdt == null \? '—'/);
+  assert.match(paymentDashboard, /todayRevenue == null \? '—'/);
+  assert.match(paymentDashboard, /rejectedPaymentCount \?\? '—'/);
+  assert.match(paymentDashboard, /paymentGatewayBreakdown = analyticsSummary\?\.paymentGatewayBreakdown \?\? \[\]/);
+  assert.doesNotMatch(paymentDashboard, /payments\.length|verifiedPayments\.reduce|pendingPayments\.reduce|rejectedPayments\.length/);
 });

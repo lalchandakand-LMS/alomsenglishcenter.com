@@ -2423,18 +2423,18 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'course-dashboard') {
-    const lowStockProducts = courseStats?.lowStockProducts ?? courses.filter((item) => isStoreProductCategory(item.category) && item.stockQuantity != null && item.stockQuantity <= (item.lowStockThreshold ?? 5) && !item.trashed).map((item) => ({ id: item.id, title: item.title, stockQuantity: item.stockQuantity || 0, lowStockThreshold: item.lowStockThreshold ?? 5 })).slice(0, 10);
+    const lowStockProducts = courseStats?.lowStockProducts ?? [];
     return <AdminModuleDashboard
       isDark={isDark}
       lang={lang}
       title={lang === 'bn' ? 'কোর্স মডিউল ড্যাশবোর্ড' : 'Course Module Dashboard'}
       description={lang === 'bn' ? 'কোর্স, ক্যাটাগরি, লেকচার, ব্যাচ ও একাডেমিক কার্যক্রম এক জায়গা থেকে পর্যবেক্ষণ করুন।' : 'Monitor courses, categories, lessons, batches and academic activity from one workspace.'}
       stats={[
-        { label: lang === 'bn' ? 'মোট কোর্স' : 'Total courses', value: courseStats?.totalCourses ?? courses.length, detail: lang === 'bn' ? 'ট্র্যাশে থাকা কোর্স বাদে সার্ভার গণনা' : 'Server-reported course count' },
-        { label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published courses', value: courseStats?.publishedCount ?? courses.filter((item) => item.published && !item.trashed).length, detail: lang === 'bn' ? 'শিক্ষার্থীদের জন্য দৃশ্যমান' : 'Visible to learners' },
-        { label: lang === 'bn' ? 'খসড়া কোর্স' : 'Draft courses', value: courseStats?.draftCount ?? courses.filter((item) => !item.published && !item.trashed).length, detail: lang === 'bn' ? 'এখনো প্রকাশিত হয়নি' : 'Not published yet' },
-        { label: lang === 'bn' ? 'ট্র্যাশে' : 'Trashed courses', value: courseStats?.trashedCount ?? courses.filter((item) => item.trashed).length, detail: lang === 'bn' ? 'পুনরুদ্ধার বা স্থায়ীভাবে মুছুন' : 'Restore or permanently remove' },
-        { label: lang === 'bn' ? 'কম স্টকের বই' : 'Low-stock books', value: courseStats?.lowStockCount ?? courses.filter((item) => isStoreProductCategory(item.category) && item.stockQuantity != null && item.stockQuantity <= (item.lowStockThreshold ?? 5) && !item.trashed).length, detail: lang === 'bn' ? 'স্টক থ্রেশহোল্ডের সমান বা কম' : 'At or below configured stock threshold' },
+        { label: lang === 'bn' ? 'মোট কোর্স' : 'Total courses', value: courseStats?.totalCourses ?? '—', detail: lang === 'bn' ? 'ট্র্যাশে থাকা কোর্স বাদে সার্ভার গণনা' : 'Server-reported course count' },
+        { label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published courses', value: courseStats?.publishedCount ?? '—', detail: lang === 'bn' ? 'শিক্ষার্থীদের জন্য দৃশ্যমান' : 'Visible to learners' },
+        { label: lang === 'bn' ? 'খসড়া কোর্স' : 'Draft courses', value: courseStats?.draftCount ?? '—', detail: lang === 'bn' ? 'এখনো প্রকাশিত হয়নি' : 'Not published yet' },
+        { label: lang === 'bn' ? 'ট্র্যাশে' : 'Trashed courses', value: courseStats?.trashedCount ?? '—', detail: lang === 'bn' ? 'পুনরুদ্ধার বা স্থায়ীভাবে মুছুন' : 'Restore or permanently remove' },
+        { label: lang === 'bn' ? 'কম স্টকের বই' : 'Low-stock books', value: courseStats?.lowStockCount ?? '—', detail: lang === 'bn' ? 'স্টক থ্রেশহোল্ডের সমান বা কম' : 'At or below configured stock threshold' },
         { label: lang === 'bn' ? 'কম ভর্তি কোর্স' : 'Low-enrolment courses', value: courseStats?.lowEnrolmentCount ?? '—', detail: lang === 'bn' ? 'প্রকাশিত কোর্সে ৫ বা কম সক্রিয় ভর্তি; পরিসংখ্যান API অনুপলব্ধ হলে —' : `Published courses with ${courseStats?.lowEnrolmentThreshold ?? 5} or fewer active enrollments` },
         { label: lang === 'bn' ? 'ক্যাটাগরি' : 'Categories', value: categories.length, detail: lang === 'bn' ? 'কোর্স সাজানোর বিভাগ' : 'Course organization groups' },
         { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClassCount, detail: lang === 'bn' ? 'সক্রিয় লাইভ ক্লাসের সার্ভার গণনা' : 'Server count of active live classes' },
@@ -2461,7 +2461,7 @@ function AdminOperationsPanels({
             <h3 className="text-sm font-black">{lang === 'bn' ? 'কম স্টকের বই — পুনরায় স্টক করুন' : 'Low-stock inventory alerts'}</h3>
             <button type="button" onClick={() => onSelectTab('courses')} className="text-xs font-bold text-orange-500">{lang === 'bn' ? 'স্টক পরিচালনা' : 'Manage stock'} →</button>
           </div>
-          {lowStockProducts.length ? <div className="space-y-2">{lowStockProducts.map((product) => <div key={product.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/20 bg-amber-500/5 px-3 py-2">
+          {!courseStats ? <p className={`rounded-xl border border-dashed border-slate-500/20 p-5 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'ইনভেন্টরি পরিসংখ্যান লোড করা যায়নি। আবার চেষ্টা করুন।' : 'Inventory statistics are unavailable. Refresh to try again.'}</p> : lowStockProducts.length ? <div className="space-y-2">{lowStockProducts.map((product) => <div key={product.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/20 bg-amber-500/5 px-3 py-2">
             <div className="min-w-0"><p className="truncate text-xs font-bold">{product.title}</p><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'সতর্কতা সীমা' : 'Alert threshold'}: {product.lowStockThreshold}</p></div>
             <strong className="shrink-0 rounded-lg bg-rose-500/10 px-2.5 py-1.5 text-xs font-black text-rose-500">{product.stockQuantity} {lang === 'bn' ? 'টি বাকি' : 'left'}</strong>
           </div>)}</div> : <p className={`rounded-xl border border-dashed border-emerald-400/25 bg-emerald-500/5 p-5 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'সব পণ্যের স্টক নিরাপদ সীমায় আছে।' : 'All tracked products are above their low-stock thresholds.'}</p>}
@@ -2469,9 +2469,9 @@ function AdminOperationsPanels({
         <section className={`rounded-2xl border p-4 ${panelCls}`}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-black">{lang === 'bn' ? 'কম ভর্তি কোর্স — প্রচারণা বাড়ান' : 'Low-enrolment courses — promote these'}</h3>
-            <span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-[10px] font-bold text-amber-600">{courseStats?.lowEnrolmentCount ?? 0}</span>
+            <span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-[10px] font-bold text-amber-600">{courseStats?.lowEnrolmentCount ?? '—'}</span>
           </div>
-          {courseStats?.lowEnrolmentCourses.length ? <div className="space-y-2">{courseStats.lowEnrolmentCourses.map((course) => <div key={course.id} className="flex items-center justify-between gap-3 rounded-xl border border-amber-400/20 bg-amber-500/5 px-3 py-2">
+          {!courseStats ? <p className={`rounded-xl border border-dashed border-slate-500/20 p-5 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'ভর্তি পরিসংখ্যান লোড করা যায়নি। আবার চেষ্টা করুন।' : 'Enrollment statistics are unavailable. Refresh to try again.'}</p> : courseStats.lowEnrolmentCourses.length ? <div className="space-y-2">{courseStats.lowEnrolmentCourses.map((course) => <div key={course.id} className="flex items-center justify-between gap-3 rounded-xl border border-amber-400/20 bg-amber-500/5 px-3 py-2">
             <span className="min-w-0 truncate text-xs font-bold">{course.title}</span>
             <strong className="shrink-0 rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-xs font-black text-amber-600">{course.activeEnrollments} {lang === 'bn' ? 'ভর্তি' : 'active'}</strong>
           </div>)}</div> : <p className={`rounded-xl border border-dashed border-emerald-400/25 bg-emerald-500/5 p-5 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'কোনো কম ভর্তি প্রকাশিত কোর্স নেই।' : 'No published courses are below the enrolment threshold.'}</p>}
@@ -2480,35 +2480,23 @@ function AdminOperationsPanels({
       </AdminModuleDashboard>;
   }
   if (tab === 'payments-dashboard') {
-    const verifiedPayments = payments.filter((item) => item.status === 'verified');
-    const verifiedRevenue = verifiedPayments.reduce((total, item) => total + Number(item.amountBdt || 0), 0);
-    const todayKey = getDhakaDateKey();
-    const todayRevenue = analyticsSummary?.verifiedRevenueTodayBdt
-      ?? verifiedPayments.filter((item) => getDhakaDateKey(new Date(item.createdAt)) === todayKey).reduce((total, item) => total + Number(item.amountBdt || 0), 0);
-    const pendingPayments = payments.filter((item) => item.status === 'pending');
-    const rejectedPayments = payments.filter((item) => item.status === 'rejected');
-    const rejectedPaymentCount = analyticsSummary?.rejectedPaymentCount ?? rejectedPayments.length;
-    const pendingAmount = analyticsSummary?.pendingRevenueBdt ?? pendingPayments.reduce((total, item) => total + Number(item.amountBdt || 0), 0);
-    const paymentGatewayBreakdown = analyticsSummary?.paymentGatewayBreakdown
-      ?? Object.entries(payments.reduce<Record<string, { count: number; amountBdt: number }>>((acc, item) => {
-        const gateway = item.gateway || 'Other';
-        const current = acc[gateway] || { count: 0, amountBdt: 0 };
-        acc[gateway] = { count: current.count + 1, amountBdt: current.amountBdt + Number(item.amountBdt || 0) };
-        return acc;
-      }, {})).map(([gateway, value]) => ({ gateway, ...value }));
+    const todayRevenue = analyticsSummary?.verifiedRevenueTodayBdt;
+    const rejectedPaymentCount = analyticsSummary?.rejectedPaymentCount;
+    const pendingAmount = analyticsSummary?.pendingRevenueBdt;
+    const paymentGatewayBreakdown = analyticsSummary?.paymentGatewayBreakdown ?? [];
     return <AdminModuleDashboard
       isDark={isDark}
       lang={lang}
       title={lang === 'bn' ? 'পেমেন্ট মডিউল ড্যাশবোর্ড' : 'Payments Module Dashboard'}
       description={lang === 'bn' ? 'লেনদেন যাচাই, বকেয়া পর্যবেক্ষণ, আয় ও রসিদ ব্যবস্থাপনার কেন্দ্রীয় জায়গা।' : 'A central workspace for transaction verification, pending dues, revenue and receipts.'}
       stats={[
-        { label: lang === 'bn' ? 'মোট লেনদেন' : 'Total transactions', value: analyticsSummary?.totalPaymentTransactions ?? payments.length, detail: lang === 'bn' ? 'সব লেনদেনের সার্ভার গণনা' : 'Server count across all transactions' },
-        { label: lang === 'bn' ? 'অপেক্ষমাণ পেমেন্ট' : 'Pending payments', value: analyticsSummary?.pendingPaymentCount ?? pendingPayments.length, detail: lang === 'bn' ? 'যাচাই প্রয়োজন' : 'Require verification' },
-        { label: lang === 'bn' ? 'অপেক্ষমাণ অর্থ' : 'Pending amount', value: formatLocalizedBdt(pendingAmount, lang), detail: lang === 'bn' ? 'সার্ভারের সব অপেক্ষমাণ লেনদেনের যোগফল' : 'Server total across all pending transactions' },
-        { label: lang === 'bn' ? 'যাচাইকৃত' : 'Verified', value: analyticsSummary?.verifiedPaymentCount ?? verifiedPayments.length, detail: lang === 'bn' ? 'অনুমোদিত পেমেন্ট' : 'Approved transactions' },
-        { label: lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified revenue', value: '৳' + (analyticsSummary?.verifiedRevenueBdt ?? verifiedRevenue).toLocaleString(), detail: lang === 'bn' ? 'সব যাচাইকৃত পেমেন্টের যোগফল' : 'Verified revenue across all transactions' },
-        { label: lang === 'bn' ? 'আজকের আয়' : "Today's revenue", value: formatLocalizedBdt(todayRevenue, lang), detail: lang === 'bn' ? 'সার্ভারের সম্পূর্ণ আজকের হিসাব' : 'Server total for all verified payments created today' },
-        { label: lang === 'bn' ? 'বাতিল পেমেন্ট' : 'Rejected payments', value: rejectedPaymentCount, detail: lang === 'bn' ? 'সার্ভারের সব বাতিল লেনদেন' : 'Server count across all rejected transactions' },
+        { label: lang === 'bn' ? 'মোট লেনদেন' : 'Total transactions', value: analyticsSummary?.totalPaymentTransactions ?? '—', detail: lang === 'bn' ? 'সব লেনদেনের সার্ভার গণনা' : 'Server count across all transactions' },
+        { label: lang === 'bn' ? 'অপেক্ষমাণ পেমেন্ট' : 'Pending payments', value: analyticsSummary?.pendingPaymentCount ?? '—', detail: lang === 'bn' ? 'যাচাই প্রয়োজন' : 'Require verification' },
+        { label: lang === 'bn' ? 'অপেক্ষমাণ অর্থ' : 'Pending amount', value: pendingAmount == null ? '—' : formatLocalizedBdt(pendingAmount, lang), detail: lang === 'bn' ? 'সার্ভারের সব অপেক্ষমাণ লেনদেনের যোগফল' : 'Server total across all pending transactions' },
+        { label: lang === 'bn' ? 'যাচাইকৃত' : 'Verified', value: analyticsSummary?.verifiedPaymentCount ?? '—', detail: lang === 'bn' ? 'অনুমোদিত পেমেন্ট' : 'Approved transactions' },
+        { label: lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified revenue', value: analyticsSummary?.verifiedRevenueBdt == null ? '—' : formatLocalizedBdt(analyticsSummary.verifiedRevenueBdt, lang), detail: lang === 'bn' ? 'সব যাচাইকৃত পেমেন্টের যোগফল' : 'Verified revenue across all transactions' },
+        { label: lang === 'bn' ? 'আজকের আয়' : "Today's revenue", value: todayRevenue == null ? '—' : formatLocalizedBdt(todayRevenue, lang), detail: lang === 'bn' ? 'সার্ভারের সম্পূর্ণ আজকের হিসাব' : 'Server total for all verified payments created today' },
+        { label: lang === 'bn' ? 'বাতিল পেমেন্ট' : 'Rejected payments', value: rejectedPaymentCount ?? '—', detail: lang === 'bn' ? 'সার্ভারের সব বাতিল লেনদেন' : 'Server count across all rejected transactions' },
       ]}
       actions={[
         { label: lang === 'bn' ? 'পেমেন্ট যাচাই' : 'Review payments', onClick: () => onSelectTab('payments') },
