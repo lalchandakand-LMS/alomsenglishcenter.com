@@ -748,6 +748,7 @@ export function AdminDashboardView({
           exams={exams}
           assignments={assignments}
           assignmentSubmissions={assignmentSubmissions}
+          teachingOverviewStatus={teachingOverviewStatus}
           attendance={attendance}
           payments={payments}
           paymentGateways={cmsDraft.paymentGateways || []}
@@ -793,6 +794,7 @@ function AdminOperationsPanels({
   exams,
   assignments,
   assignmentSubmissions,
+  teachingOverviewStatus,
   attendance,
   payments,
   paymentGateways,
@@ -827,6 +829,7 @@ function AdminOperationsPanels({
   exams: Exam[];
   assignments: Assignment[];
   assignmentSubmissions: AssignmentSubmission[];
+  teachingOverviewStatus: { loading: boolean; error: string };
   attendance: AttendanceRecord[];
   payments: PaymentTransaction[];
   paymentGateways: PaymentGatewayOption[];
