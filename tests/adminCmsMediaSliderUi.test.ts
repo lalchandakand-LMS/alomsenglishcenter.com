@@ -29,7 +29,7 @@ test('Carousel Studio UI wires slide CRUD, reorder, responsive preview, bilingua
   assert.match(slider, /data-testid="admin-carousel-live-studio"/);
   assert.match(slider, /onClick=\{addSlide\}/);
   assert.match(slider, /const reorder = \(sourceId:string, targetId:string\)/);
-  assert.match(slider, /onDragStart=\{\(\) => setDragId\(slide\.id\)\}/);
+  assert.match(slider, /onDragStart=\{\(\)\s*=>\s*setDragId\(slide\.id\)\}/);
   assert.match(slider, /onDrop=\{e=>\{e\.preventDefault\(\);if\(dragId\)reorder\(dragId,slide\.id\)/);
   assert.match(slider, /ImagePickerField label="Desktop banner"/);
   assert.match(slider, /ImagePickerField label="Mobile banner"/);
