@@ -97,7 +97,7 @@ export function CourseCard({
           )}
           <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#050811] via-black/10 to-black/10" />
           <div className="absolute left-4 top-4 flex max-w-[70%] items-center gap-2">
-            <span className="truncate rounded-full border border-white/20 bg-black/45 px-3 py-1 text-[10px] font-extrabold text-white shadow-lg backdrop-blur-md">
+            <span className="max-w-full whitespace-normal break-words rounded-full border border-white/20 bg-black/45 px-3 py-1 text-[10px] font-extrabold text-white shadow-lg backdrop-blur-md">
               {categoryLabel}
             </span>
           </div>
@@ -135,11 +135,11 @@ export function CourseCard({
         </div>
 
         <div className="relative flex flex-1 flex-col p-4 sm:p-5 before:pointer-events-none before:absolute before:inset-x-6 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/35 before:to-transparent">
-          <div className="min-h-[4.5rem]">
-            <h3 className="line-clamp-2 text-base font-extrabold leading-snug text-white transition-colors group-hover:text-orange-200 sm:text-lg">
+          <div className="min-w-0">
+            <h3 className="break-words [overflow-wrap:anywhere] text-base font-extrabold leading-snug text-white transition-colors group-hover:text-orange-200 sm:text-lg">
               {localized.title}
             </h3>
-            <p className="mt-2 truncate text-xs font-medium text-slate-400">
+            <p className="mt-2 break-words [overflow-wrap:anywhere] text-xs font-medium text-slate-400">
               {localized.instructorName}
             </p>
           </div>
