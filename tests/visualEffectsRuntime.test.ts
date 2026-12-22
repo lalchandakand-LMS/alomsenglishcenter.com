@@ -119,6 +119,6 @@ test('global visual effects preserve each homepage card sweep gradient and blur'
   }));
 
   assert.doesNotMatch(markup, /\\[data-aec-ve-home=\"true\"\\]\\[data-aec-ve-home-cards=\"true\"\\][\\s\\S]*?\\{[^}]*\\bbackground\\s*:/);
-  assert.doesNotMatch(markup, /filter: blur\(2\.8px\)/);
+  assert.doesNotMatch(markup, /background:[^;]+!important;\\s*animation-duration:/);
   assert.match(markup, /animation-delay: calc\(var\(--aec-home-card-index, 0\) \* 720ms\) !important/);
 });
