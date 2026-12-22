@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { getDb } from '../db/adapter.js';
 import { requireAuth, requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
-import { requireAdminPin } from './admin.js';
+import { requireAdminPin } from '../middleware/adminPin.js';
 
 export const examsRouter = Router();
 
