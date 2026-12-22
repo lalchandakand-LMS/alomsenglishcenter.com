@@ -1,3 +1,4 @@
+// Source-level checks avoid importing image assets in the Node test runner.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
