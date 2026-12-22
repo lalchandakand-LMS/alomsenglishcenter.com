@@ -6,11 +6,11 @@ This workstream tracks backend/database/security items from the supplied audit. 
 - [x] Attendance edits update the attendance record and `attendance_dedup_keys` atomically in a transaction (existing implementation verified). Dedicated failure/rollback regression coverage remains to be reviewed.
 - [x] Attendance operations beyond 300: branch attendance options use bounded pagination and total counts; PR #764 adds full-range Teacher Overview daily aggregates while retaining the bounded recent-detail feed.
 - [x] Global JSON error handling is installed in the Express app. API error-path regression coverage remains to be reviewed.
-- [x] Trial/Study Coach rate limits and external API timeout handling are present. Regression coverage remains to be reviewed.
+- [x] Trial/Study Coach rate limits are present; Study Coach now has regression coverage for the 10-second external timeout signal and safe self-hosted fallback.
 - [x] CSP security headers are configured. Asset/media/integration compatibility still needs a targeted verification pass.
 - [x] Migration ledger contains 35 numbered migrations per database client; migration tests assert idempotence and the 35-migration count. Migration 021 is an explicit reserved slot.
 - [x] Release packaging now preflights Python 3.8+, checks required runtime dependencies including `tsx` and platform esbuild, and validates the resulting ZIP entries. CI run #50993319932 passed the package and ZIP validation steps.
-- [ ] Add/adjust automated regression tests for the remaining error, transaction rollback, rate-limit/timeout, CSP compatibility, and collation portability cases where existing coverage is insufficient.
+- [ ] Review remaining MySQL-specific collation/error-path regression coverage and confirm whether any additional cases are needed.
 - [ ] Complete deployment verification for the final backend audit changes, including backup/rollback checks.
 
 ## Verified implementation already on main
