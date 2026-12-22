@@ -36,6 +36,6 @@ test('Employee dashboard shows unavailable branch-manager and verification KPIs 
   assert.match(dashboard, /value: employeeSnapshot\.loading \? '…' : employeeSnapshot\.error \? '—' : employeeSnapshot\.branchManagerTotal \?\? branchManagerCount \?\? '—'/);
   assert.match(dashboard, /analyticsSummary\?\.pendingTeacherVerificationCount \?\? '—'/);
   assert.match(dashboard, /employeeSnapshot\.loading\s*\?\s*'…'\s*:\s*employeeSnapshot\.error\s*\?\s*'—'\s*:\s*employeeSnapshot\.branchManagerTotal\s*\?\?\s*branchManagerCount\s*\?\?\s*'—'/);
-  assert.match(dashboard, /employeeSnapshot\.loading\?'…':employeeSnapshot\.error?'—':employeeSnapshot\.activeEmployees/);
-  assert.match(dashboard, /employeeSnapshot\.loading\?'…':employeeSnapshot\.error?'—':employeeSnapshot\.inactiveEmployees/);
+  assert.match(dashboard, /employeeSnapshot\.loading\s*\?\s*'…'\s*:\s*employeeSnapshot\.error\s*\?\s*'—'\s*:\s*employeeSnapshot\.activeEmployees/);
+  assert.match(dashboard, /employeeSnapshot\.loading\s*\?\s*'…'\s*:\s*employeeSnapshot\.error\s*\?\s*'—'\s*:\s*employeeSnapshot\.inactiveEmployees/);
 });
