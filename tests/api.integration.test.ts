@@ -7569,3 +7569,17 @@ test('visitor analytics uses the Bangladesh calendar day and remains Admin-PIN p
     await db.run('DELETE FROM public_page_views WHERE id IN (?, ?)', [beforeId, todayId]);
   }
 });
+
+test('backend audit: persistent rate limits enforce the configured attempt window and can be reset', async () => {
+  const key = 'backend-audit-rate-limit:' + crypto.randomUUID();
+  try {
+    await resetPersistentRateLimit(key);
+    assert.equal((await checkPersistentRateLimit(key, 2, 60_000)).allowed, true);
+    assert.equal((await checkPersistentRateLimit(key, 2, 60_000)).allowed, true);
+    const blocked = await checkPersistentRateLimit(key, 2, 60_000);
+    assert.equal(blocked.allowed, false, 'the request after the configured maximum must be blocked');
+    assert.ok(blocked.retryAfterSeconds > 0, 'blocked attempts must receive a positive retry window');
+  } finally {
+    await resetPersistentRateLimit(key);
+  }
+});
