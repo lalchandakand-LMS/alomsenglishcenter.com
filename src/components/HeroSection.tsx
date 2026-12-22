@@ -90,13 +90,9 @@ export function HeroSection({
   };
   const animationsEnabled = theme.animationsEnabled !== false;
 
-  const todayLocal = (() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  })();
-  const activeSliders: HeroSliderItem[] = (settings.heroSliders || [])
-    .filter((s) => settings.homeSectionVisibility?.['hero-slider'] !== false && s.active && isSafeImageSrc(s.imageUrl) && (!s.startDate || s.startDate <= todayLocal) && (!s.endDate || s.endDate >= todayLocal))
-    .sort((a, b) => a.order - b.order);
+  const activeSliders: HeroSliderItem[] = settings.homeSectionVisibility?.['hero-slider'] === false
+    ? []
+    : getVisibleHeroSlides((settings.heroSliders || []).filter((slide) => isSafeImageSrc(slide.imageUrl)));
 
   useEffect(() => {
     if (activeSliders.length <= 1 || !animationsEnabled || !carouselCfg.autoplay) return;
