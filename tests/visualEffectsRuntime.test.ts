@@ -17,7 +17,8 @@ test('visual effects runtime applies Admin-selected colors, speed and light dire
 
   assert.match(markup, /rgba\(18,52,86,/);
   assert.match(markup, /rgba\(171,205,239,/);
-  assert.match(markup, /animation-duration: 5000ms/);
+  assert.match(markup, /aec-ve-form-sweep 5000ms ease-in-out infinite/);
+  assert.match(markup, /aec-ve-table-sweep 5000ms ease-in-out infinite/);
   assert.match(markup, /animation-direction: reverse/);
 });
 
@@ -112,12 +113,29 @@ test('granular visual effect scopes keep homepage card sweeps independent and ex
   assert.match(markup, /aec-ve-border-flow/);
 });
 
-
-test('global visual effects preserve each homepage card sweep gradient and blur', () => {
+test('homepage sweep runtime preserves the dedicated Theme Settings color, brightness, style and speed', () => {
   const markup = renderToStaticMarkup(createElement(VisualEffectsRuntime, {
-    settings: { enabled: true, homepageEnabled: true, homepageCardsEnabled: true, lightSweepEnabled: true },
+    settings: {
+      enabled: true,
+      homepageEnabled: true,
+      homepageCardsEnabled: true,
+      lightSweepEnabled: true,
+      speedMs: 9000,
+      sweepColor: '#123456',
+      intensity: 25,
+      staggerMs: 840,
+      direction: 'rtl',
+    },
   }));
-
-  assert.match(markup, /animation-delay: calc\(var\(--aec-home-card-index, 0\) \* 720ms\) !important/);
-  assert.doesNotMatch(markup, /filter: blur\(2\.8px\)/);
+  const selector = '[data-aec-ve-home="true"][data-aec-ve-home-cards="true"] .aec-home-effects .aec-classroom-feature-card::after';
+  const selectorIndex = markup.indexOf(selector);
+  const ruleStart = markup.indexOf('{', selectorIndex);
+  const ruleEnd = markup.indexOf('}', ruleStart);
+  assert.ok(selectorIndex >= 0 && ruleStart > selectorIndex && ruleEnd > ruleStart, 'homepage card runtime rule should exist');
+  const rule = markup.slice(ruleStart + 1, ruleEnd);
+  assert.doesNotMatch(rule, /background:/);
+  assert.doesNotMatch(rule, /animation-duration:/);
+  assert.doesNotMatch(rule, /filter:/);
+  assert.ok(rule.includes('animation-delay: calc(var(--aec-home-card-index, 0) * 840ms)'), 'homepage cards retain per-card stagger');
+  assert.ok(rule.includes('animation-direction: reverse'), 'homepage card sweep direction remains configurable');
 });
