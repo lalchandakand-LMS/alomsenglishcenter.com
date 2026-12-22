@@ -79,6 +79,7 @@ function TeacherTabContent({
   assignments,
   submissions,
   attendance,
+  attendanceSummaryByDate,
   onReload,
   onSelectTab,
   lang,
