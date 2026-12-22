@@ -38,3 +38,29 @@ test('authenticated portal workspaces are excluded from the public footer mount'
   assert.match(app, /\{!isPortalWorkspace && <PublicFooter/);
   assert.match(app, /const isPortalWorkspace/);
 });
+
+
+test('homepage hero titles stay inside their glass card and badge sweep is clipped to the badge silhouette', async () => {
+  const [hero, css] = await Promise.all([
+    read('../src/components/HeroSection.tsx'),
+    read('../src/index.css'),
+  ]);
+  assert.match(hero, /className=\{\`relative flex w-full flex-col items-center px-\[11px\] pt-\[12px\] pb-\[20px\].*card-inner-active.*card-inner-muted/);
+  assert.match(hero, /aec-hero-track-title relative z-10/);
+  assert.match(hero, /<g clipPath=\{\`url\(#aec-badge-clip-\$\{track\.id\}\)\`\}>/);
+  assert.match(hero, /className="badge-sweep-beam"/);
+  assert.match(css, /\.aec-hero-track-card \.aec-hero-track-title\s*\{/);
+  assert.match(css, /\.aec-hero-track-card--no-sweep \.light-sweep-beam/);
+  assert.match(css, /\.aec-admission-card-badge--no-sweep \.badge-sweep-beam/);
+});
+
+test('public footer sweep follows the motion setting and is disabled for reduced-motion users', async () => {
+  const [footer, css] = await Promise.all([
+    read('../src/components/PublicFooter.tsx'),
+    read('../src/index.css'),
+  ]);
+  assert.match(footer, /data-aec-footer-motion=\{theme\.animationsEnabled !== false && !prefersReducedMotion \? 'true' : 'false'\}/);
+  assert.match(css, /\.aec-public-footer\[data-aec-footer-motion="true"\]::before/);
+  assert.match(css, /@keyframes aec-public-footer-sweep/);
+  assert.match(css, /\.aec-public-footer::before\{ animation: none !important; opacity: 0 !important; \}/);
+});
