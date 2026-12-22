@@ -14,7 +14,7 @@ test('Admin addon routes are mounted behind the existing Admin role gate', async
     "patch('/addons/:addonId/lifecycle'",
     "put('/addons/:addonId/provider-config'",
     "post('/addons/:addonId/test-connection'",
-  ]) assert.ok(addons.includes(route), \`Missing extracted route: \${route}\`);
+  ]) assert.ok(addons.includes(route), 'Missing extracted route: ' + route);
   assert.match(addons, /requireAdminPin/);
 });
 
