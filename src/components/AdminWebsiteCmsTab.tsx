@@ -39,8 +39,6 @@ import type {
   HeroSlideElement,
   HeroSlideElementType,
   LandingPageSeo,
-  NavigationMenuItem,
-  AppView,
   SiteSettings,
   SunriseScene,
   TeacherProfile,
