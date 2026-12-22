@@ -4,7 +4,6 @@ import type { LandingPageSeo, SiteSettings } from '../types/lms';
 import { ImagePickerField } from './ImagePickerField';
 
 interface AdminSeoSecuritySettingsProps {
-  mode: 'seo_security';
   draft: SiteSettings;
   seo: LandingPageSeo;
   sec: NonNullable<SiteSettings['securitySettings']>;
@@ -17,10 +16,9 @@ interface AdminSeoSecuritySettingsProps {
   mutedText: string;
 }
 
-export function AdminSeoSecuritySettings({ mode, draft, seo, sec, seoPublicOrigin, setDraft, isDark, panelCls, subPanelCls, inputCls, mutedText }: AdminSeoSecuritySettingsProps) {
+export function AdminSeoSecuritySettings({ draft, seo, sec, seoPublicOrigin, setDraft, isDark, panelCls, subPanelCls, inputCls, mutedText }: AdminSeoSecuritySettingsProps) {
   return (
-    {mode === 'seo_security' && (
-        <div className="space-y-6 text-xs">
+            <div className="space-y-6 text-xs">
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
             <h3 className="text-base font-extrabold">Logos, Favicon &amp; OpenGraph SEO</h3>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -273,6 +271,5 @@ export function AdminSeoSecuritySettings({ mode, draft, seo, sec, seoPublicOrigi
             </div>
           </div>
         </div>
-      )}
   );
 }
