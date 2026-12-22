@@ -1,3 +1,4 @@
+// CI validation mirror for the premium dashboard PR.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
