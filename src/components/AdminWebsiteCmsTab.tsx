@@ -2778,19 +2778,21 @@ export function AdminWebsiteCmsTab({
         mutedText={mutedText}
       />
 
-      <AdminFooterSettingsPanel
-        mode={cmsTab as AdminFooterSettingsMode}
-        draft={draft}
-        publishedState={publishedState}
-        sectionCopy={sectionCopy}
-        setDraft={setDraft}
-        onSaveSettings={onSaveSettings}
-        saving={saving}
-        panelCls={panelCls}
-        subPanelCls={subPanelCls}
-        inputCls={inputCls}
-        mutedText={mutedText}
-      />
+      {(['footer_content', 'developer_info', 'footer_contact', 'footer_social'] as AdminFooterSettingsMode[]).includes(cmsTab as AdminFooterSettingsMode) && (
+        <AdminFooterSettingsPanel
+          mode={cmsTab as AdminFooterSettingsMode}
+          draft={draft}
+          publishedState={publishedState}
+          sectionCopy={sectionCopy}
+          setDraft={setDraft}
+          onSaveSettings={onSaveSettings}
+          saving={saving}
+          panelCls={panelCls}
+          subPanelCls={subPanelCls}
+          inputCls={inputCls}
+          mutedText={mutedText}
+        />
+      )}
 
         </div>
       </div>
