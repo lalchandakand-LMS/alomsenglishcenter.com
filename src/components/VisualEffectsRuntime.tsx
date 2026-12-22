@@ -67,11 +67,10 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
     [data-aec-ve-home="true"][data-aec-ve-home-cards="true"] .aec-home-effects .aec-notice-update-card::after,
     [data-aec-ve-home="true"][data-aec-ve-home-cards="true"] .aec-home-effects .aec-magic-bento-card::after,
     [data-aec-ve-home="true"][data-aec-ve-home-cards="true"] .aec-home-effects .aec-classroom-feature-card::after {
-      background: ${sweepBackground} !important;
+      /* Keep each card's own pseudo-element gradient, blur and CMS theme values. */
       animation-duration: ${speed}ms !important;
       animation-delay: calc(var(--aec-home-card-index, 0) * ${stagger}ms) !important;
       animation-direction: ${direction} !important;
-      filter: blur(2.8px);
     }
     [data-aec-ve-home="false"] .aec-home-effects .aec-glass-card::after,
     [data-aec-ve-home-cards="false"] .aec-home-effects .aec-glass-card::after,
