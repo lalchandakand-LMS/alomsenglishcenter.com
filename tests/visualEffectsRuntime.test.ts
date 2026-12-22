@@ -118,7 +118,7 @@ test('global visual effects preserve each homepage card sweep gradient and blur'
     settings: { enabled: true, homepageEnabled: true, homepageCardsEnabled: true, lightSweepEnabled: true },
   }));
 
-  // Other admin effects legitimately use warm gradients; guard the old forced blur instead.
+  assert.doesNotMatch(markup, /\\[data-aec-ve-home=\"true\"\\]\\[data-aec-ve-home-cards=\"true\"\\][\\s\\S]*?\\{[^}]*\\bbackground\\s*:/);
   assert.doesNotMatch(markup, /filter: blur\(2\.8px\)/);
   assert.match(markup, /animation-delay: calc\(var\(--aec-home-card-index, 0\) \* 720ms\) !important/);
 });
