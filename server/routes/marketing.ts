@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { getDb } from '../db/adapter.js';
 import { requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
 import { getSiteSettings } from './catalog.js';
-import { requireAdminPin } from './admin.js';
+import { requireAdminPin } from '../middleware/adminPin.js';
 import { requireEmployeePermission } from './employees.js';
 import type { SiteSettings } from '../../src/types/lms.js';
 
