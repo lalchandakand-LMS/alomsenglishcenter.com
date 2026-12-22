@@ -2587,7 +2587,6 @@ function AdminOperationsPanels({
         { label: lang === 'bn' ? 'ভর্তি আবেদন' : 'Admission enquiries', value: analyticsSummary?.totalAdmissionApplications ?? admissionApplications.length, detail: lang === 'bn' ? 'ফলো-আপের সম্ভাব্য লিড' : 'Potential follow-up leads' },
         { label: lang === 'bn' ? 'সক্রিয় কুপন' : 'Active coupons', value: marketingSnapshot.loading ? '…' : marketingSnapshot.activeCouponCount, detail: lang === 'bn' ? 'কুপন API থেকে' : 'Active coupon records' },
         { label: lang === 'bn' ? 'আজকের ভিজিটর' : "Today's visitors", value: marketingSnapshot.loading ? '…' : marketingSnapshot.todayVisitors, detail: lang === 'bn' ? 'আজকের ইউনিক ভিজিটর' : 'Unique visitors today' },
-        { label: lang === 'bn' ? 'আজকের ভিজিটর' : "Today's visitors", value: marketingSnapshot.loading ? '…' : marketingSnapshot.todayVisitors, detail: lang === 'bn' ? 'ইউনিক ভিজিটর' : 'Unique visitors today' },
         { label: lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free trial bookings', value: marketingSnapshot.loading ? '…' : marketingSnapshot.trialBookingCount, detail: lang === 'bn' ? 'ডেটাবেজে সংরক্ষিত সব বুকিং' : 'All persisted trial booking requests' },
       ]}
       actions={[
