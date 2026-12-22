@@ -112,12 +112,29 @@ test('granular visual effect scopes keep homepage card sweeps independent and ex
   assert.match(markup, /aec-ve-border-flow/);
 });
 
-
-test('global visual effects preserve each homepage card sweep gradient and blur', () => {
+test('homepage sweep runtime preserves the dedicated Theme Settings color, brightness, style and speed', () => {
   const markup = renderToStaticMarkup(createElement(VisualEffectsRuntime, {
-    settings: { enabled: true, homepageEnabled: true, homepageCardsEnabled: true, lightSweepEnabled: true },
+    settings: {
+      enabled: true,
+      homepageEnabled: true,
+      homepageCardsEnabled: true,
+      lightSweepEnabled: true,
+      speedMs: 9000,
+      sweepColor: '#123456',
+      intensity: 25,
+      staggerMs: 840,
+      direction: 'rtl',
+    },
   }));
-
-  assert.match(markup, /animation-delay: calc\(var\(--aec-home-card-index, 0\) \* 720ms\) !important/);
-  assert.doesNotMatch(markup, /filter: blur\(2\.8px\)/);
+  const selector = '[data-aec-ve-home="true"][data-aec-ve-home-cards="true"] .aec-home-effects .aec-classroom-feature-card::after';
+  const selectorIndex = markup.indexOf(selector);
+  const ruleStart = markup.indexOf('{', selectorIndex);
+  const ruleEnd = markup.indexOf('}', ruleStart);
+  assert.ok(selectorIndex >= 0 && ruleStart > selectorIndex && ruleEnd > ruleStart, 'homepage card runtime rule should exist');
+  const rule = markup.slice(ruleStart + 1, ruleEnd);
+  assert.doesNotMatch(rule, /background:/);
+  assert.doesNotMatch(rule, /animation-duration:/);
+  assert.doesNotMatch(rule, /filter:/);
+  assert.match(rule, /animation-delay:\\s*calc\\(var\\(--aec-home-card-index,\\s*0\\)\\s*\\*\\s*840ms\\)/);
+  assert.match(rule, /animation-direction:\\s*reverse/);
 });
