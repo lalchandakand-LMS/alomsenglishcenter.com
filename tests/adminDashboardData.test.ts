@@ -108,3 +108,28 @@ test('admission directory supports a pending-only server-side preview filter', (
   assert.match(routes, /clauses\.push\('status = \?'\)/);
   assert.match(routes, /Admission status filter must be pending/);
 });
+
+
+test('Live Classes dashboard never substitutes capped schedule rows for server totals and reports grading feed states', () => {
+  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
+  const liveStart = dashboard.indexOf("if (tab === 'live-classes-dashboard')");
+  const employeeStart = dashboard.indexOf("if (tab === 'employee-dashboard')");
+  assert.ok(liveStart >= 0 && employeeStart > liveStart);
+  const live = dashboard.slice(liveStart, employeeStart);
+  assert.match(live, /todayLiveClassCount \?\? '—'/);
+  assert.doesNotMatch(live, /todayLiveClasses\.length/);
+  assert.match(live, /teachingOverviewStatus\.loading \? '…' : teachingOverviewStatus\.error \? '—' : pendingGradingCount/);
+  assert.match(live, /teachingOverviewStatus\.loading \? '…' : teachingOverviewStatus\.error \? '—' : assignments\.length/);
+  assert.match(live, /Grading queue is unavailable/);
+  assert.match(live, /onClick=\{\(\) => void onReload\(\)\}/);
+
+  const employee = dashboard.slice(employeeStart, dashboard.indexOf("if (tab === 'support')", employeeStart));
+  assert.match(employee, /analyticsSummary\?\.teacherCount \?\? '—'/);
+});
+
+test('Admin teaching overview failures cannot render false zero grading or assignment KPIs', () => {
+  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
+  assert.match(dashboard, /setTeachingOverviewStatus\(\{ loading: true, error: '' \}\)/);
+  assert.match(dashboard, /setTeachingOverviewStatus\(\{ loading: false, error: '' \}\)/);
+  assert.match(dashboard, /setTeachingOverviewStatus\(\{ loading: false, error: error instanceof Error/);
+});
