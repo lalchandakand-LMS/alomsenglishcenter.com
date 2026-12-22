@@ -34,7 +34,7 @@ test('Admin Visual Effects Studio reflects saved values and localizes the contro
     inputCls: 'input-theme',
     mutedText: 'muted-theme',
   }));
-  assert.match(markup, /Visual Effects Studio/);
+  assert.match(markup, /ভিজ্যুয়াল ইফেক্ট স্টুডিও/);
   assert.match(markup, /সব ভিজ্যুয়াল ইফেক্ট চালু করুন/);
   assert.match(markup, /value="#123456"/);
   assert.match(markup, /value="4200"/);
