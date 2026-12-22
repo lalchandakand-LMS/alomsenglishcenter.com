@@ -105,7 +105,7 @@ export function AdminVisualEffectsPanel({ draft, onSaveSettings, saving, lang }:
           <span className="rounded-xl border border-orange-300/30 bg-orange-400/15 p-3 text-orange-200"><Sparkles className="h-6 w-6" /></span>
           <div><p className="text-[10px] font-black uppercase tracking-[.2em] text-orange-300">AEC · VISUAL EFFECTS STUDIO</p><h3 className="text-lg font-black">{bn ? 'Border Animation ও Light Control' : 'Border Animation & Light Control'}</h3></div>
         </div>
-        <p className="mt-3 max-w-3xl text-xs leading-6 text-slate-300">{bn ? 'Homepage এবং Admin-এর CRUD form, table, card ও action-এর border glow, moving light ও hover effect এখান থেকে নিয়ন্ত্রণ করুন। পরিবর্তন Save করার পর সব page-এ একই settings ব্যবহার হবে।' : 'Control border glow, moving light and hover effects across homepage sections and Admin CRUD forms, tables, cards and actions. Save once to apply the same settings throughout the website.'}</p>
+        <p className="mt-3 max-w-3xl text-xs leading-6 text-slate-300">{bn ? 'এখান থেকে Homepage ও Admin CRUD-এর effect on/off, border glow, direction এবং card stagger নিয়ন্ত্রণ করুন। Homepage card-এর light color, brightness, speed ও beam style Website & Slider → Colors & Spotlight থেকে নিয়ন্ত্রণ করুন; এই Studio-র color ও speed Admin CRUD effect-এ প্রয়োগ হবে।' : 'Use this studio for homepage/Admin CRUD effect switches, border glow, sweep direction and card stagger. Control homepage card sweep color, brightness, speed and beam style in Website & Slider → Colors & Spotlight; this studio’s color and speed settings apply to Admin CRUD effects.'}</p>
       </header>
 
       <div className="grid gap-2 sm:grid-cols-2">
