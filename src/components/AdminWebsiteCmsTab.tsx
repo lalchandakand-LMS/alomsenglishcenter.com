@@ -56,6 +56,7 @@ import {
 } from '../utils/lmsLogic';
 import { ImagePickerField } from './ImagePickerField';
 import { AdminCarouselStudio } from './AdminCarouselStudio';
+import { AdminVisualEffectsStudio } from './AdminVisualEffectsStudio';
 import { LegalPagesManager } from './LegalPagesManager';
 import { getSunriseMotionConfig } from '../utils/sunrise';
 import { confirmAction } from '../utils/confirmDialog';
@@ -866,6 +867,18 @@ export function AdminWebsiteCmsTab({
             </div>
           </section>
         </div>
+        <AdminVisualEffectsStudio
+          settings={draft.visualEffects}
+          lang={lang}
+          panelCls={panelCls}
+          subPanelCls={subPanelCls}
+          inputCls={inputCls}
+          mutedText={mutedText}
+          onChange={(patch) => setDraft((prev) => ({
+            ...prev,
+            visualEffects: { ...(prev.visualEffects || {}), ...patch },
+          }))}
+        />
       </div>
     );
   }
