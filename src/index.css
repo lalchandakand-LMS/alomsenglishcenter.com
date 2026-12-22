@@ -2945,16 +2945,9 @@ h4,
     transform: none !important;
     transition: none !important;
   }
-}.aec-home-effects .aec-glass-sweep::after,
-.aec-home-effects .aec-glass-card::after,
-.aec-home-effects .aec-program-card::after,
-.aec-home-effects .aec-course-card::after,
-.aec-home-effects .aec-notice-update-card::after{
-  animation-name: aec-unified-home-card-sweep !important;
-  animation-duration: 6.4s !important;
-  animation-timing-function: linear !important;
-  animation-delay: calc(var(--aec-home-card-index, 0) * .72s) !important;
-}
+}/* Do not globally override homepage card sweep animations here.
+   HomeShowcaseSections owns per-card stagger timing and Admin-controlled
+   speed, brightness, color and style through scoped component variables. */
 @media(max-width:639px) {
 }
 @media(prefers-reduced-motion:reduce) {
