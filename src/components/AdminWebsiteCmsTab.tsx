@@ -2765,7 +2765,6 @@ export function AdminWebsiteCmsTab({
         mutedText={mutedText}
       />
       <AdminSeoSecuritySettings
-        mode="seo_security"
         draft={draft}
         seo={seo}
         sec={sec}
