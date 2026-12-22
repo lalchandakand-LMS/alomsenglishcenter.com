@@ -16,7 +16,8 @@ test('Admin dashboard mounts the extracted employee management panel with branch
 
 test('extracted employee panel preserves create/edit permission and branch validation inputs', async () => {
   const panel = await readFile('src/components/AdminEmployeeManagementPanel.tsx', 'utf8');
-  assert.match(panel, /name=\\"/);
+  assert.match(panel, /Full name/);
+  assert.match(panel, /Email/);
   assert.match(panel, /Select explicit permissions/);
   assert.match(panel, /Assigned branch/);
   assert.match(panel, /Create employee/);
