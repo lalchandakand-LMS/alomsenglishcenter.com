@@ -322,7 +322,7 @@ export function CourseDetailView({
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums">{localized.durationLabel}</span>
               </div>
-              <h1 className="mt-3 text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white text-balance">
+              <h1 className="mt-3 break-words [overflow-wrap:anywhere] text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white text-balance">
                 {localized.title}
               </h1>
               {isStoreProduct && <p className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-bold ${storeOutOfStock ? 'bg-rose-500/15 text-rose-300' : course.stockQuantity! <= (course.lowStockThreshold ?? 5) ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300'}`}>{storeOutOfStock ? (lang === 'bn' ? 'স্টক শেষ' : 'Out of Stock') : (lang === 'bn' ? `মজুত আছে: ${toLocalizedDigits(course.stockQuantity!, lang)}টি` : `In stock: ${course.stockQuantity}`)}</p>}
@@ -589,7 +589,7 @@ export function CourseDetailView({
                     key={moduleTitle}
                     className="bg-white border border-slate-200 rounded-xl overflow-hidden"
                   >
-                    <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-start justify-between gap-2">
                       <h3 className="text-sm font-bold text-slate-900">{moduleTitle}</h3>
                       <span className="text-xs text-slate-500 font-mono tabular-nums">
                         {toLocalizedDigits(items.length, lang)} {UI_COPY[lang].catalog.lessonsUnit}
@@ -601,12 +601,12 @@ export function CourseDetailView({
                         return (
                           <div
                             key={item.id}
-                            className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50/80 transition-colors"
+                            className="px-5 py-3.5 flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors"
                           >
-                            <div className="flex items-center gap-3 min-w-0">
+                            <div className="flex min-w-0 flex-1 items-start gap-3">
                               {getLessonIcon(item.type)}
                               <div className="min-w-0">
-                                <p className="text-sm font-medium text-slate-900 truncate">
+                                <p className="break-words [overflow-wrap:anywhere] text-sm font-medium text-slate-900">
                                   {item.title}
                                 </p>
                                 <p className="text-xs text-slate-500 font-mono tabular-nums">
