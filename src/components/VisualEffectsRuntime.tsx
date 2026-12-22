@@ -67,8 +67,8 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
     [data-aec-ve-home="true"][data-aec-ve-home-cards="true"] .aec-home-effects .aec-notice-update-card::after,
     [data-aec-ve-home="true"][data-aec-ve-home-cards="true"] .aec-home-effects .aec-magic-bento-card::after,
     [data-aec-ve-home="true"][data-aec-ve-home-cards="true"] .aec-home-effects .aec-classroom-feature-card::after {
-      /* Keep each card's own pseudo-element gradient, blur and CMS theme values. */
-      animation-duration: ${speed}ms !important;
+      /* Homepage sweep appearance is owned by Website & Slider > Colors & Spotlight.
+         Keep only the global direction and per-card stagger overrides here. */
       animation-delay: calc(var(--aec-home-card-index, 0) * ${stagger}ms) !important;
       animation-direction: ${direction} !important;
     }

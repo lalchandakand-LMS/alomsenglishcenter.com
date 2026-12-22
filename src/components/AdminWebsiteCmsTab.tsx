@@ -56,6 +56,8 @@ import { ImagePickerField } from './ImagePickerField';
 import { AdminCarouselStudio } from './AdminCarouselStudio';
 import { AdminNavigationMenuBuilder } from './AdminNavigationMenuBuilder';
 import { AdminHeaderPromotionSettings } from './AdminHeaderPromotionSettings';
+import { AdminSeoSecuritySettings } from './AdminSeoSecuritySettings';
+import { AdminFooterSettingsPanel, type AdminFooterSettingsMode } from './AdminFooterSettingsPanel';
 import { AdminVisualEffectsStudio } from './AdminVisualEffectsStudio';
 import { LegalPagesManager } from './LegalPagesManager';
 import { getSunriseMotionConfig } from '../utils/sunrise';
@@ -2763,336 +2765,33 @@ export function AdminWebsiteCmsTab({
         inputCls={inputCls}
         mutedText={mutedText}
       />
-      {cmsTab === 'seo_security' && (
-        <div className="space-y-6 text-xs">
-          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
-            <h3 className="text-base font-extrabold">Logos, Favicon &amp; OpenGraph SEO</h3>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <ImagePickerField
-                label="Site Logo Image"
-                value={seo.logoUrl}
-                onChange={(url) => setDraft({ ...draft, logoUrl: url, seoMeta: { ...seo, logoUrl: url } })}
-                isDark={isDark}
-                compactIconMode
-                folder="branding"
-              />
-              <ImagePickerField
-                label="Android App Launcher Icon (Next Release)"
-                value={draft.mobileAppIconUrl || ''}
-                onChange={(url) => setDraft({ ...draft, mobileAppIconUrl: url })}
-                isDark={isDark}
-                compactIconMode
-                folder="branding"
-              />
-              <ImagePickerField
-                label="Favicon / OG Share Card"
-                value={seo.ogImageUrl}
-                onChange={(url) =>
-                  setDraft({ ...draft, seoMeta: { ...seo, ogImageUrl: url, faviconUrl: url } })
-                }
-                isDark={isDark}
-                compactIconMode
-                folder="branding"
-              />
-            </div>
+      <AdminSeoSecuritySettings
+        draft={draft}
+        seo={seo}
+        sec={sec}
+        seoPublicOrigin={seoPublicOrigin}
+        setDraft={setDraft}
+        isDark={isDark}
+        panelCls={panelCls}
+        subPanelCls={subPanelCls}
+        inputCls={inputCls}
+        mutedText={mutedText}
+      />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-semibold mb-1">Website Browser &amp; Social Share Title</label>
-                <input
-                  value={seo.siteTitle}
-                  maxLength={100}
-                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, siteTitle: e.target.value } })}
-                  className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-                />
-                <p className={`mt-1 text-[11px] ${mutedText}`}>Controls the homepage browser title and Facebook, Messenger, WhatsApp and Twitter link-preview title. Save and publish CMS changes to apply.</p>
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">HTTPS Asset CDN Base URL (optional)</label>
-                <input
-                  value={seo.cdnBaseUrl}
-                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, cdnBaseUrl: e.target.value } })}
-                  placeholder="https://cdn.alomsenglishcenter.com"
-                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block font-semibold mb-1">Meta Description</label>
-                <textarea
-                  rows={2}
-                  value={seo.metaDescription}
-                  onChange={(e) =>
-                    setDraft({ ...draft, seoMeta: { ...seo, metaDescription: e.target.value } })
-                  }
-                  className={`w-full p-2.5 rounded-lg border ${inputCls}`}
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Google Analytics 4 ID (G-XXXXXXXX)</label>
-                <input
-                  value={seo.gaMeasurementId}
-                  onChange={(e) =>
-                    setDraft({ ...draft, seoMeta: { ...seo, gaMeasurementId: e.target.value } })
-                  }
-                  placeholder="G-XXXXXXXXXX"
-                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Meta / Facebook Pixel ID</label>
-                <input
-                  value={seo.fbPixelId}
-                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, fbPixelId: e.target.value } })}
-                  placeholder="123456789012345"
-                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Canonical Site URL</label>
-                <input
-                  value={seo.canonicalUrl}
-                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, canonicalUrl: e.target.value } })}
-                  placeholder="https://alomsenglishcenter.com"
-                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Google Tag Manager ID (GTM-XXXXXX)</label>
-                <input
-                  value={seo.gtmContainerId}
-                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, gtmContainerId: e.target.value } })}
-                  placeholder="GTM-XXXXXXX"
-                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Hotjar Site ID</label>
-                <input
-                  value={seo.hotjarSiteId}
-                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, hotjarSiteId: e.target.value } })}
-                  placeholder="1234567"
-                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Cloudflare Web Analytics Beacon Token</label>
-                <input
-                  value={seo.cloudflareBeaconToken}
-                  onChange={(e) =>
-                    setDraft({ ...draft, seoMeta: { ...seo, cloudflareBeaconToken: e.target.value } })
-                  }
-                  placeholder="32-char hex token"
-                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Google Ads Conversion ID</label>
-                <input
-                  value={seo.googleConversionId}
-                  onChange={(e) =>
-                    setDraft({ ...draft, seoMeta: { ...seo, googleConversionId: e.target.value } })
-                  }
-                  placeholder="AW-XXXXXXXXX"
-                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Google Ads Conversion Label</label>
-                <input
-                  value={seo.googleConversionLabel}
-                  onChange={(e) =>
-                    setDraft({ ...draft, seoMeta: { ...seo, googleConversionLabel: e.target.value } })
-                  }
-                  placeholder="ConversionLabel"
-                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Mixpanel Project Token</label>
-                <input
-                  value={seo.mixpanelToken}
-                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, mixpanelToken: e.target.value } })}
-                  placeholder="Mixpanel token"
-                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Schema.org Organization Phone</label>
-                <input
-                  value={seo.schemaOrgPhone}
-                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, schemaOrgPhone: e.target.value } })}
-                  placeholder="Enter the verified organization phone"
-                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block font-semibold mb-1">Schema.org Head Office Address</label>
-                <input
-                  value={seo.schemaOrgAddress}
-                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, schemaOrgAddress: e.target.value } })}
-                  placeholder="Enter the verified head office address"
-                  className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-                />
-              </div>
-              <div className="sm:col-span-2 rounded-xl border border-blue-400/20 bg-blue-500/5 p-4 space-y-2">
-                <h4 className="font-extrabold text-sm">Google Search Console Verification</h4>
-                <p className={`text-[11px] ${mutedText}`}>In Google Search Console choose HTML tag verification, then paste only the content value from the tag here. Save and publish the website settings before clicking Verify in Google Search Console.</p>
-                <div className={`rounded-lg border border-white/10 p-3 text-[11px] ${mutedText}`}><p className="font-bold text-slate-200">Your public indexing endpoints</p><p className="mt-1">Sitemap: <a className="text-orange-300 underline" href="/sitemap.xml" target="_blank" rel="noreferrer">/sitemap.xml</a> · Crawler rules: <a className="text-orange-300 underline" href="/robots.txt" target="_blank" rel="noreferrer">/robots.txt</a></p><p className="mt-1">After publishing this verification value, open Google Search Console, complete ownership verification, then submit <span className="font-mono">sitemap.xml</span> under Sitemaps. These links are generated by this LMS; no WordPress plugin is required.</p></div>
-                <label className="block"><span className="block font-semibold mb-1">HTML tag verification content</span><input value={seo.googleSearchConsoleVerification || ''} onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, googleSearchConsoleVerification: e.target.value } })} placeholder="Paste the content value only" className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} /></label>
-              </div>
-              <div className="sm:col-span-2 rounded-xl border border-orange-400/20 bg-orange-500/5 p-4 space-y-3">
-                <div>
-                  <h4 className="font-extrabold text-sm">Google Business Profile &amp; Local SEO</h4>
-                  <p className={`mt-1 text-[11px] ${mutedText}`}>Use the exact public details shown on your verified Google Business Profile. These fields add organization and location information to the website's structured data; they do not create or verify a Google listing.</p>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className="block"><span className="block font-semibold mb-1">Google Business Profile URL</span><input value={seo.googleBusinessProfileUrl || ''} onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, googleBusinessProfileUrl: e.target.value } })} placeholder="https://g.page/r/..." className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} /></label>
-                  <label className="block"><span className="block font-semibold mb-1">Google Maps Place URL</span><input value={seo.googleMapsUrl || ''} onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, googleMapsUrl: e.target.value } })} placeholder="https://maps.google.com/..." className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} /></label>
-                  <label className="block"><span className="block font-semibold mb-1">City / Locality</span><input value={seo.schemaOrgAddressLocality || ''} onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, schemaOrgAddressLocality: e.target.value } })} placeholder="Enter verified city or locality" className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} /></label>
-                  <label className="block"><span className="block font-semibold mb-1">Division / Region</span><input value={seo.schemaOrgAddressRegion || ''} onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, schemaOrgAddressRegion: e.target.value } })} placeholder="Enter verified division or region" className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} /></label>
-                  <label className="block"><span className="block font-semibold mb-1">Postal Code</span><input value={seo.schemaOrgPostalCode || ''} onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, schemaOrgPostalCode: e.target.value } })} placeholder="Postal code" className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} /></label>
-                  <label className="block"><span className="block font-semibold mb-1">Country Code</span><input value={seo.schemaOrgAddressCountry || 'BD'} maxLength={2} onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, schemaOrgAddressCountry: e.target.value.toUpperCase() } })} placeholder="BD" className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} /></label>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-search-console-tools">
-            <div>
-              <h3 className="text-base font-extrabold">Google Search Console &amp; Search Engine Tools</h3>
-              <p className={`mt-1 text-[11px] ${mutedText}`}>These tools work with this React/Express website. The sitemap and robots file are generated by the LMS automatically.</p>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-              {[
-                { label: 'Google Search Console', href: 'https://search.google.com/search-console' },
-                { label: 'Google Analytics', href: 'https://analytics.google.com/analytics/web/' },
-                { label: 'Open XML Sitemap', href: seoPublicOrigin + '/sitemap.xml' },
-                { label: 'Open robots.txt', href: seoPublicOrigin + '/robots.txt' },
-              ].map((item) => (
-                <a key={item.label} href={item.href} target="_blank" rel="noopener noreferrer" className={`min-h-11 rounded-xl border border-orange-400/25 px-3 py-3 font-bold text-center hover:border-orange-500 hover:bg-orange-500/5 transition inline-flex items-center justify-center gap-2 ${isDark ? 'text-orange-200' : 'text-orange-700'}`}>
-                  {item.label}<ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                </a>
-              ))}
-            </div>
-            <ol className={`list-decimal pl-5 space-y-2 text-[11px] leading-relaxed ${mutedText}`}>
-              <li>Google Search Console-এ <strong>Domain property</strong> যোগ করে DNS TXT record দিয়ে verify করা সবচেয়ে ভালো। DNS access না থাকলে URL-prefix property বেছে HTML tag verification ব্যবহার করুন।</li>
-              <li>HTML tag-এর শুধু <code>content</code> value উপরের verification field-এ বসিয়ে CMS settings Save করুন; তারপর Search Console-এ Verify চাপুন।</li>
-              <li>Verification হলে Search Console-এর Sitemaps অংশে <code>sitemap.xml</code> submit করুন। Sitemap-এ প্রকাশিত course, category, landing page ও legal page স্বয়ংক্রিয়ভাবে যুক্ত হয়।</li>
-              <li>Google Analytics-এর জন্য উপরের GA4 Measurement ID অথবা Google Tag Manager ID ব্যবহার করুন। দুটো একসঙ্গে দিলে GTM-কে অগ্রাধিকার দেওয়া হয়, যাতে duplicate tracking না হয়।</li>
-            </ol>
-            <p className={`rounded-xl border border-sky-400/20 bg-sky-500/5 p-3 text-[11px] leading-relaxed ${mutedText}`}>Google Site Kit মূলত WordPress plugin; এই React/Express LMS-এ এটি install করার প্রয়োজন নেই। এখানে GA4, Tag Manager এবং Search Console verification সরাসরি built-in। Google Business Profile আলাদাভাবে তৈরি ও verify করতে হবে; website schema একা Google Knowledge Panel নিশ্চিত করে না।</p>
-          </div>
-
-          <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
-            <h3 className="text-base font-extrabold">Admin Access &amp; PIN Enforcement</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer ${subPanelCls}`}>
-                <span className="font-semibold">Require Admin Security PIN for Control Center</span>
-                <input
-                  type="checkbox"
-                  checked={sec.requirePinAndOtp}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      securitySettings: { ...sec, requirePinAndOtp: e.target.checked },
-                    })
-                  }
-                  className="w-4 h-4 accent-orange-500"
-                />
-              </label>
-              <label className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer ${subPanelCls}`}>
-                <span className="font-semibold">Hide Public Admin Link for Non-Admins</span>
-                <input
-                  type="checkbox"
-                  checked={sec.hideAdminNavLink}
-                  onChange={(e) =>
-                    setDraft({
-                      ...draft,
-                      securitySettings: { ...sec, hideAdminNavLink: e.target.checked },
-                    })
-                  }
-                  className="w-4 h-4 accent-orange-500"
-                />
-              </label>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {cmsTab === 'footer_content' && (
-        <div className="space-y-5" data-testid="admin-footer-content-settings">
-          <section className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
-            <div><h3 className="text-base font-extrabold">Footer Content</h3><p className={`mt-1 text-xs ${mutedText}`}>Edit the Bangla and English footer tagline and copyright text. This page only controls footer text.</p></div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {([['footerTaglineBn','Footer Tagline (Bangla)'],['footerTaglineEn','Footer Tagline (English)'],['footerCopyrightBn','Copyright Text (Bangla)'],['footerCopyrightEn','Copyright Text (English)']] as const).map(([key,label]) => <label key={key} className="block space-y-1.5 text-xs font-semibold"><span>{label}</span><input value={sectionCopy[key]} onChange={(event) => setDraft((prev) => ({...prev,sectionCopy:{...prev.sectionCopy,[key]:event.target.value}}))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`}/></label>)}
-            </div>
-            <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings({sectionCopy: {...publishedState.sectionCopy, footerTaglineBn: draft.sectionCopy?.footerTaglineBn, footerTaglineEn: draft.sectionCopy?.footerTaglineEn, footerCopyrightBn: draft.sectionCopy?.footerCopyrightBn, footerCopyrightEn: draft.sectionCopy?.footerCopyrightEn}})} className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-2"><Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Footer Content'}</button></div>
-          </section>
-        </div>
-      )}
-
-      {cmsTab === 'developer_info' && (
-        <div className="space-y-5" data-testid="admin-developer-information-settings">
-          <section className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
-            <div><h3 className="text-base font-extrabold">Developer Information</h3><p className={`mt-1 text-xs ${mutedText}`}>Add an optional developer credit to the public website footer. It stays hidden until enabled and saved.</p></div>
-            <label className={`flex items-center justify-between gap-4 rounded-xl border p-3 ${subPanelCls}`}><span className="text-xs font-semibold">Show developer credit in public footer</span><input type="checkbox" checked={draft.developerInfo?.enabled === true} onChange={(event) => setDraft((prev) => ({...prev,developerInfo:{enabled:event.target.checked,name:prev.developerInfo?.name || '',...prev.developerInfo}}))} className="h-4 w-4 accent-orange-500" /></label>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <label className="space-y-1.5 text-xs font-semibold"><span>Developer / Company Name</span><input maxLength={100} value={draft.developerInfo?.name || ''} onChange={(event) => setDraft((prev) => ({...prev,developerInfo:{enabled:prev.developerInfo?.enabled ?? false,name:event.target.value,role:prev.developerInfo?.role,descriptionBn:prev.developerInfo?.descriptionBn,descriptionEn:prev.developerInfo?.descriptionEn,websiteUrl:prev.developerInfo?.websiteUrl,profileUrl:prev.developerInfo?.profileUrl}}))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} placeholder="Name or company" /></label>
-              <label className="space-y-1.5 text-xs font-semibold"><span>Role / Credit Label</span><input maxLength={100} value={draft.developerInfo?.role || ''} onChange={(event) => setDraft((prev) => ({...prev,developerInfo:{enabled:prev.developerInfo?.enabled ?? false,name:prev.developerInfo?.name || '',role:event.target.value,descriptionBn:prev.developerInfo?.descriptionBn,descriptionEn:prev.developerInfo?.descriptionEn,websiteUrl:prev.developerInfo?.websiteUrl,profileUrl:prev.developerInfo?.profileUrl}}))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} placeholder="Website development" /></label>
-              <label className="space-y-1.5 text-xs font-semibold"><span>Description (Bangla)</span><textarea maxLength={240} rows={2} value={draft.developerInfo?.descriptionBn || ''} onChange={(event) => setDraft((prev) => ({...prev,developerInfo:{enabled:prev.developerInfo?.enabled ?? false,name:prev.developerInfo?.name || '',role:prev.developerInfo?.role,descriptionBn:event.target.value,descriptionEn:prev.developerInfo?.descriptionEn,websiteUrl:prev.developerInfo?.websiteUrl,profileUrl:prev.developerInfo?.profileUrl}}))} className={`w-full rounded-lg border p-3 ${inputCls}`} /></label>
-              <label className="space-y-1.5 text-xs font-semibold"><span>Description (English)</span><textarea maxLength={240} rows={2} value={draft.developerInfo?.descriptionEn || ''} onChange={(event) => setDraft((prev) => ({...prev,developerInfo:{enabled:prev.developerInfo?.enabled ?? false,name:prev.developerInfo?.name || '',role:prev.developerInfo?.role,descriptionBn:prev.developerInfo?.descriptionBn,descriptionEn:event.target.value,websiteUrl:prev.developerInfo?.websiteUrl,profileUrl:prev.developerInfo?.profileUrl}}))} className={`w-full rounded-lg border p-3 ${inputCls}`} /></label>
-              <label className="space-y-1.5 text-xs font-semibold"><span>Website URL</span><input type="url" maxLength={500} value={draft.developerInfo?.websiteUrl || ''} onChange={(event) => setDraft((prev) => ({...prev,developerInfo:{enabled:prev.developerInfo?.enabled ?? false,name:prev.developerInfo?.name || '',role:prev.developerInfo?.role,descriptionBn:prev.developerInfo?.descriptionBn,descriptionEn:prev.developerInfo?.descriptionEn,websiteUrl:event.target.value,profileUrl:prev.developerInfo?.profileUrl}}))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} placeholder="https://..." /></label>
-              <label className="space-y-1.5 text-xs font-semibold"><span>Profile / Portfolio URL</span><input type="url" maxLength={500} value={draft.developerInfo?.profileUrl || ''} onChange={(event) => setDraft((prev) => ({...prev,developerInfo:{enabled:prev.developerInfo?.enabled ?? false,name:prev.developerInfo?.name || '',role:prev.developerInfo?.role,descriptionBn:prev.developerInfo?.descriptionBn,descriptionEn:prev.developerInfo?.descriptionEn,websiteUrl:prev.developerInfo?.websiteUrl,profileUrl:event.target.value}}))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} placeholder="https://..." /></label>
-            </div>
-            <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings({developerInfo:draft.developerInfo})} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-orange-500 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? 'Saving...' : 'Save Developer Information'}</button></div>
-          </section>
-        </div>
-      )}
-
-      {cmsTab === 'footer_contact' && (
-        <div className="space-y-5" data-testid="admin-footer-contact-settings">
-          <section className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
-            <div><h3 className="text-base font-extrabold">Footer Contact Information</h3><p className={`mt-1 text-xs ${mutedText}`}>Manage the phone hotline and support email displayed in the public website footer.</p></div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <label className="block space-y-1.5 text-xs font-semibold"><span>Hotline / Phone</span><input value={draft.hotline || ''} onChange={(event) => setDraft((prev) => ({...prev,hotline:event.target.value}))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} placeholder="+880..." /></label>
-              <label className="block space-y-1.5 text-xs font-semibold"><span>Support Email</span><input type="email" value={draft.supportEmail || ''} onChange={(event) => setDraft((prev) => ({...prev,supportEmail:event.target.value}))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} placeholder="support@example.com" /></label>
-            </div>
-            <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings({hotline:draft.hotline,supportEmail:draft.supportEmail})} className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-2"><Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Contact Information'}</button></div>
-          </section>
-        </div>
-      )}
-
-      {cmsTab === 'footer_social' && (
-        <div className="space-y-5" data-testid="admin-footer-social-settings">
-          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div><h3 className="text-base font-extrabold">Footer Social Links</h3><p className={`text-xs mt-1 ${mutedText}`}>Add, edit, reorder and show or hide each official social profile independently.</p></div>
-              <button type="button" onClick={() => setDraft((prev) => ({ ...prev, socialLinks: [...(prev.socialLinks || []), { id: `social-${Date.now()}`, platform: 'facebook', label: 'Facebook', url: '', active: true }] }))} className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-2"><Plus className="w-4 h-4" /> Add Social Link</button>
-            </div>
-            {(draft.socialLinks || []).length === 0 && <p className={`text-xs ${mutedText}`}>No social profiles added. Use “Add Social Link” to add your official pages.</p>}
-            <div className="space-y-3">
-              {(draft.socialLinks || []).map((link, index) => (
-                <div key={link.id} className={`grid grid-cols-1 md:grid-cols-[150px_1fr_2fr_auto_auto_auto] gap-3 items-end rounded-xl border p-3 ${subPanelCls}`}>
-                  <label className="block text-xs font-semibold space-y-1"><span>Platform</span><select value={link.platform} onChange={(e) => {
-                    const platform = e.target.value as NonNullable<SiteSettings['socialLinks']>[number]['platform'];
-                    const label = ({ facebook: 'Facebook', youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok', whatsapp: 'WhatsApp', linkedin: 'LinkedIn', telegram: 'Telegram', x: 'X', threads: 'Threads', pinterest: 'Pinterest', vimeo: 'Vimeo', website: 'Website' } as const)[platform];
-                    setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).map((item) => item.id === link.id ? { ...item, platform, label } : item) }));
-                  }} className={`w-full h-10 rounded-lg border px-2 ${inputCls}`}><option value="facebook">Facebook</option><option value="youtube">YouTube</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="whatsapp">WhatsApp</option><option value="linkedin">LinkedIn</option><option value="telegram">Telegram</option><option value="x">X / Twitter</option><option value="threads">Threads</option><option value="pinterest">Pinterest</option><option value="vimeo">Vimeo</option><option value="website">Website</option></select></label>
-                  <label className="block text-xs font-semibold space-y-1"><span>Display Name</span><input value={link.label} onChange={(e) => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).map((item) => item.id === link.id ? { ...item, label: e.target.value } : item) }))} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`} placeholder="Facebook" /></label>
-                  <label className="block text-xs font-semibold space-y-1"><span>Profile URL</span><input type="url" value={link.url} onChange={(e) => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).map((item) => item.id === link.id ? { ...item, url: e.target.value } : item) }))} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`} placeholder="https://..." /></label>
-                  <label className="flex items-center justify-center gap-2 text-xs font-semibold h-10 px-2"><input type="checkbox" checked={link.active} onChange={(e) => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).map((item) => item.id === link.id ? { ...item, active: e.target.checked } : item) }))} className="w-4 h-4 accent-emerald-500" /> Show</label>
-                  <div className="flex items-center gap-1">
-                    <button type="button" aria-label={`Move ${link.label} up`} title="Move up" disabled={index === 0} onClick={() => setDraft((prev) => { const items = [...(prev.socialLinks || [])]; [items[index - 1], items[index]] = [items[index], items[index - 1]]; return { ...prev, socialLinks: items }; })} className="h-9 w-8 rounded-lg hover:bg-white/10 disabled:opacity-30"><ArrowUp className="w-4 h-4 mx-auto" /></button>
-                    <button type="button" aria-label={`Move ${link.label} down`} title="Move down" disabled={index === (draft.socialLinks || []).length - 1} onClick={() => setDraft((prev) => { const items = [...(prev.socialLinks || [])]; [items[index], items[index + 1]] = [items[index + 1], items[index]]; return { ...prev, socialLinks: items }; })} className="h-9 w-8 rounded-lg hover:bg-white/10 disabled:opacity-30"><ArrowDown className="w-4 h-4 mx-auto" /></button>
-                  </div>
-                  <button type="button" aria-label={`Remove ${link.label || 'social link'}`} title="Remove link" onClick={() => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).filter((item) => item.id !== link.id) }))} className="h-10 w-10 rounded-lg text-rose-400 hover:bg-rose-500/10 flex items-center justify-center"><Trash2 className="w-4 h-4" /></button>
-                </div>
-              ))}
-            </div>
-            <div className={`rounded-xl border p-3 text-xs ${subPanelCls}`}><p className="font-bold mb-1">Publishing</p><p className={mutedText}>Only active links with a valid http/https address appear in the public footer.</p></div>
-            <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings({socialLinks:draft.socialLinks})} className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-2"><Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Social Links'}</button></div>
-          </div>
-        </div>
+      {(['footer_content', 'developer_info', 'footer_contact', 'footer_social'] as AdminFooterSettingsMode[]).includes(cmsTab as AdminFooterSettingsMode) && (
+        <AdminFooterSettingsPanel
+          mode={cmsTab as AdminFooterSettingsMode}
+          draft={draft}
+          publishedState={publishedState}
+          sectionCopy={sectionCopy}
+          setDraft={setDraft}
+          onSaveSettings={onSaveSettings}
+          saving={saving}
+          panelCls={panelCls}
+          subPanelCls={subPanelCls}
+          inputCls={inputCls}
+          mutedText={mutedText}
+        />
       )}
 
         </div>

@@ -1,4 +1,6 @@
 import test from 'node:test';
+import fs from 'node:fs';
+import path from 'node:path';
 import assert from 'node:assert/strict';
 import { getUpcomingAdminLiveClasses } from '../src/utils/adminDashboardData.js';
 
@@ -34,4 +36,100 @@ test('attendance dashboard course count counts distinct non-empty course IDs', a
     {},
   ]), 2);
   assert.equal(getDistinctAttendanceCourseCount([]), 0);
+});
+
+
+test('course and payment module KPIs never substitute capped overview arrays for server totals', () => {
+  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
+  const courseStart = dashboard.indexOf("if (tab === 'course-dashboard')");
+  const paymentStart = dashboard.indexOf("if (tab === 'payments-dashboard')");
+  const trialStart = dashboard.indexOf("if (tab === 'trial-bookings')");
+  assert.ok(courseStart >= 0 && paymentStart > courseStart && trialStart > paymentStart);
+
+  const courseDashboard = dashboard.slice(courseStart, paymentStart);
+  assert.match(courseDashboard, /value: courseStats\?\.totalCourses \?\? '—'/);
+  assert.match(courseDashboard, /value: courseStats\?\.publishedCount \?\? '—'/);
+  assert.match(courseDashboard, /value: courseStats\?\.draftCount \?\? '—'/);
+  assert.match(courseDashboard, /value: courseStats\?\.trashedCount \?\? '—'/);
+  assert.match(courseDashboard, /value: courseStats\?\.lowStockCount \?\? '—'/);
+  assert.match(courseDashboard, /Inventory statistics are unavailable/);
+  assert.match(courseDashboard, /Enrollment statistics are unavailable/);
+  assert.doesNotMatch(courseDashboard, /value: courseStats\?\.[A-Za-z]+ \?\? courses\./);
+
+  const paymentDashboard = dashboard.slice(paymentStart, trialStart);
+  assert.match(paymentDashboard, /totalPaymentTransactions \?\? '—'/);
+  assert.match(paymentDashboard, /pendingPaymentCount \?\? '—'/);
+  assert.match(paymentDashboard, /verifiedPaymentCount \?\? '—'/);
+  assert.match(paymentDashboard, /verifiedRevenueBdt == null \? '—'/);
+  assert.match(paymentDashboard, /todayRevenue == null \? '—'/);
+  assert.match(paymentDashboard, /rejectedPaymentCount \?\? '—'/);
+  assert.match(paymentDashboard, /paymentGatewayBreakdown = analyticsSummary\?\.paymentGatewayBreakdown \?\? \[\]/);
+  assert.doesNotMatch(paymentDashboard, /payments\.length|verifiedPayments\.reduce|pendingPayments\.reduce|rejectedPayments\.length/);
+});
+
+
+test('marketing, admissions and attendance dashboards use complete server aggregates', () => {
+  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
+  const marketingStart = dashboard.indexOf("if (tab === 'marketing-dashboard')");
+  const admissionsStart = dashboard.indexOf("if (tab === 'admissions-dashboard')");
+  const attendanceStart = dashboard.indexOf("if (tab === 'attendance-dashboard')");
+  const liveStart = dashboard.indexOf("if (tab === 'live-classes-dashboard')");
+  assert.ok(marketingStart >= 0 && admissionsStart > marketingStart && attendanceStart > admissionsStart && liveStart > attendanceStart);
+
+  const marketing = dashboard.slice(marketingStart, admissionsStart);
+  assert.match(marketing, /courseStats\?\.totalCourses \?\? '—'/);
+  assert.match(marketing, /totalAdmissionApplications \?\? '—'/);
+  assert.match(marketing, /admissionDirectory\.map/);
+  assert.match(marketing, /admissionDirectoryLoading/);
+
+  const admissions = dashboard.slice(admissionsStart, attendanceStart);
+  assert.match(admissions, /totalAdmissionApplications \?\? '—'/);
+  assert.match(admissions, /pendingAdmissionApplications \?\? '—'/);
+  assert.match(admissions, /approvedApplications \?\? '—'/);
+  assert.match(admissions, /rejectedApplications \?\? '—'/);
+  assert.match(admissions, /const conversionRate = totalApplications == null \|\| approvedApplications == null/);
+  assert.match(admissions, /admissionDirectory\.map/);
+
+  const attendance = dashboard.slice(attendanceStart, liveStart);
+  assert.match(attendance, /attendanceTotalToday/);
+  assert.match(attendance, /todayTotal \?\? '—'/);
+  assert.match(attendance, /attendanceCourseCountToday \?\? '—'/);
+  assert.match(attendance, /attendanceEligibleTotal == null/);
+  assert.match(attendance, /totalAttendanceRecords \?\? '—'/);
+  assert.doesNotMatch(attendance, /\battendance\.length|todayAttendance\.filter/);
+});
+
+test('admission directory supports a pending-only server-side preview filter', () => {
+  const api = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/apiClient.ts'), 'utf8');
+  const routes = fs.readFileSync(path.resolve(process.cwd(), 'server/routes/admin.ts'), 'utf8');
+  assert.match(api, /status\?: 'pending'/);
+  assert.match(api, /status: filters\.status \|\| ''/);
+  assert.match(routes, /const status = String\(req\.query\.status \|\| ''\)\.trim\(\)\.toLowerCase\(\)/);
+  assert.match(routes, /clauses\.push\('status = \?'\)/);
+  assert.match(routes, /Admission status filter must be pending/);
+});
+
+
+test('Live Classes dashboard never substitutes capped schedule rows for server totals and reports grading feed states', () => {
+  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
+  const liveStart = dashboard.indexOf("if (tab === 'live-classes-dashboard')");
+  const employeeStart = dashboard.indexOf("if (tab === 'employee-dashboard')");
+  assert.ok(liveStart >= 0 && employeeStart > liveStart);
+  const live = dashboard.slice(liveStart, employeeStart);
+  assert.match(live, /todayLiveClassCount \?\? '—'/);
+  assert.doesNotMatch(live, /todayLiveClasses\.length/);
+  assert.match(live, /teachingOverviewStatus\.loading \? '…' : teachingOverviewStatus\.error \? '—' : pendingGradingCount/);
+  assert.match(live, /teachingOverviewStatus\.loading \? '…' : teachingOverviewStatus\.error \? '—' : assignments\.length/);
+  assert.match(live, /Grading queue is unavailable/);
+  assert.match(live, /onClick=\{\(\) => void onReload\(\)\}/);
+
+  const employee = dashboard.slice(employeeStart, dashboard.indexOf("if (tab === 'support')", employeeStart));
+  assert.match(employee, /analyticsSummary\?\.teacherCount \?\? '—'/);
+});
+
+test('Admin teaching overview failures cannot render false zero grading or assignment KPIs', () => {
+  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
+  assert.match(dashboard, /setTeachingOverviewStatus\(\{ loading: true, error: '' \}\)/);
+  assert.match(dashboard, /setTeachingOverviewStatus\(\{ loading: false, error: '' \}\)/);
+  assert.match(dashboard, /setTeachingOverviewStatus\(\{ loading: false, error: error instanceof Error/);
 });
