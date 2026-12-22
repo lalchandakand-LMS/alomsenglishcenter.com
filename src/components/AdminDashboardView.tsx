@@ -872,14 +872,19 @@ export function AdminDashboardView({
         </div>
       </div>}
       {feedback && (
-        <div
-          data-testid="admin-feedback-banner"
-          className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-4 py-3 text-xs font-bold text-emerald-300 flex items-center justify-between"
-        >
-          <span>{feedback}</span>
-          <button type="button" onClick={() => setFeedback(null)} className="underline cursor-pointer">
-            Dismiss
-          </button>
+        <div className="pointer-events-none fixed inset-x-3 top-3 z-[260] flex justify-center sm:inset-x-auto sm:right-5 sm:w-[min(92vw,520px)]">
+          <div
+            data-testid="admin-feedback-toast"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className={`pointer-events-auto flex w-full items-start justify-between gap-4 rounded-2xl border px-4 py-3 text-xs font-bold shadow-2xl backdrop-blur-xl ${isDark ? 'border-cyan-300/30 bg-slate-950/95 text-slate-100 shadow-black/40' : 'border-cyan-700/20 bg-white/95 text-slate-800 shadow-slate-900/15'}`}
+          >
+            <span className="min-w-0 flex-1 leading-relaxed">{feedback}</span>
+            <button type="button" aria-label={lang === 'bn' ? 'বার্তা বন্ধ করুন' : 'Dismiss message'} onClick={() => setFeedback(null)} className={`shrink-0 rounded-lg px-2 py-1 underline underline-offset-2 ${isDark ? 'text-cyan-200 hover:bg-white/10' : 'text-cyan-800 hover:bg-cyan-50'}`}>
+              {lang === 'bn' ? 'বন্ধ করুন' : 'Dismiss'}
+            </button>
+          </div>
         </div>
       )}
 
