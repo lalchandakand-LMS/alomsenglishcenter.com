@@ -7,7 +7,6 @@ import { SEED_SITE_SETTINGS } from '../src/data/seedCatalog';
 
 test('Admin SEO and security settings render branding, search verification and access controls', () => {
   const markup = renderToStaticMarkup(createElement(AdminSeoSecuritySettings, {
-    mode: 'seo_security',
     draft: SEED_SITE_SETTINGS,
     seo: SEED_SITE_SETTINGS.seoMeta!,
     sec: SEED_SITE_SETTINGS.securitySettings!,
