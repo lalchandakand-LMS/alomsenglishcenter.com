@@ -17,7 +17,8 @@ test('visual effects runtime applies Admin-selected colors, speed and light dire
 
   assert.match(markup, /rgba\(18,52,86,/);
   assert.match(markup, /rgba\(171,205,239,/);
-  assert.match(markup, /animation-duration: 5000ms/);
+  assert.match(markup, /aec-ve-form-sweep 5000ms ease-in-out infinite/);
+  assert.match(markup, /aec-ve-table-sweep 5000ms ease-in-out infinite/);
   assert.match(markup, /animation-direction: reverse/);
 });
 
