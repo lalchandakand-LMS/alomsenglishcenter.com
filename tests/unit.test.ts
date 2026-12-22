@@ -740,7 +740,7 @@ test('homepage learning paths use distinct real Unsplash classroom photography b
 
 test('top hero learning cards follow the supplied 3D glass card geometry and 6.4-second sweep', () => {
   const heroSource = fs.readFileSync(path.resolve(process.cwd(), 'src/components/HeroSection.tsx'), 'utf8');
-  const stylesheet = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+  const stylesheet = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8') + fs.readFileSync(path.resolve(process.cwd(), 'src/styles/homepage-interactions.css'), 'utf8');
   assert.match(heroSource, /cards-3d-stage/);
   assert.match(heroSource, /card-frame-active/);
   assert.match(heroSource, /card-frame-muted/);
@@ -756,7 +756,7 @@ test('top hero learning cards follow the supplied 3D glass card geometry and 6.4
 
 
 test('homepage learning cards keep one exact reference source without legacy rim or sweep overrides', () => {
-  const stylesheet = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+  const stylesheet = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8') + fs.readFileSync(path.resolve(process.cwd(), 'src/styles/homepage-interactions.css'), 'utf8');
   const heroSource = fs.readFileSync(path.resolve(process.cwd(), 'src/components/HeroSection.tsx'), 'utf8');
   const finalCardRules = fs.readFileSync(path.resolve(process.cwd(), 'src/styles/homepage-interactions.css'), 'utf8');
   assert.match(finalCardRules, /\.card-frame-active[\s\S]*?padding: 1\.5px 8px 8px 1.5px;[\s\S]*?border-radius: 36px;/);
