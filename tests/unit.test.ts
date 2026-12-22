@@ -84,6 +84,9 @@ test('public navbar menu options do not animate or transition', () => {
   const stylesheet = fs.readFileSync(
     path.resolve(process.cwd(), 'src/index.css'),
     'utf8'
+  ) + fs.readFileSync(
+    path.resolve(process.cwd(), 'src/styles/homepage-interactions.css'),
+    'utf8'
   );
   assert.match(navbarSource, /aec-mobile-nav/);
   assert.match(stylesheet, /\.aec-primary-nav button,[\s\S]*?animation: none !important;[\s\S]*?transition: none !important;/);
@@ -534,6 +537,9 @@ test('site-wide button glow animation runs only while a pointer hovers', () => {
   const stylesheet = fs.readFileSync(
     path.resolve(process.cwd(), 'src/index.css'),
     'utf8'
+  ) + fs.readFileSync(
+    path.resolve(process.cwd(), 'src/styles/homepage-interactions.css'),
+    'utf8'
   );
   const glowBlock = stylesheet.slice(
     stylesheet.indexOf('/* Site-wide Glowing Border Trace buttons'),
@@ -661,6 +667,9 @@ test('homepage learning-card titles wrap safely for long Admin-authored bilingua
   const stylesheet = fs.readFileSync(
     path.resolve(process.cwd(), 'src/index.css'),
     'utf8'
+  ) + fs.readFileSync(
+    path.resolve(process.cwd(), 'src/styles/homepage-interactions.css'),
+    'utf8'
   );
   assert.match(heroSource, /data-testid="hero-category-cards"[\s\S]*?grid-cols-2[\s\S]*?lg:grid-cols-6/);
   assert.match(heroSource, /aec-hero-track-title/);
@@ -731,7 +740,7 @@ test('homepage learning paths use distinct real Unsplash classroom photography b
 
 test('top hero learning cards follow the supplied 3D glass card geometry and 6.4-second sweep', () => {
   const heroSource = fs.readFileSync(path.resolve(process.cwd(), 'src/components/HeroSection.tsx'), 'utf8');
-  const stylesheet = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+  const stylesheet = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8') + fs.readFileSync(path.resolve(process.cwd(), 'src/styles/homepage-interactions.css'), 'utf8');
   assert.match(heroSource, /cards-3d-stage/);
   assert.match(heroSource, /card-frame-active/);
   assert.match(heroSource, /card-frame-muted/);
@@ -747,9 +756,9 @@ test('top hero learning cards follow the supplied 3D glass card geometry and 6.4
 
 
 test('homepage learning cards keep one exact reference source without legacy rim or sweep overrides', () => {
-  const stylesheet = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+  const stylesheet = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8') + fs.readFileSync(path.resolve(process.cwd(), 'src/styles/homepage-interactions.css'), 'utf8');
   const heroSource = fs.readFileSync(path.resolve(process.cwd(), 'src/components/HeroSection.tsx'), 'utf8');
-  const finalCardRules = stylesheet.slice(stylesheet.lastIndexOf('/* Exact homepage learning-card reference — one authoritative rule set. */'));
+  const finalCardRules = fs.readFileSync(path.resolve(process.cwd(), 'src/styles/homepage-interactions.css'), 'utf8');
   assert.match(finalCardRules, /\.card-frame-active[\s\S]*?padding: 1\.5px 8px 8px 1.5px;[\s\S]*?border-radius: 36px;/);
   assert.match(finalCardRules, /\.card-frame-muted[\s\S]*?padding:1\.5px 6\.5px 6\.5px 1\.5px;[\s\S]*?border-radius:36px;/);
   assert.match(finalCardRules, /backdrop-filter:blur\(18px\) saturate\(180%\)/);
