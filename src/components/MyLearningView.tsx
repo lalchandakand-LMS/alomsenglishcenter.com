@@ -296,7 +296,7 @@ function StudentTabContent({
                     className={`rounded-xl p-4 flex items-center justify-between gap-3 ${subPanelCls}`}
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-bold truncate">{course.title}</p>
+                      <p className="break-words [overflow-wrap:anywhere] text-sm font-bold">{course.title}</p>
                       <p className={`text-xs ${mutedText}`}>
                         {enr.status.toUpperCase()} · {enr.progressPercent}% Complete
                       </p>
