@@ -6,6 +6,14 @@ import { requireAdminPin } from '../middleware/adminPin.js';
 
 export const supportRouter = Router();
 export const supportAdminRouter = Router();
+function pageParams(req: { query: Record<string, unknown> }) {
+ const p=Number(req.query.page??1), l=Number(req.query.limit??20);
+ const page=Number.isFinite(p)?Math.max(1,Math.floor(p)):1;
+ const limit=Number.isFinite(l)?Math.min(50,Math.max(1,Math.floor(l))):20;
+ return {page,limit,offset:(page-1)*limit};
+}
+const pageMeta=(total:number,page:number,limit:number)=>({page,limit,total,totalPages:Math.max(1,Math.ceil(total/limit))});
+
 const statuses = new Set(['open','in_progress','waiting_student','resolved','closed']);
 const categories = new Set(['general','course','payment','technical','admission','account']);
 
@@ -37,11 +45,8 @@ async function addMessage(ticketId:string, uid:string, role:'student'|'employee'
   });
 }
 supportRouter.get('/support/tickets',requireRole('student'),async(req:AuthenticatedRequest,res)=>{
-  try {
-    const rows=await getDb().all<Record<string,unknown>>('SELECT t.*,u.display_name AS student_name FROM support_tickets t INNER JOIN users u ON u.uid=t.student_uid WHERE t.student_uid=? ORDER BY t.updated_at DESC LIMIT 100',[req.user!.uid]);
-    res.setHeader('Cache-Control','no-store');
-    res.json({tickets:await Promise.all(rows.map(async r=>mapTicket(r,await messages(String(r.id)))))});
-  } catch { res.status(500).json({error:'Unable to load your support tickets.'}); }
+ try{const {page,limit,offset}=pageParams(req);const totalRow=await getDb().get<{total:number}>('SELECT COUNT(*) AS total FROM support_tickets WHERE student_uid=?',[req.user!.uid]);const total=Number(totalRow?.total||0);const rows=await getDb().all<Record<string,unknown>>('SELECT t.*,u.display_name AS student_name FROM support_tickets t INNER JOIN users u ON u.uid=t.student_uid WHERE t.student_uid=? ORDER BY t.updated_at DESC LIMIT ? OFFSET ?',[req.user!.uid,limit,offset]);res.setHeader('Cache-Control','no-store');res.json({tickets:await Promise.all(rows.map(async r=>mapTicket(r,await messages(String(r.id))))),pagination:pageMeta(total,page,limit)});}
+ catch{res.status(500).json({error:'Unable to load your support tickets.'});}
 });
 supportRouter.post('/support/tickets',requireRole('student'),async(req:AuthenticatedRequest,res)=>{
   const b=(req.body||{}) as Record<string,unknown>, subject=typeof b.subject==='string'?b.subject.trim():'', body=typeof b.message==='string'?b.message.trim():'';
@@ -67,12 +72,8 @@ supportRouter.post('/support/tickets/:ticketId/messages',requireRole('student'),
 });
 
 supportRouter.get('/employee/support/tickets',requireRole('employee'),requireSupportPermission,async(req:AuthenticatedRequest,res)=>{
-  try{
-    const branchId=String(req.user?.branchId||'');
-    if(!await getDb().get('SELECT id FROM branches WHERE id=? AND active=1',[branchId])){res.status(403).json({error:'Employee branch scope is missing or inactive.'});return;}
-    const rows=await getDb().all<Record<string,unknown>>(`SELECT t.*,u.display_name AS student_name FROM support_tickets t INNER JOIN users u ON u.uid=t.student_uid WHERE t.branch_id=? AND (t.assigned_employee_uid=? OR t.assigned_employee_uid IS NULL) ORDER BY CASE WHEN t.priority='urgent' THEN 0 ELSE 1 END,t.updated_at DESC LIMIT 100`,[branchId,req.user!.uid]);
-    res.setHeader('Cache-Control','no-store');res.json({tickets:await Promise.all(rows.map(async r=>mapTicket(r,await messages(String(r.id)))))});
-  }catch{res.status(500).json({error:'Unable to load branch support tickets.'});}
+ try{const branchId=String(req.user?.branchId||'');if(!await getDb().get('SELECT id FROM branches WHERE id=? AND active=1',[branchId])){res.status(403).json({error:'Employee branch scope is missing or inactive.'});return;}const {page,limit,offset}=pageParams(req);const where='branch_id=? AND (assigned_employee_uid=? OR assigned_employee_uid IS NULL)';const params=[branchId,req.user!.uid];const totalRow=await getDb().get<{total:number}>(`SELECT COUNT(*) AS total FROM support_tickets WHERE ${where}`,params);const total=Number(totalRow?.total||0);const rows=await getDb().all<Record<string,unknown>>(`SELECT t.*,u.display_name AS student_name FROM support_tickets t INNER JOIN users u ON u.uid=t.student_uid WHERE ${where} ORDER BY CASE WHEN t.priority='urgent' THEN 0 ELSE 1 END,t.updated_at DESC LIMIT ? OFFSET ?`,[...params,limit,offset]);res.setHeader('Cache-Control','no-store');res.json({tickets:await Promise.all(rows.map(async r=>mapTicket(r,await messages(String(r.id))))),pagination:pageMeta(total,page,limit)});}
+ catch{res.status(500).json({error:'Unable to load branch support tickets.'});}
 });
 supportRouter.patch('/employee/support/tickets/:ticketId',requireRole('employee'),requireSupportPermission,async(req:AuthenticatedRequest,res)=>{
   const status=typeof req.body?.status==='string'&&statuses.has(req.body.status)?req.body.status:'in_progress',now=new Date().toISOString(),branch=String(req.user?.branchId||'');
@@ -96,10 +97,9 @@ supportRouter.post('/employee/support/tickets/:ticketId/messages',requireRole('e
 });
 
 supportAdminRouter.use(requireRole('admin'),requireAdminPin);
-supportAdminRouter.get('/tickets',async(_req:AuthenticatedRequest,res)=>{
-  try{const rows=await getDb().all<Record<string,unknown>>('SELECT t.*,u.display_name AS student_name FROM support_tickets t INNER JOIN users u ON u.uid=t.student_uid ORDER BY t.updated_at DESC LIMIT 300');
-    res.setHeader('Cache-Control','no-store');res.json({tickets:await Promise.all(rows.map(async r=>mapTicket(r,await messages(String(r.id)))))});
-  }catch{res.status(500).json({error:'Unable to load support ticket queue.'});}
+supportAdminRouter.get('/tickets',async(req:AuthenticatedRequest,res)=>{
+ try{const {page,limit,offset}=pageParams(req);const totalRow=await getDb().get<{total:number}>('SELECT COUNT(*) AS total FROM support_tickets');const total=Number(totalRow?.total||0);const rows=await getDb().all<Record<string,unknown>>('SELECT t.*,u.display_name AS student_name FROM support_tickets t INNER JOIN users u ON u.uid=t.student_uid ORDER BY t.updated_at DESC LIMIT ? OFFSET ?',[limit,offset]);res.setHeader('Cache-Control','no-store');res.json({tickets:await Promise.all(rows.map(async r=>mapTicket(r,await messages(String(r.id))))),pagination:pageMeta(total,page,limit)});}
+ catch{res.status(500).json({error:'Unable to load support ticket queue.'});}
 });
 supportAdminRouter.patch('/tickets/:ticketId',async(req:AuthenticatedRequest,res)=>{
   const b=(req.body||{}) as Record<string,unknown>,status=typeof b.status==='string'&&statuses.has(b.status)?b.status:'';
