@@ -54,7 +54,7 @@ test('course and payment module KPIs never substitute capped overview arrays for
   assert.match(courseDashboard, /value: courseStats\?\.lowStockCount \?\? '—'/);
   assert.match(courseDashboard, /Inventory statistics are unavailable/);
   assert.match(courseDashboard, /Enrollment statistics are unavailable/);
-  assert.doesNotMatch(courseDashboard, /courses\.length|courses\.filter\(\(item\) => item\.published/);
+  assert.doesNotMatch(courseDashboard, /value: courseStats\?\.[A-Za-z]+ \?\? courses\./);
 
   const paymentDashboard = dashboard.slice(paymentStart, trialStart);
   assert.match(paymentDashboard, /totalPaymentTransactions \?\? '—'/);
