@@ -1168,6 +1168,7 @@ function AdminOperationsPanels({
 }) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const [marketingSnapshot, setMarketingSnapshot] = useState({ campaignCount: 0, activeCouponCount: 0, todayVisitors: 0, trialBookingCount: 0, loading: false, error: '' });
+  const [marketingRetryKey, setMarketingRetryKey] = useState(0);
   const [trialBookings, setTrialBookings] = useState<AdminTrialBooking[]>([]);
   const [trialDirectoryPage, setTrialDirectoryPage] = useState(1);
   const [trialDirectorySearch, setTrialDirectorySearch] = useState('');
@@ -1229,7 +1230,7 @@ function AdminOperationsPanels({
       setMarketingSnapshot((current) => ({ ...current, loading: false, error: error instanceof Error ? error.message : 'Unable to load marketing summary.' }));
     });
     return () => { active = false; };
-  }, [adminApi, tab]);
+  }, [adminApi, marketingRetryKey, tab]);
   useEffect(() => {
     if (tab !== 'trial-bookings') return;
     let active = true;
@@ -2924,6 +2925,7 @@ function AdminOperationsPanels({
         { label: lang === 'bn' ? 'ভর্তি আবেদন' : 'Admission enquiries', onClick: () => onSelectTab('enrollments') },
       ]}
       >
+        {marketingSnapshot.error && <section role="alert" className="rounded-2xl border border-rose-400/25 bg-rose-500/5 p-4 text-xs text-rose-500"><div className="flex flex-wrap items-center justify-between gap-2"><span>{marketingSnapshot.error}</span><button type="button" onClick={() => setMarketingRetryKey((key) => key + 1)} className="rounded-lg border border-rose-400/30 px-3 py-1.5 font-bold">{lang === 'bn' ? 'আবার চেষ্টা' : 'Retry'}</button></div></section>}
         <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang === 'bn' ? 'সাম্প্রতিক লিড / ভর্তি আবেদন' : 'Recent leads & enquiries'}</h3>{admissionApplications.slice(0,5).map((item)=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.applicantName}</p><p className={`text-[10px] ${mutedText}`}>{item.phone}</p></div><span className="rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-600">{item.status}</span></div>)}{admissionApplications.length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang === 'bn' ? 'এখনো কোনো লিড নেই।' : 'No leads recorded yet.'}</p>}</section>
         <section className={`rounded-2xl border p-4 ${panelCls}`}>
           <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-black">{lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free trial bookings'}</h3><div className="flex items-center gap-2"><span className={`text-[10px] ${mutedText}`}>{marketingSnapshot.trialBookingCount} {lang === 'bn' ? 'টি মোট' : 'total'}</span><button type="button" onClick={() => onSelectTab('trial-bookings')} className="text-[10px] font-bold text-orange-500">{lang === 'bn' ? 'সব দেখুন' : 'View all'}</button></div></div>
