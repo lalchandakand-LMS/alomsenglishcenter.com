@@ -68,7 +68,7 @@ test('Finance dashboard uses server-wide enrollment aggregates instead of the bo
 
 test('Admin fraud-risk lookup keeps the newest registration signal for each email', () => {
   const adminRoutes = fs.readFileSync(
-    path.resolve(process.cwd(), 'server/routes/admin.ts'),
+    path.resolve(process.cwd(), 'server/routes/adminUserDirectoryRoutes.ts'),
     'utf8'
   );
   assert.match(adminRoutes, /ORDER BY created_at DESC LIMIT 2000/);
