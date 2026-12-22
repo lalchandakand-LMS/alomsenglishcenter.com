@@ -95,7 +95,6 @@ import {
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
 import { getDhakaDateKey } from '../utils/dhakaDate';
 import { getUpcomingAdminLiveClasses } from '../utils/adminDashboardData';
-import { getDistinctAttendanceCourseCount } from '../utils/attendanceDashboardData';
 import { getAdminEmployeeRoleCounts } from '../utils/adminEmployeeDashboard';
 import { AdminVisitorAnalyticsPanel } from './AdminVisitorAnalyticsPanel';
 import { downloadPaymentReceipt, getPaymentReceiptBranding, printPaymentReceipt } from '../utils/paymentReceipt';
@@ -1303,6 +1302,7 @@ function AdminOperationsPanels({
     let active = true;
     setAdmissionDirectoryLoading(true);
     setAdmissionDirectoryError(null);
+    setAdmissionDirectory([]);
     void adminApi.getAdminAdmissionApplications({
       page: requestedPage,
       limit: isDirectoryTab ? 25 : 5,
