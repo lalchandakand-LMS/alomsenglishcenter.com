@@ -126,11 +126,15 @@ test('homepage sweep runtime preserves the dedicated Theme Settings color, brigh
       direction: 'rtl',
     },
   }));
-  const rule = markup.match(/\\[data-aec-ve-home="true"\\]\\[data-aec-ve-home-cards="true"\\][\\s\\S]*?\\.aec-home-effects \\.aec-classroom-feature-card::after\\s*\\{([^}]*)\\}/)?.[1] || '';
-  assert.ok(rule, 'homepage card runtime rule should exist');
+  const selector = '[data-aec-ve-home="true"][data-aec-ve-home-cards="true"] .aec-home-effects .aec-classroom-feature-card::after';
+  const selectorIndex = markup.indexOf(selector);
+  const ruleStart = markup.indexOf('{', selectorIndex);
+  const ruleEnd = markup.indexOf('}', ruleStart);
+  assert.ok(selectorIndex >= 0 && ruleStart > selectorIndex && ruleEnd > ruleStart, 'homepage card runtime rule should exist');
+  const rule = markup.slice(ruleStart + 1, ruleEnd);
   assert.doesNotMatch(rule, /background:/);
   assert.doesNotMatch(rule, /animation-duration:/);
   assert.doesNotMatch(rule, /filter:/);
-  assert.match(rule, /animation-delay: calc\\(var\\(--aec-home-card-index, 0\\) \\* 840ms\\)/);
-  assert.match(rule, /animation-direction: reverse/);
+  assert.match(rule, /animation-delay:\\s*calc\\(var\\(--aec-home-card-index,\\s*0\\)\\s*\\*\\s*840ms\\)/);
+  assert.match(rule, /animation-direction:\\s*reverse/);
 });
