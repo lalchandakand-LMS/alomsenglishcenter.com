@@ -15,11 +15,11 @@ test('Admin employee dashboard includes every job title, not only the first four
   ]);
 
   assert.deepEqual(roles, [
+    { role: 'Other', count: 2 },
     { role: 'Teacher', count: 2 },
     { role: 'Accountant', count: 1 },
     { role: 'Branch Manager', count: 1 },
     { role: 'Marketing Officer', count: 1 },
-    { role: 'Other', count: 2 },
     { role: 'Receptionist', count: 1 },
   ]);
   assert.equal(roles.reduce((total, item) => total + item.count, 0), 8);
