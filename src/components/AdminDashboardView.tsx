@@ -241,6 +241,7 @@ export function AdminDashboardView({
   const [exams, setExams] = useState<Exam[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [assignmentSubmissions, setAssignmentSubmissions] = useState<AssignmentSubmission[]>([]);
+  const [teachingOverviewStatus, setTeachingOverviewStatus] = useState({ loading: false, error: '' });
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [admissionApplications, setAdmissionApplications] = useState<AdmissionApplication[]>([]);
@@ -322,6 +323,7 @@ export function AdminDashboardView({
       return;
     }
     setLoading(true);
+    setTeachingOverviewStatus({ loading: true, error: '' });
     try {
       const todayInDhaka = getDhakaDateKey();
       const ov = await adminApi.getAdminOverview(todayInDhaka);
@@ -342,9 +344,11 @@ export function AdminDashboardView({
         const teachingOverview = await adminApi.getTeacherOverview();
         setAssignments(teachingOverview.assignments);
         setAssignmentSubmissions(teachingOverview.submissions);
-      } catch {
+        setTeachingOverviewStatus({ loading: false, error: '' });
+      } catch (error) {
         setAssignments([]);
         setAssignmentSubmissions([]);
+        setTeachingOverviewStatus({ loading: false, error: error instanceof Error ? error.message : 'Unable to load assignment and grading data.' });
         setFeedback('Admin records loaded, but assignment data could not be refreshed. Use Refresh to try again.');
       }
       const adminExams = await adminApi.getAdminExams();
@@ -364,6 +368,7 @@ export function AdminDashboardView({
       setGuardianReports(ov.guardianReports);
       setCmsDraft(ov.settings);
     } catch (err) {
+      setTeachingOverviewStatus({ loading: false, error: err instanceof Error ? err.message : 'Unable to load Admin overview.' });
       if (err instanceof ApiError && (err.pinRequired || err.status === 403)) {
         setPinRequired(true);
       } else {
@@ -743,6 +748,7 @@ export function AdminDashboardView({
           exams={exams}
           assignments={assignments}
           assignmentSubmissions={assignmentSubmissions}
+          teachingOverviewStatus={teachingOverviewStatus}
           attendance={attendance}
           payments={payments}
           paymentGateways={cmsDraft.paymentGateways || []}
@@ -788,6 +794,7 @@ function AdminOperationsPanels({
   exams,
   assignments,
   assignmentSubmissions,
+  teachingOverviewStatus,
   attendance,
   payments,
   paymentGateways,
@@ -822,6 +829,7 @@ function AdminOperationsPanels({
   exams: Exam[];
   assignments: Assignment[];
   assignmentSubmissions: AssignmentSubmission[];
+  teachingOverviewStatus: { loading: boolean; error: string };
   attendance: AttendanceRecord[];
   payments: PaymentTransaction[];
   paymentGateways: PaymentGatewayOption[];
@@ -2692,8 +2700,6 @@ function AdminOperationsPanels({
       </AdminModuleDashboard>;
   }
   if (tab === 'live-classes-dashboard') {
-    const todayKey = getDhakaDateKey();
-    const todayLiveClasses = liveClasses.filter((item) => item.active && item.scheduledIso && getDhakaDateKey(new Date(item.scheduledIso)) === todayKey);
     const upcomingLiveClasses = getUpcomingAdminLiveClasses(liveClasses, Date.now(), 5);
     const pendingGradingCount = assignmentSubmissions.filter((item) => item.status === 'submitted').length;
     const upcomingExamCount = exams.filter((item) => item.active).length;
@@ -2703,10 +2709,10 @@ function AdminOperationsPanels({
       title={lang === 'bn' ? 'লাইভ ক্লাস ও পরীক্ষা ড্যাশবোর্ড' : 'Live Classes & Exams Dashboard'}
       description={lang === 'bn' ? 'লাইভ ক্লাস, পরীক্ষা, অ্যাসাইনমেন্ট ও উপস্থিতির কাজ এক জায়গা থেকে পর্যবেক্ষণ করুন।' : 'Monitor live classes, exams, assignments and attendance from one focused workspace.'}
       stats={[
-        { label: lang === 'bn' ? 'আজকের লাইভ ক্লাস' : "Today's live classes", value: analyticsSummary?.todayLiveClassCount ?? todayLiveClasses.length, detail: lang === 'bn' ? 'সার্ভারের আজকের পূর্ণ গণনা' : 'Complete server count for today' },
-        { label: lang === 'bn' ? 'গ্রেডিং অপেক্ষমাণ' : 'Pending grading', value: pendingGradingCount, detail: lang === 'bn' ? 'জমা পড়েছে, মূল্যায়ন হয়নি' : 'Submitted work awaiting review' },
+        { label: lang === 'bn' ? 'আজকের লাইভ ক্লাস' : "Today's live classes", value: analyticsSummary?.todayLiveClassCount ?? '—', detail: lang === 'bn' ? 'সার্ভারের আজকের পূর্ণ গণনা' : 'Complete server count for today' },
+        { label: lang === 'bn' ? 'গ্রেডিং অপেক্ষমাণ' : 'Pending grading', value: teachingOverviewStatus.loading ? '…' : teachingOverviewStatus.error ? '—' : pendingGradingCount, detail: lang === 'bn' ? 'জমা পড়েছে, মূল্যায়ন হয়নি' : 'Submitted work awaiting review' },
         { label: lang === 'bn' ? 'সক্রিয় পরীক্ষা' : 'Active exams', value: upcomingExamCount, detail: lang === 'bn' ? 'সক্রিয় পরীক্ষার সংখ্যা' : 'Active exams available' },
-        { label: lang === 'bn' ? 'মোট অ্যাসাইনমেন্ট' : 'Assignments', value: assignments.length, detail: lang === 'bn' ? 'শিক্ষার্থীদের কাজ' : 'Student coursework' },
+        { label: lang === 'bn' ? 'মোট অ্যাসাইনমেন্ট' : 'Assignments', value: teachingOverviewStatus.loading ? '…' : teachingOverviewStatus.error ? '—' : assignments.length, detail: lang === 'bn' ? 'শিক্ষার্থীদের কাজ' : 'Student coursework' },
       ]}
       actions={[
         { label: lang === 'bn' ? 'লাইভ ক্লাস পরিচালনা' : 'Manage live classes', onClick: () => onSelectTab('live-classes') },
@@ -2717,7 +2723,7 @@ function AdminOperationsPanels({
       ]}
       >
         <section className={`rounded-2xl border p-4 ${panelCls}`}><div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-black">{lang==='bn'?'আসন্ন লাইভ ক্লাস':'Upcoming live classes'}</h3><button type="button" onClick={()=>onSelectTab('live-classes')} className="text-xs font-bold text-orange-500">{lang==='bn'?'সব দেখুন':'View all'} →</button></div>{upcomingLiveClasses.map(item=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.title}</p><p className={`text-[10px] ${mutedText}`}>{item.scheduledAtLabel} · {item.instructorName}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${item.active ? 'bg-emerald-500/10 text-emerald-600' : 'bg-slate-500/10 text-slate-500'}`}>{item.active ? (lang==='bn'?'সক্রিয়':'Active') : (lang==='bn'?'বিরতিতে':'Paused')}</span></div>)}{upcomingLiveClasses.length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'এখনো কোনো আসন্ন লাইভ ক্লাস নির্ধারিত নেই।':'No upcoming live classes scheduled.'}</p>}</section>
-        <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang==='bn'?'গ্রেডিং অপেক্ষমাণ':'Pending grading'}</h3>{assignmentSubmissions.filter(item=>item.status==='submitted').slice(0,5).map(item=><div key={item.id} className="border-b border-slate-500/10 py-2 last:border-0"><p className="text-xs font-bold">{item.studentName || item.studentEmail || 'Student'}</p><p className={`text-[10px] ${mutedText}`}>{item.assignmentTitle || item.assignmentId}</p></div>)}{assignmentSubmissions.filter(item=>item.status==='submitted').length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'গ্রেডিংয়ের অপেক্ষায় কাজ নেই।':'No submissions awaiting grading.'}</p>}</section>
+        <section className={`rounded-2xl border p-4 ${panelCls}`}><div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-black">{lang==='bn'?'গ্রেডিং অপেক্ষমাণ':'Pending grading'}</h3>{teachingOverviewStatus.error && <button type="button" onClick={() => void onReload()} className="rounded-lg border border-orange-400/30 px-2.5 py-1.5 text-[10px] font-bold text-orange-600">{lang==='bn'?'আবার চেষ্টা':'Retry'}</button>}</div>{teachingOverviewStatus.loading ? <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'গ্রেডিং তালিকা লোড হচ্ছে…':'Loading grading queue…'}</p> : teachingOverviewStatus.error ? <p role="alert" className="py-4 text-xs text-rose-500">{lang==='bn'?'গ্রেডিং তালিকা পাওয়া যায়নি। আবার চেষ্টা করুন।':'Grading queue is unavailable. Retry to refresh.'}</p> : <>{assignmentSubmissions.filter(item=>item.status==='submitted').slice(0,5).map(item=><div key={item.id} className="border-b border-slate-500/10 py-2 last:border-0"><p className="text-xs font-bold">{item.studentName || item.studentEmail || 'Student'}</p><p className={`text-[10px] ${mutedText}`}>{item.assignmentTitle || item.assignmentId}</p></div>)}{pendingGradingCount===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'গ্রেডিংয়ের অপেক্ষায় কাজ নেই।':'No submissions awaiting grading.'}</p>}</>}</section>
       </AdminModuleDashboard>;
   }
   if (tab === 'employee-dashboard') {
@@ -2727,7 +2733,7 @@ function AdminOperationsPanels({
       title={lang === 'bn' ? 'কর্মী মডিউল ড্যাশবোর্ড' : 'Employee Module Dashboard'}
       description={lang === 'bn' ? 'একজন Admin-এর অধীনে শিক্ষক, ম্যানেজার, মার্কেটিং অফিসার ও অ্যাকাউন্টেন্টদের অ্যাক্সেস পরিচালনা করুন।' : 'Manage teacher, manager, marketing officer and accountant access under the single Admin account.'}
       stats={[
-        { label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', value: analyticsSummary?.teacherCount ?? '…', detail: lang === 'bn' ? 'সার্ভারের শিক্ষক অ্যাকাউন্ট গণনা' : 'Server-reported teacher account count' },
+        { label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', value: analyticsSummary?.teacherCount ?? '—', detail: lang === 'bn' ? 'সার্ভারের শিক্ষক অ্যাকাউন্ট গণনা' : 'Server-reported teacher account count' },
         { label: lang === 'bn' ? 'কর্মচারী' : 'Employees', value: employeeSnapshot.loading ? '…' : employeeSnapshot.error ? '—' : employeeSnapshot.activeEmployees + employeeSnapshot.inactiveEmployees, detail: employeeSnapshot.error ? (lang === 'bn' ? 'তথ্য লোড হয়নি — নিচে আবার চেষ্টা করুন' : 'Could not load employee records — retry below') : (lang === 'bn' ? 'কর্মী API থেকে সক্রিয় ও নিষ্ক্রিয় অ্যাকাউন্টের যোগফল' : 'Active and inactive accounts from the employee API') },
         { label: lang === 'bn' ? 'শাখা ম্যানেজার' : 'Branch managers', value: employeeSnapshot.loading ? '…' : employeeSnapshot.error ? '—' : employeeSnapshot.branchManagerTotal ?? branchManagerCount ?? '—', detail: employeeSnapshot.error ? (lang === 'bn' ? 'তথ্য লোড হয়নি — আবার চেষ্টা করুন' : 'Could not load — retry') : (lang === 'bn' ? 'সার্ভার থেকে পাওয়া মোট ম্যানেজার' : 'Server-reported branch manager total') },
         { label: lang === 'bn' ? 'ক্যাম্পাস / শাখা' : 'Campuses / branches', value: campuses.length, detail: lang === 'bn' ? 'প্রতিষ্ঠানের শাখা' : 'Institution branches' },
