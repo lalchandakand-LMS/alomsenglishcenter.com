@@ -386,8 +386,17 @@ adminRouter.get('/admission-applications', requireAdminPin, async (req: Authenti
   try {
     const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
     const search = String(req.query.search || '').trim().slice(0, 120);
+    const status = String(req.query.status || '').trim().toLowerCase();
+    if (status && status !== 'pending') {
+      res.status(400).json({ error: 'Admission status filter must be pending when provided.' });
+      return;
+    }
     const clauses: string[] = [];
     const params: Array<string | number> = [];
+    if (status) {
+      clauses.push('status = ?');
+      params.push(status);
+    }
     if (search) {
       const pattern = '%' + search + '%';
       clauses.push('(LOWER(applicant_name) LIKE LOWER(?) OR LOWER(phone) LIKE LOWER(?) OR LOWER(email) LIKE LOWER(?))');
