@@ -217,6 +217,16 @@ adminRouter.get('/users', requireAdminPin, async (req: AuthenticatedRequest, res
   }
 });
 
+function parseAdminDirectoryPage(query: Record<string, unknown>) {
+  const page = Number(query.page || 1);
+  const limit = Number(query.limit || 25);
+  if (!Number.isInteger(page) || page < 1 || page > 100000 ||
+      !Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new Error('Directory page must be positive and page size must be between 1 and 100.');
+  }
+  return { page, limit, offset: (page - 1) * limit };
+}
+
 adminRouter.get('/course-stats', requireAdminPin, async (_req: AuthenticatedRequest, res) => {
   try {
     const db = getDb();
