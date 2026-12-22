@@ -6,7 +6,7 @@ import { Router } from 'express';
 import { ENV } from '../config/env.js';
 import { getDb } from '../db/adapter.js';
 import { requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
-import { requireAdminPin } from './admin.js';
+import { requireAdminPin } from '../middleware/adminPin.js';
 import {
   applyVerifiedUpdate,
   createBackupSnapshot,
