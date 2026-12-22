@@ -109,6 +109,7 @@ import { AdminMediaLibraryTab } from './AdminMediaLibraryTab';
 import { AdminStudentIdCardsTab } from './AdminStudentIdCardsTab';
 import { AdminCertificatesPanel } from './AdminCertificatesPanel';
 import { MarketingWorkspace } from './MarketingWorkspace';
+import { CommunicationsWorkspace } from './CommunicationsWorkspace';
 import { AdminModuleDashboard } from './AdminModuleDashboard';
 import { AdminAnalyticsOverviewPanel, AdminVisitorAnalyticsSummary } from './AdminAnalyticsPanels';
 import { AdminLiveKitMonitor } from './AdminLiveKitMonitor';
@@ -179,6 +180,7 @@ type AdminTab =
   | 'users'
   | 'employees'
   | 'marketing'
+  | 'communications'
   | 'branches'
   | 'certificates'
   | 'cms'
@@ -568,6 +570,7 @@ export function AdminDashboardView({
         { id: 'users', label: lang === 'bn' ? 'রোল ও পারমিশন' : 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" />, badge: analyticsSummary?.totalUserCount ?? 0 },
         { id: 'employees', label: lang === 'bn' ? 'কর্মচারী ব্যবস্থাপনা' : 'Employee Management', icon: <UsersRound className="w-4 h-4" /> },
         { id: 'marketing', label: lang === 'bn' ? 'SEO ও প্রমোশন' : 'SEO & Promotion', icon: <Megaphone className="w-4 h-4" /> },
+        { id: 'communications', label: lang === 'bn' ? 'SMS ও Email' : 'SMS & Email', icon: <Megaphone className="w-4 h-4" /> },
       ],
     },
     {
@@ -3841,6 +3844,7 @@ function AdminOperationsPanels({
 
   if (tab === 'employees') return <AdminEmployeeManagementPanel campuses={campuses} lang={lang} onNotify={onNotify} />;
   if (tab === 'marketing') return <MarketingWorkspace mode="admin" lang={lang} />;
+  if (tab === 'communications') return <CommunicationsWorkspace lang={lang} />;
 
   if (tab === 'students' || tab === 'teachers' || tab === 'guardians' || tab === 'users') {
     const filtered = userDirectory;
