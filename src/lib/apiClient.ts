@@ -1326,19 +1326,19 @@ export const apiClient = {
     request<{ user: UserProfile; jobTitle: string; permissions: string[] }>('/api/employee/me'),
   getEmployeeStaffDirectory: () =>
     request<{ staff: Array<{ uid: string; displayName: string; jobTitle: string; active: boolean }> }>('/api/employee/hr/staff-directory'),
-  getStudentSupportTickets: () => request<{ tickets: SupportTicket[] }>('/api/support/tickets'),
+  getStudentSupportTickets: (page = 1, limit = 20) => request<{ tickets: SupportTicket[]; pagination: { page: number; limit: number; total: number; totalPages: number } }>(`/api/support/tickets?page=${page}&limit=${limit}`),
   createStudentSupportTicket: (payload: { subject: string; category: string; priority: 'normal' | 'urgent'; message: string }) =>
     request<{ ticketId: string; status: string }>('/api/support/tickets', { method: 'POST', body: JSON.stringify(payload) }),
   replyStudentSupportTicket: (id: string, body: string) =>
     request<{ sent: boolean }>(`/api/support/tickets/${encodeURIComponent(id)}/messages`, { method: 'POST', body: JSON.stringify({ body }) }),
-  getAdminSupportTickets: () => request<{ tickets: SupportTicket[] }>('/api/admin/support/tickets'),
+  getAdminSupportTickets: (page = 1, limit = 20) => request<{ tickets: SupportTicket[]; pagination: { page: number; limit: number; total: number; totalPages: number } }>(`/api/admin/support/tickets?page=${page}&limit=${limit}`),
   updateAdminSupportTicket: (id: string, payload: { status?: string; assignedEmployeeUid?: string | null }) =>
     request<{ updated: boolean }>(`/api/admin/support/tickets/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   replyAdminSupportTicket: (id: string, body: string) =>
     request<{ sent: boolean }>(`/api/admin/support/tickets/${encodeURIComponent(id)}/messages`, { method: 'POST', body: JSON.stringify({ body }) }),
 
-  getEmployeeSupportTickets: () =>
-    request<{ tickets: Array<{ id: string; studentName: string; subject: string; priority: string; status: string; assignedEmployeeUid: string | null; messages: Array<{ id: string; authorRole: string; body: string; createdAt: string }> }> }>('/api/employee/support/tickets'),
+  getEmployeeSupportTickets: (page = 1, limit = 20) =>
+    request<{ tickets: Array<{ id: string; studentName: string; subject: string; priority: string; status: string; assignedEmployeeUid: string | null; messages: Array<{ id: string; authorRole: string; body: string; createdAt: string }> }>; pagination: { page: number; limit: number; total: number; totalPages: number } }>(`/api/employee/support/tickets?page=${page}&limit=${limit}`),
   updateEmployeeSupportTicket: (id: string, payload: { status: 'in_progress' | 'waiting_student' | 'resolved' | 'closed' }) =>
     request<{ updated: boolean; status: string; assignedEmployeeUid: string }>(`/api/employee/support/tickets/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   replyEmployeeSupportTicket: (id: string, body: string) =>
