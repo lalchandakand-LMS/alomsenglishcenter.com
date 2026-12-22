@@ -162,6 +162,7 @@ export interface AdminAnalyticsSummary {
   studentCount: number;
   teacherCount: number;
   employeeCount: number;
+  pendingTeacherVerificationCount: number;
   userRegistrationsByMonth: Array<{ month: string; studentCount: number; teacherCount: number }>;
   verifiedRevenueByMonth: Array<{ month: string; revenueBdt: number }>;
   publishedCoursesCount: number;
@@ -181,6 +182,7 @@ export interface AdminAnalyticsSummary {
   attendanceLateToday: number;
   attendanceAbsentToday: number;
   attendanceExcusedToday: number;
+  attendanceCourseCountToday: number;
   totalAttendanceRecords: number;
   todayLiveClassCount: number;
   attendanceOnlineRecords: number;
