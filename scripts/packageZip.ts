@@ -13,7 +13,7 @@ if (pythonCheck.status !== 0) {
   console.error('Python 3 is required to create the cPanel release ZIP. Install Python 3 and retry.');
   process.exit(pythonCheck.status ?? 1);
 }
-const pythonVersion = String(pythonCheck.stdout || pythonCheck.stderr || '').match(/Python (\\d+)\\.(\\d+)/);
+const pythonVersion = String(pythonCheck.stdout || pythonCheck.stderr || '').match(/Python (\d+)\.(\d+)/);
 if (!pythonVersion || Number(pythonVersion[1]) < 3 || (Number(pythonVersion[1]) === 3 && Number(pythonVersion[2]) < 8)) {
   console.error('Python 3.8 or newer is required to create the cPanel release ZIP.');
   process.exit(1);
