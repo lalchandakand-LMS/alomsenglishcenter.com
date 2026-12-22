@@ -6,7 +6,7 @@ test('Admin dashboard mounts the extracted employee management panel with branch
   const dashboard = await readFile('src/components/AdminDashboardView.tsx', 'utf8');
   const panel = await readFile('src/components/AdminEmployeeManagementPanel.tsx', 'utf8');
   assert.match(dashboard, /import \{ AdminEmployeeManagementPanel \} from '\.\/AdminEmployeeManagementPanel';/);
-  assert.match(dashboard, /<AdminEmployeeManagementPanel campuses=\{campuses\} lang=\{lang\} onNotify=\{setFeedback\} \/>/);
+  assert.match(dashboard, /<AdminEmployeeManagementPanel campuses=\{campuses\} lang=\{lang\} onNotify=\{onNotify\} \/>/);
   assert.match(panel, /apiClient\.getAdminEmployees\(\)/);
   assert.match(panel, /apiClient\.createEmployee\(form\)/);
   assert.match(panel, /apiClient\.updateEmployee\(editingUid/);
