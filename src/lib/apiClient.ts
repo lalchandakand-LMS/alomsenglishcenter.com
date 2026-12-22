@@ -1127,11 +1127,12 @@ export const apiClient = {
     );
   },
 
-  getAdminAdmissionApplications: (filters: { page: number; limit?: number; search?: string }) => {
+  getAdminAdmissionApplications: (filters: { page: number; limit?: number; search?: string; status?: 'pending' }) => {
     const params = new URLSearchParams({
       page: String(filters.page),
       limit: String(filters.limit || 25),
       search: filters.search || '',
+      status: filters.status || '',
     });
     return request<{
       applications: AdmissionApplication[];

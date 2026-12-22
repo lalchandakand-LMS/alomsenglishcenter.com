@@ -66,3 +66,45 @@ test('course and payment module KPIs never substitute capped overview arrays for
   assert.match(paymentDashboard, /paymentGatewayBreakdown = analyticsSummary\?\.paymentGatewayBreakdown \?\? \[\]/);
   assert.doesNotMatch(paymentDashboard, /payments\.length|verifiedPayments\.reduce|pendingPayments\.reduce|rejectedPayments\.length/);
 });
+
+
+test('marketing, admissions and attendance dashboards use complete server aggregates', () => {
+  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
+  const marketingStart = dashboard.indexOf("if (tab === 'marketing-dashboard')");
+  const admissionsStart = dashboard.indexOf("if (tab === 'admissions-dashboard')");
+  const attendanceStart = dashboard.indexOf("if (tab === 'attendance-dashboard')");
+  const liveStart = dashboard.indexOf("if (tab === 'live-classes-dashboard')");
+  assert.ok(marketingStart >= 0 && admissionsStart > marketingStart && attendanceStart > admissionsStart && liveStart > attendanceStart);
+
+  const marketing = dashboard.slice(marketingStart, admissionsStart);
+  assert.match(marketing, /courseStats\?\.totalCourses \?\? '—'/);
+  assert.match(marketing, /totalAdmissionApplications \?\? '—'/);
+  assert.match(marketing, /admissionDirectory\.map/);
+  assert.match(marketing, /admissionDirectoryLoading/);
+
+  const admissions = dashboard.slice(admissionsStart, attendanceStart);
+  assert.match(admissions, /totalAdmissionApplications \?\? '—'/);
+  assert.match(admissions, /pendingAdmissionApplications \?\? '—'/);
+  assert.match(admissions, /approvedApplications \?\? '—'/);
+  assert.match(admissions, /rejectedApplications \?\? '—'/);
+  assert.match(admissions, /const conversionRate = totalApplications == null \|\| approvedApplications == null/);
+  assert.match(admissions, /admissionDirectory\.map/);
+
+  const attendance = dashboard.slice(attendanceStart, liveStart);
+  assert.match(attendance, /attendanceTotalToday/);
+  assert.match(attendance, /todayTotal \?\? '—'/);
+  assert.match(attendance, /attendanceCourseCountToday \?\? '—'/);
+  assert.match(attendance, /attendanceEligibleTotal == null/);
+  assert.match(attendance, /totalAttendanceRecords \?\? '—'/);
+  assert.doesNotMatch(attendance, /\battendance\.length|todayAttendance\.filter/);
+});
+
+test('admission directory supports a pending-only server-side preview filter', () => {
+  const api = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/apiClient.ts'), 'utf8');
+  const routes = fs.readFileSync(path.resolve(process.cwd(), 'server/routes/admin.ts'), 'utf8');
+  assert.match(api, /status\?: 'pending'/);
+  assert.match(api, /status: filters\.status \|\| ''/);
+  assert.match(routes, /const status = String\(req\.query\.status \|\| ''\)\.trim\(\)\.toLowerCase\(\)/);
+  assert.match(routes, /clauses\.push\('status = \?'\)/);
+  assert.match(routes, /Admission status filter must be pending/);
+});

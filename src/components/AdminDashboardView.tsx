@@ -95,7 +95,6 @@ import {
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
 import { getDhakaDateKey } from '../utils/dhakaDate';
 import { getUpcomingAdminLiveClasses } from '../utils/adminDashboardData';
-import { getDistinctAttendanceCourseCount } from '../utils/attendanceDashboardData';
 import { getAdminEmployeeRoleCounts } from '../utils/adminEmployeeDashboard';
 import { AdminVisitorAnalyticsPanel } from './AdminVisitorAnalyticsPanel';
 import { downloadPaymentReceipt, getPaymentReceiptBranding, printPaymentReceipt } from '../utils/paymentReceipt';
@@ -1286,11 +1285,15 @@ function AdminOperationsPanels({
   const [admissionDirectoryTotal, setAdmissionDirectoryTotal] = useState(0);
   const [admissionDirectoryPages, setAdmissionDirectoryPages] = useState(0);
   const [admissionDirectoryLoading, setAdmissionDirectoryLoading] = useState(false);
+  const [admissionDirectoryError, setAdmissionDirectoryError] = useState<string | null>(null);
+  const [admissionDirectoryRefresh, setAdmissionDirectoryRefresh] = useState(0);
 
   const admissionDirectorySearchRef = useRef(q);
   useEffect(() => {
-    if (tab !== 'enrollments') return;
-    if (admissionDirectoryPage !== 1 && q !== admissionDirectorySearchRef.current) {
+    if (!['enrollments', 'marketing-dashboard', 'admissions-dashboard'].includes(tab)) return;
+    const isDirectoryTab = tab === 'enrollments';
+    const requestedPage = isDirectoryTab ? admissionDirectoryPage : 1;
+    if (isDirectoryTab && requestedPage !== 1 && q !== admissionDirectorySearchRef.current) {
       setAdmissionDirectoryPage(1);
       admissionDirectorySearchRef.current = q;
       return;
@@ -1298,11 +1301,18 @@ function AdminOperationsPanels({
     admissionDirectorySearchRef.current = q;
     let active = true;
     setAdmissionDirectoryLoading(true);
-    void adminApi.getAdminAdmissionApplications({ page: admissionDirectoryPage, limit: 25, search: q })
+    setAdmissionDirectoryError(null);
+    setAdmissionDirectory([]);
+    void adminApi.getAdminAdmissionApplications({
+      page: requestedPage,
+      limit: isDirectoryTab ? 25 : 5,
+      search: isDirectoryTab ? q : '',
+      status: tab === 'admissions-dashboard' ? 'pending' : undefined,
+    })
       .then((result) => {
         if (!active) return;
         const lastPage = Math.max(1, result.totalPages);
-        if (admissionDirectoryPage > lastPage) {
+        if (isDirectoryTab && requestedPage > lastPage) {
           setAdmissionDirectoryPage(lastPage);
           return;
         }
@@ -1311,11 +1321,14 @@ function AdminOperationsPanels({
         setAdmissionDirectoryPages(result.totalPages);
       })
       .catch((error) => {
-        if (active) onNotify(error instanceof Error ? error.message : 'Unable to load admission applications.');
+        if (!active) return;
+        const message = error instanceof Error ? error.message : 'Unable to load admission applications.';
+        setAdmissionDirectoryError(message);
+        onNotify(message);
       })
       .finally(() => { if (active) setAdmissionDirectoryLoading(false); });
     return () => { active = false; };
-  }, [tab, admissionDirectoryPage, admissionApplications, q, adminApi, onNotify]);
+  }, [tab, admissionDirectoryPage, q, adminApi, onNotify, admissionDirectoryRefresh]);
 
   const userDirectorySearchRef = useRef(q);
   const userDirectoryRole = tab === 'students' ? 'student' : tab === 'teachers' ? 'teacher' : tab === 'guardians' ? 'guardian' : 'other';
@@ -2571,8 +2584,8 @@ function AdminOperationsPanels({
       description={lang === 'bn' ? 'SEO, প্রচারণার পরিকল্পনা, ক্যাম্পেইন ও অনুমোদনের কাজ এক জায়গায় পরিচালনা করুন।' : 'Manage SEO, promotion planning, campaigns and approvals in one workspace.'}
       stats={[
         { label: lang === 'bn' ? 'ক্যাম্পেইন' : 'Campaigns', value: marketingSnapshot.loading ? '…' : marketingSnapshot.error ? '—' : marketingSnapshot.campaignCount, detail: lang === 'bn' ? 'মার্কেটিং API থেকে' : 'Loaded from marketing API' },
-        { label: lang === 'bn' ? 'কোর্স' : 'Courses', value: courseStats?.totalCourses ?? courses.length, detail: lang === 'bn' ? 'প্রমোশনের জন্য কোর্স ক্যাটালগ' : 'Courses available to promote' },
-        { label: lang === 'bn' ? 'ভর্তি আবেদন' : 'Admission enquiries', value: analyticsSummary?.totalAdmissionApplications ?? admissionApplications.length, detail: lang === 'bn' ? 'ফলো-আপের সম্ভাব্য লিড' : 'Potential follow-up leads' },
+        { label: lang === 'bn' ? 'কোর্স' : 'Courses', value: courseStats?.totalCourses ?? '—', detail: lang === 'bn' ? 'প্রমোশনের জন্য কোর্স ক্যাটালগ' : 'Courses available to promote' },
+        { label: lang === 'bn' ? 'ভর্তি আবেদন' : 'Admission enquiries', value: analyticsSummary?.totalAdmissionApplications ?? '—', detail: lang === 'bn' ? 'ফলো-আপের সম্ভাব্য লিড' : 'Potential follow-up leads' },
         { label: lang === 'bn' ? 'সক্রিয় কুপন' : 'Active coupons', value: marketingSnapshot.loading ? '…' : marketingSnapshot.error ? '—' : marketingSnapshot.activeCouponCount, detail: lang === 'bn' ? 'কুপন API থেকে' : 'Active coupon records' },
         { label: lang === 'bn' ? 'আজকের ভিজিটর' : "Today's visitors", value: marketingSnapshot.loading ? '…' : marketingSnapshot.error ? '—' : marketingSnapshot.todayVisitors, detail: lang === 'bn' ? 'আজকের ইউনিক ভিজিটর' : 'Unique visitors today' },
         { label: lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free trial bookings', value: marketingSnapshot.loading ? '…' : marketingSnapshot.error ? '—' : marketingSnapshot.trialBookingCount, detail: lang === 'bn' ? 'ডেটাবেজে সংরক্ষিত সব বুকিং' : 'All persisted trial booking requests' },
@@ -2584,7 +2597,7 @@ function AdminOperationsPanels({
       ]}
       >
         {marketingSnapshot.error && <section role="alert" className="rounded-2xl border border-rose-400/25 bg-rose-500/5 p-4 text-xs text-rose-500"><div className="flex flex-wrap items-center justify-between gap-2"><span>{marketingSnapshot.error}</span><button type="button" onClick={() => setMarketingRetryKey((key) => key + 1)} className="rounded-lg border border-rose-400/30 px-3 py-1.5 font-bold">{lang === 'bn' ? 'আবার চেষ্টা' : 'Retry'}</button></div></section>}
-        <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang === 'bn' ? 'সাম্প্রতিক লিড / ভর্তি আবেদন' : 'Recent leads & enquiries'}</h3>{admissionApplications.slice(0,5).map((item)=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.applicantName}</p><p className={`text-[10px] ${mutedText}`}>{item.phone}</p></div><span className="rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-600">{item.status}</span></div>)}{admissionApplications.length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang === 'bn' ? 'এখনো কোনো লিড নেই।' : 'No leads recorded yet.'}</p>}</section>
+        <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang === 'bn' ? 'সাম্প্রতিক লিড / ভর্তি আবেদন' : 'Recent leads & enquiries'}</h3>{admissionDirectory.map((item)=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.applicantName}</p><p className={`text-[10px] ${mutedText}`}>{item.phone}</p></div><span className="rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-600">{item.status}</span></div>)}{admissionDirectoryError ? <div role="alert" className="flex items-center justify-between gap-2 py-3 text-xs text-rose-500"><span>{lang === 'bn' ? 'লিড লোড করা যায়নি।' : 'Unable to load leads.'}</span><button type="button" onClick={() => setAdmissionDirectoryRefresh((key) => key + 1)} className="rounded-lg border border-rose-400/30 px-2 py-1 font-bold">{lang === 'bn' ? 'আবার চেষ্টা' : 'Retry'}</button></div> : admissionDirectoryLoading ? <p className={`py-4 text-xs ${mutedText}`}>{lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'}</p> : admissionDirectory.length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang === 'bn' ? 'এখনো কোনো লিড নেই।' : 'No leads recorded yet.'}</p>}</section>
         <section className={`rounded-2xl border p-4 ${panelCls}`}>
           <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-black">{lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free trial bookings'}</h3><div className="flex items-center gap-2"><span className={`text-[10px] ${mutedText}`}>{marketingSnapshot.trialBookingCount} {lang === 'bn' ? 'টি মোট' : 'total'}</span><button type="button" onClick={() => onSelectTab('trial-bookings')} className="text-[10px] font-bold text-orange-500">{lang === 'bn' ? 'সব দেখুন' : 'View all'}</button></div></div>
           {trialBookings.length ? <div className="space-y-2">{trialBookings.map((booking) => (
@@ -2610,23 +2623,25 @@ function AdminOperationsPanels({
       </AdminModuleDashboard>;
   }
   if (tab === 'admissions-dashboard') {
-    const totalApplications = analyticsSummary?.totalAdmissionApplications ?? admissionApplications.length;
-    const approvedApplications = analyticsSummary?.approvedAdmissionApplications ?? admissionApplications.filter((item) => item.status === 'approved').length;
-    const rejectedApplications = analyticsSummary?.rejectedAdmissionApplications ?? admissionApplications.filter((item) => item.status === 'rejected').length;
-    const conversionRate = totalApplications ? Math.round(approvedApplications / totalApplications * 100) : 0;
+    const totalApplications = analyticsSummary?.totalAdmissionApplications;
+    const approvedApplications = analyticsSummary?.approvedAdmissionApplications;
+    const rejectedApplications = analyticsSummary?.rejectedAdmissionApplications;
+    const conversionRate = totalApplications == null || approvedApplications == null
+      ? '—'
+      : totalApplications ? `${Math.round(approvedApplications / totalApplications * 100)}%` : '0%';
     return <AdminModuleDashboard
       isDark={isDark}
       lang={lang}
       title={lang === 'bn' ? 'ভর্তি মডিউল ড্যাশবোর্ড' : 'Admissions Module Dashboard'}
       description={lang === 'bn' ? 'ভর্তি আবেদন, এনরোলমেন্ট ও শিক্ষার্থী রূপান্তরের অগ্রগতি পর্যবেক্ষণ করুন।' : 'Track admission applications, enrollments and student conversion progress.'}
       stats={[
-        { label: lang === 'bn' ? 'মোট আবেদন' : 'Applications', value: analyticsSummary?.totalAdmissionApplications ?? admissionApplications.length, detail: lang === 'bn' ? 'সব সংরক্ষিত ভর্তি আবেদন' : 'All recorded admission applications' },
-        { label: lang === 'bn' ? 'অপেক্ষমাণ আবেদন' : 'Pending applications', value: analyticsSummary?.pendingAdmissionApplications ?? admissionApplications.filter((item) => item.status === 'pending').length, detail: lang === 'bn' ? 'পর্যালোচনা প্রয়োজন' : 'Awaiting review' },
-        { label: lang === 'bn' ? 'অনুমোদিত' : 'Approved', value: approvedApplications, detail: lang === 'bn' ? 'সার্ভারের সব অনুমোদিত আবেদন' : 'Server count of approved applications' },
-        { label: lang === 'bn' ? 'বাতিল' : 'Rejected', value: rejectedApplications, detail: lang === 'bn' ? 'সার্ভারের সব বাতিল আবেদন' : 'Server count of rejected applications' },
-        { label: lang === 'bn' ? 'রূপান্তর হার' : 'Conversion rate', value: conversionRate + '%', detail: lang === 'bn' ? 'সার্ভারের মোট আবেদনের মধ্যে অনুমোদিত' : 'Approved out of all server-recorded applications' },
-        { label: lang === 'bn' ? 'সক্রিয় এনরোলমেন্ট' : 'Active enrollments', value: analyticsSummary?.activeEnrollments ?? enrollments.filter((item) => item.status === 'active').length, detail: lang === 'bn' ? 'সক্রিয় কোর্স ভর্তি' : 'Active course enrollments' },
-        { label: lang === 'bn' ? 'শিক্ষার্থী' : 'Students', value: analyticsSummary?.studentCount ?? '…', detail: lang === 'bn' ? 'সার্ভারের নিবন্ধিত শিক্ষার্থী গণনা' : 'Server-reported registered student count' },
+        { label: lang === 'bn' ? 'মোট আবেদন' : 'Applications', value: analyticsSummary?.totalAdmissionApplications ?? '—', detail: lang === 'bn' ? 'সব সংরক্ষিত ভর্তি আবেদন' : 'All recorded admission applications' },
+        { label: lang === 'bn' ? 'অপেক্ষমাণ আবেদন' : 'Pending applications', value: analyticsSummary?.pendingAdmissionApplications ?? '—', detail: lang === 'bn' ? 'পর্যালোচনা প্রয়োজন' : 'Awaiting review' },
+        { label: lang === 'bn' ? 'অনুমোদিত' : 'Approved', value: approvedApplications ?? '—', detail: lang === 'bn' ? 'সার্ভারের সব অনুমোদিত আবেদন' : 'Server count of approved applications' },
+        { label: lang === 'bn' ? 'বাতিল' : 'Rejected', value: rejectedApplications ?? '—', detail: lang === 'bn' ? 'সার্ভারের সব বাতিল আবেদন' : 'Server count of rejected applications' },
+        { label: lang === 'bn' ? 'রূপান্তর হার' : 'Conversion rate', value: conversionRate, detail: lang === 'bn' ? 'সার্ভারের মোট আবেদনের মধ্যে অনুমোদিত' : 'Approved out of all server-recorded applications' },
+        { label: lang === 'bn' ? 'সক্রিয় এনরোলমেন্ট' : 'Active enrollments', value: analyticsSummary?.activeEnrollments ?? '—', detail: lang === 'bn' ? 'সক্রিয় কোর্স ভর্তি' : 'Active course enrollments' },
+        { label: lang === 'bn' ? 'শিক্ষার্থী' : 'Students', value: analyticsSummary?.studentCount ?? '—', detail: lang === 'bn' ? 'সার্ভারের নিবন্ধিত শিক্ষার্থী গণনা' : 'Server-reported registered student count' },
       ]}
       actions={[
         { label: lang === 'bn' ? 'ভর্তি ও এনরোলমেন্ট' : 'Admissions & enrollments', onClick: () => onSelectTab('enrollments') },
@@ -2634,35 +2649,37 @@ function AdminOperationsPanels({
         { label: lang === 'bn' ? 'পেমেন্ট' : 'Payments', onClick: () => onSelectTab('payments') },
       ]}
       >
-        <section className={`rounded-2xl border p-4 ${panelCls}`}><div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-black">{lang === 'bn'?'সর্বশেষ অপেক্ষমাণ আবেদন':'Latest pending applications'}</h3><button type="button" onClick={()=>onSelectTab('enrollments')} className="text-xs font-bold text-orange-500">{lang==='bn'?'সব দেখুন':'View all'} →</button></div>{admissionApplications.filter(x=>x.status==='pending').sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,5).map((item)=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.applicantName}</p><p className={`text-[10px] ${mutedText}`}>{item.phone} · {new Date(item.createdAt).toLocaleDateString(lang==='bn'?'bn-BD':'en-US')}</p></div><span className="rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-600">{lang==='bn'?'অপেক্ষমাণ':'Pending'}</span></div>)}{admissionApplications.filter(x=>x.status==='pending').length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'অপেক্ষমাণ আবেদন নেই।':'No pending applications.'}</p>}</section>
+        <section className={`rounded-2xl border p-4 ${panelCls}`}><div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-black">{lang === 'bn'?'সর্বশেষ অপেক্ষমাণ আবেদন':'Latest pending applications'}</h3><button type="button" onClick={()=>onSelectTab('enrollments')} className="text-xs font-bold text-orange-500">{lang==='bn'?'সব দেখুন':'View all'} →</button></div>{admissionDirectory.map((item)=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.applicantName}</p><p className={`text-[10px] ${mutedText}`}>{item.phone} · {new Date(item.createdAt).toLocaleDateString(lang==='bn'?'bn-BD':'en-US')}</p></div><span className="rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-600">{lang==='bn'?'অপেক্ষমাণ':'Pending'}</span></div>)}{admissionDirectoryError ? <div role="alert" className="flex items-center justify-between gap-2 py-3 text-xs text-rose-500"><span>{lang==='bn'?'আবেদন লোড করা যায়নি।':'Unable to load applications.'}</span><button type="button" onClick={()=>setAdmissionDirectoryRefresh((key)=>key+1)} className="rounded-lg border border-rose-400/30 px-2 py-1 font-bold">{lang==='bn'?'আবার চেষ্টা':'Retry'}</button></div> : admissionDirectoryLoading ? <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'লোড হচ্ছে…':'Loading…'}</p> : admissionDirectory.length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'অপেক্ষমাণ আবেদন নেই।':'No pending applications.'}</p>}</section>
         <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang==='bn'?'ভর্তি দ্রুত কাজ':'Admission actions'}</h3><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>onSelectTab('student-id-cards')} className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs font-bold">{lang==='bn'?'আইডি কার্ড':'ID Cards'}</button><button type="button" onClick={()=>onSelectTab('enrollments')} className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs font-bold">{lang==='bn'?'আবেদন পর্যালোচনা':'Review applications'}</button></div></section>
       </AdminModuleDashboard>;
   }
   if (tab === 'attendance-dashboard') {
     const todayKey = getDhakaDateKey();
     const todayAttendance = attendance.filter((item) => item.sessionDate === todayKey);
-    const todayTotal = analyticsSummary?.attendanceTotalToday ?? todayAttendance.length;
-    const todayPresent = analyticsSummary?.attendancePresentToday ?? todayAttendance.filter((item) => item.status === 'present').length;
-    const todayLate = analyticsSummary?.attendanceLateToday ?? todayAttendance.filter((item) => item.status === 'late').length;
-    const todayAbsent = analyticsSummary?.attendanceAbsentToday ?? todayAttendance.filter((item) => item.status === 'absent').length;
-    const todayExcused = analyticsSummary?.attendanceExcusedToday ?? todayAttendance.filter((item) => item.status === 'excused').length;
-    const attendanceEligibleTotal = Math.max(0, todayTotal - todayExcused);
-    const attendanceRate = attendanceEligibleTotal ? Math.round((todayPresent + todayLate) / attendanceEligibleTotal * 100) : 0;
+    const todayTotal = analyticsSummary?.attendanceTotalToday;
+    const todayPresent = analyticsSummary?.attendancePresentToday;
+    const todayLate = analyticsSummary?.attendanceLateToday;
+    const todayAbsent = analyticsSummary?.attendanceAbsentToday;
+    const todayExcused = analyticsSummary?.attendanceExcusedToday;
+    const attendanceEligibleTotal = todayTotal == null || todayExcused == null ? null : Math.max(0, todayTotal - todayExcused);
+    const attendanceRate = attendanceEligibleTotal == null || todayPresent == null || todayLate == null
+      ? '—'
+      : attendanceEligibleTotal ? `${Math.round((todayPresent + todayLate) / attendanceEligibleTotal * 100)}%` : '0%';
     return <AdminModuleDashboard
       isDark={isDark}
       lang={lang}
       title={lang === 'bn' ? 'উপস্থিতি মডিউল ড্যাশবোর্ড' : 'Attendance Module Dashboard'}
       description={lang === 'bn' ? 'শিক্ষার্থী ও ক্লাসের উপস্থিতির রেকর্ড এবং দৈনিক কার্যক্রম পর্যবেক্ষণ করুন।' : 'Monitor student and class attendance records and daily activity.'}
       stats={[
-        { label: lang === 'bn' ? 'আজকের রেকর্ড' : "Today's records", value: todayTotal, detail: lang === 'bn' ? 'সার্ভারের আজকের গণনা' : 'Server-reported records today' },
-        { label: lang === 'bn' ? 'যেসব কোর্সে উপস্থিতি হয়েছে' : 'Courses with attendance today', value: analyticsSummary?.attendanceCourseCountToday ?? getDistinctAttendanceCourseCount(todayAttendance), detail: lang === 'bn' ? 'আজকের রেকর্ডে স্বতন্ত্র কোর্স' : 'Distinct courses represented in today’s records' },
-        { label: lang === 'bn' ? 'সক্রিয় কোর্স' : 'Active courses', value: courseStats?.totalCourses ?? courses.filter((item) => !item.trashed && !isStoreProductCategory(item.category)).length, detail: lang === 'bn' ? 'প্রকাশিত ও খসড়া; ট্র্যাশ ও বুক স্টোর বাদ' : 'Published and draft; excludes trash and store products' },
-        { label: lang === 'bn' ? 'আজকের উপস্থিতির হার' : "Today's attendance rate", value: attendanceRate + '%', detail: lang === 'bn' ? 'দেরিসহ উপস্থিত; এক্সকিউজড বাদ' : 'Present plus late; excused records excluded' },
-        { label: lang === 'bn' ? 'উপস্থিত' : 'Present', value: todayPresent, detail: lang === 'bn' ? 'সময়ে উপস্থিত' : 'On-time attendance' },
-        { label: lang === 'bn' ? 'দেরি' : 'Late', value: todayLate, detail: lang === 'bn' ? 'দেরিতে উপস্থিত' : 'Arrived late' },
-        { label: lang === 'bn' ? 'অনুপস্থিত' : 'Absent', value: todayAbsent, detail: lang === 'bn' ? 'অনুপস্থিতির রেকর্ড' : 'Absent records' },
-        { label: lang === 'bn' ? 'ছুটি / এক্সকিউজড' : 'Excused', value: todayExcused, detail: lang === 'bn' ? 'অনুমোদিত ছুটি' : 'Approved excused records' },
-        { label: lang === 'bn' ? 'সর্বমোট রেকর্ড' : 'All-time records', value: analyticsSummary?.totalAttendanceRecords ?? attendance.length, detail: lang === 'bn' ? 'সার্ভার গণনা' : 'Server-reported total records' },
+        { label: lang === 'bn' ? 'আজকের রেকর্ড' : "Today's records", value: todayTotal ?? '—', detail: lang === 'bn' ? 'সার্ভারের আজকের গণনা' : 'Server-reported records today' },
+        { label: lang === 'bn' ? 'যেসব কোর্সে উপস্থিতি হয়েছে' : 'Courses with attendance today', value: analyticsSummary?.attendanceCourseCountToday ?? '—', detail: lang === 'bn' ? 'আজকের রেকর্ডে স্বতন্ত্র কোর্স' : 'Distinct courses represented in today’s records' },
+        { label: lang === 'bn' ? 'সক্রিয় কোর্স' : 'Active courses', value: courseStats?.totalCourses ?? '—', detail: lang === 'bn' ? 'প্রকাশিত ও খসড়া; ট্র্যাশ ও বুক স্টোর বাদ' : 'Published and draft; excludes trash and store products' },
+        { label: lang === 'bn' ? 'আজকের উপস্থিতির হার' : "Today's attendance rate", value: attendanceRate, detail: lang === 'bn' ? 'দেরিসহ উপস্থিত; এক্সকিউজড বাদ' : 'Present plus late; excused records excluded' },
+        { label: lang === 'bn' ? 'উপস্থিত' : 'Present', value: todayPresent ?? '—', detail: lang === 'bn' ? 'সময়ে উপস্থিত' : 'On-time attendance' },
+        { label: lang === 'bn' ? 'দেরি' : 'Late', value: todayLate ?? '—', detail: lang === 'bn' ? 'দেরিতে উপস্থিত' : 'Arrived late' },
+        { label: lang === 'bn' ? 'অনুপস্থিত' : 'Absent', value: todayAbsent ?? '—', detail: lang === 'bn' ? 'অনুপস্থিতির রেকর্ড' : 'Absent records' },
+        { label: lang === 'bn' ? 'ছুটি / এক্সকিউজড' : 'Excused', value: todayExcused ?? '—', detail: lang === 'bn' ? 'অনুমোদিত ছুটি' : 'Approved excused records' },
+        { label: lang === 'bn' ? 'সর্বমোট রেকর্ড' : 'All-time records', value: analyticsSummary?.totalAttendanceRecords ?? '—', detail: lang === 'bn' ? 'সার্ভার গণনা' : 'Server-reported total records' },
       ]}
       actions={[
         { label: lang === 'bn' ? 'উপস্থিতি পরিচালনা' : 'Manage attendance', onClick: () => onSelectTab('attendance') },
@@ -2671,7 +2688,7 @@ function AdminOperationsPanels({
       ]}
       >
         <section className={`rounded-2xl border p-4 ${panelCls}`}><div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-black">{lang==='bn'?'আজকের উপস্থিতির সামারি':'Today attendance summary'}</h3><button type="button" onClick={()=>onSelectTab('attendance')} className="text-xs font-bold text-orange-500">{lang==='bn'?'উপস্থিতি নিন':'Take attendance'} →</button></div>{todayAttendance.slice(0,8).map(item=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.studentName}</p><p className={`text-[10px] ${mutedText}`}>{item.courseTitle} · {item.mode}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${item.status==='present'?'bg-emerald-500/10 text-emerald-600':item.status==='late'?'bg-amber-500/10 text-amber-600':item.status==='absent'?'bg-rose-500/10 text-rose-600':'bg-sky-500/10 text-sky-600'}`}>{item.status}</span></div>)}{todayAttendance.length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'আজকের উপস্থিতির রেকর্ড নেই।':'No attendance records for today.'}</p>}</section>
-        <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang==='bn'?'সর্বমোট রেকর্ড—মোড অনুযায়ী':'All-time records by mode'}</h3>{(['online','offline','hybrid'] as const).map(mode=><div key={mode} className="flex justify-between border-b border-slate-500/10 py-2 text-xs"><span>{mode==='online'?'Online':mode==='offline'?'Offline':'Hybrid'}</span><strong>{mode==='online'?(analyticsSummary?.attendanceOnlineRecords ?? attendance.filter(x=>x.mode===mode).length):mode==='offline'?(analyticsSummary?.attendanceOfflineRecords ?? attendance.filter(x=>x.mode===mode).length):(analyticsSummary?.attendanceHybridRecords ?? attendance.filter(x=>x.mode===mode).length)}</strong></div>)}</section>
+        <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang==='bn'?'সর্বমোট রেকর্ড—মোড অনুযায়ী':'All-time records by mode'}</h3>{(['online','offline','hybrid'] as const).map(mode=><div key={mode} className="flex justify-between border-b border-slate-500/10 py-2 text-xs"><span>{mode==='online'?'Online':mode==='offline'?'Offline':'Hybrid'}</span><strong>{mode==='online'?(analyticsSummary?.attendanceOnlineRecords ?? '—'):mode==='offline'?(analyticsSummary?.attendanceOfflineRecords ?? '—'):(analyticsSummary?.attendanceHybridRecords ?? '—')}</strong></div>)}</section>
       </AdminModuleDashboard>;
   }
   if (tab === 'live-classes-dashboard') {
