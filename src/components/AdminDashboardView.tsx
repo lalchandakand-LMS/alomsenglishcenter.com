@@ -2435,7 +2435,7 @@ function AdminOperationsPanels({
         { label: lang === 'bn' ? 'খসড়া কোর্স' : 'Draft courses', value: courseStats?.draftCount ?? courses.filter((item) => !item.published && !item.trashed).length, detail: lang === 'bn' ? 'এখনো প্রকাশিত হয়নি' : 'Not published yet' },
         { label: lang === 'bn' ? 'ট্র্যাশে' : 'Trashed courses', value: courseStats?.trashedCount ?? courses.filter((item) => item.trashed).length, detail: lang === 'bn' ? 'পুনরুদ্ধার বা স্থায়ীভাবে মুছুন' : 'Restore or permanently remove' },
         { label: lang === 'bn' ? 'কম স্টকের বই' : 'Low-stock books', value: courseStats?.lowStockCount ?? courses.filter((item) => isStoreProductCategory(item.category) && item.stockQuantity != null && item.stockQuantity <= (item.lowStockThreshold ?? 5) && !item.trashed).length, detail: lang === 'bn' ? 'স্টক থ্রেশহোল্ডের সমান বা কম' : 'At or below configured stock threshold' },
-        { label: lang === 'bn' ? 'কম ভর্তি কোর্স' : 'Low-enrolment courses', value: courseStats?.lowEnrolmentCount ?? 0, detail: lang === 'bn' ? 'প্রকাশিত কোর্সে ৫ বা কম সক্রিয় ভর্তি' : `Published courses with ${courseStats?.lowEnrolmentThreshold ?? 5} or fewer active enrollments` },
+        { label: lang === 'bn' ? 'কম ভর্তি কোর্স' : 'Low-enrolment courses', value: courseStats?.lowEnrolmentCount ?? '—', detail: lang === 'bn' ? 'প্রকাশিত কোর্সে ৫ বা কম সক্রিয় ভর্তি; পরিসংখ্যান API অনুপলব্ধ হলে —' : `Published courses with ${courseStats?.lowEnrolmentThreshold ?? 5} or fewer active enrollments` },
         { label: lang === 'bn' ? 'ক্যাটাগরি' : 'Categories', value: categories.length, detail: lang === 'bn' ? 'কোর্স সাজানোর বিভাগ' : 'Course organization groups' },
         { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClassCount, detail: lang === 'bn' ? 'সক্রিয় লাইভ ক্লাসের সার্ভার গণনা' : 'Server count of active live classes' },
       ]}
@@ -2582,12 +2582,12 @@ function AdminOperationsPanels({
       title={lang === 'bn' ? 'মার্কেটিং মডিউল ড্যাশবোর্ড' : 'Marketing Module Dashboard'}
       description={lang === 'bn' ? 'SEO, প্রচারণার পরিকল্পনা, ক্যাম্পেইন ও অনুমোদনের কাজ এক জায়গায় পরিচালনা করুন।' : 'Manage SEO, promotion planning, campaigns and approvals in one workspace.'}
       stats={[
-        { label: lang === 'bn' ? 'ক্যাম্পেইন' : 'Campaigns', value: marketingSnapshot.loading ? '…' : marketingSnapshot.campaignCount, detail: lang === 'bn' ? 'মার্কেটিং API থেকে' : 'Loaded from marketing API' },
+        { label: lang === 'bn' ? 'ক্যাম্পেইন' : 'Campaigns', value: marketingSnapshot.loading ? '…' : marketingSnapshot.error ? '—' : marketingSnapshot.campaignCount, detail: lang === 'bn' ? 'মার্কেটিং API থেকে' : 'Loaded from marketing API' },
         { label: lang === 'bn' ? 'কোর্স' : 'Courses', value: courseStats?.totalCourses ?? courses.length, detail: lang === 'bn' ? 'প্রমোশনের জন্য কোর্স ক্যাটালগ' : 'Courses available to promote' },
         { label: lang === 'bn' ? 'ভর্তি আবেদন' : 'Admission enquiries', value: analyticsSummary?.totalAdmissionApplications ?? admissionApplications.length, detail: lang === 'bn' ? 'ফলো-আপের সম্ভাব্য লিড' : 'Potential follow-up leads' },
-        { label: lang === 'bn' ? 'সক্রিয় কুপন' : 'Active coupons', value: marketingSnapshot.loading ? '…' : marketingSnapshot.activeCouponCount, detail: lang === 'bn' ? 'কুপন API থেকে' : 'Active coupon records' },
-        { label: lang === 'bn' ? 'আজকের ভিজিটর' : "Today's visitors", value: marketingSnapshot.loading ? '…' : marketingSnapshot.todayVisitors, detail: lang === 'bn' ? 'আজকের ইউনিক ভিজিটর' : 'Unique visitors today' },
-        { label: lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free trial bookings', value: marketingSnapshot.loading ? '…' : marketingSnapshot.trialBookingCount, detail: lang === 'bn' ? 'ডেটাবেজে সংরক্ষিত সব বুকিং' : 'All persisted trial booking requests' },
+        { label: lang === 'bn' ? 'সক্রিয় কুপন' : 'Active coupons', value: marketingSnapshot.loading ? '…' : marketingSnapshot.error ? '—' : marketingSnapshot.activeCouponCount, detail: lang === 'bn' ? 'কুপন API থেকে' : 'Active coupon records' },
+        { label: lang === 'bn' ? 'আজকের ভিজিটর' : "Today's visitors", value: marketingSnapshot.loading ? '…' : marketingSnapshot.error ? '—' : marketingSnapshot.todayVisitors, detail: lang === 'bn' ? 'আজকের ইউনিক ভিজিটর' : 'Unique visitors today' },
+        { label: lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free trial bookings', value: marketingSnapshot.loading ? '…' : marketingSnapshot.error ? '—' : marketingSnapshot.trialBookingCount, detail: lang === 'bn' ? 'ডেটাবেজে সংরক্ষিত সব বুকিং' : 'All persisted trial booking requests' },
       ]}
       actions={[
         { label: lang === 'bn' ? 'SEO ও ক্যাম্পেইন' : 'SEO & campaigns', onClick: () => onSelectTab('marketing') },
@@ -2637,7 +2637,7 @@ function AdminOperationsPanels({
         { label: lang === 'bn' ? 'অনুমোদিত' : 'Approved', value: approvedApplications, detail: lang === 'bn' ? 'সার্ভারের সব অনুমোদিত আবেদন' : 'Server count of approved applications' },
         { label: lang === 'bn' ? 'বাতিল' : 'Rejected', value: rejectedApplications, detail: lang === 'bn' ? 'সার্ভারের সব বাতিল আবেদন' : 'Server count of rejected applications' },
         { label: lang === 'bn' ? 'রূপান্তর হার' : 'Conversion rate', value: conversionRate + '%', detail: lang === 'bn' ? 'সার্ভারের মোট আবেদনের মধ্যে অনুমোদিত' : 'Approved out of all server-recorded applications' },
-        { label: lang === 'bn' ? 'সক্রিয় এনরোলমেন্ট' : 'Active enrollments', value: analyticsSummary?.activeEnrollments ?? enrollments.length, detail: lang === 'bn' ? 'সক্রিয় কোর্স ভর্তি' : 'Active course enrollments' },
+        { label: lang === 'bn' ? 'সক্রিয় এনরোলমেন্ট' : 'Active enrollments', value: analyticsSummary?.activeEnrollments ?? enrollments.filter((item) => item.status === 'active').length, detail: lang === 'bn' ? 'সক্রিয় কোর্স ভর্তি' : 'Active course enrollments' },
         { label: lang === 'bn' ? 'শিক্ষার্থী' : 'Students', value: analyticsSummary?.studentCount ?? '…', detail: lang === 'bn' ? 'সার্ভারের নিবন্ধিত শিক্ষার্থী গণনা' : 'Server-reported registered student count' },
       ]}
       actions={[
