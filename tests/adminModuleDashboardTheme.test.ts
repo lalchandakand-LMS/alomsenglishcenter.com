@@ -17,8 +17,8 @@ test('Admin module dashboard renders readable dark and light surfaces', () => {
 
   assert.match(dark, /bg-slate-950\/75/);
   assert.match(dark, /text-orange-300/);
-  assert.match(dark, /AEC · Module Workspace/);
-  assert.match(light, /bg-white/);
+  assert.match(dark, /AEC · Premium Admin Workspace/);
+  assert.match(light, /bg-white\\/90/);
   assert.match(light, /text-slate-900/);
   assert.match(light, /AEC · মডিউল ওয়ার্কস্পেস/);
   assert.match(light, /দ্রুত কাজ/);
