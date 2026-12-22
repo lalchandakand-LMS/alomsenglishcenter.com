@@ -8,6 +8,32 @@ const projectDir = path.resolve(__dirname, '..');
 const releaseDir = path.join(projectDir, 'release');
 const outZip = path.join(releaseDir, 'aloms-english-center-lms.zip');
 
+const pythonCheck = spawnSync('python3', ['--version'], { encoding: 'utf8' });
+if (pythonCheck.status !== 0) {
+  console.error('Python 3 is required to create the cPanel release ZIP. Install Python 3 and retry.');
+  process.exit(pythonCheck.status ?? 1);
+}
+const pythonVersion = String(pythonCheck.stdout || pythonCheck.stderr || '').match(/Python (\\d+)\\.(\\d+)/);
+if (!pythonVersion || Number(pythonVersion[1]) < 3 || (Number(pythonVersion[1]) === 3 && Number(pythonVersion[2]) < 8)) {
+  console.error('Python 3.8 or newer is required to create the cPanel release ZIP.');
+  process.exit(1);
+}
+
+const requiredRuntimeFiles = [
+  'app.js', 'package.json', 'package-lock.json',
+  'dist/index.html', 'dist-server/server/index.js',
+  'node_modules/tsx/package.json', 'node_modules/esbuild/package.json',
+  'node_modules/@esbuild/linux-x64/bin/esbuild',
+  'node_modules/express/package.json', 'node_modules/mysql2/package.json',
+  'node_modules/dotenv/package.json',
+];
+const missingRuntimeFiles = requiredRuntimeFiles.filter((file) => !fs.existsSync(path.join(projectDir, file)));
+if (missingRuntimeFiles.length > 0) {
+  console.error('Cannot package release; required runtime files are missing:');
+  for (const file of missingRuntimeFiles) console.error('  - ' + file);
+  console.error('Run npm ci, npm run build, and npm prune --omit=dev before packaging.');
+  process.exit(1);
+}
 const pythonScript = `
 import os, zipfile
 
@@ -47,7 +73,20 @@ with zipfile.ZipFile(out_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
             # contains app.js, install.sh, package.json, and the server/ directory.
             arcname = os.path.join(rel_root, fname) if rel_root != '.' else fname
             zf.write(full_path, arcname)
-print(f"Packaged cleanly to {out_zip} ({os.path.getsize(out_zip)} bytes)")
+required = [
+    'app.js', 'package.json', 'package-lock.json',
+    'dist/index.html', 'dist-server/server/index.js',
+    'node_modules/tsx/package.json', 'node_modules/esbuild/package.json',
+    'node_modules/@esbuild/linux-x64/bin/esbuild',
+    'node_modules/express/package.json', 'node_modules/mysql2/package.json',
+    'node_modules/dotenv/package.json',
+]
+with zipfile.ZipFile(out_zip, 'r') as zf:
+    names = set(zf.namelist())
+    missing = [name for name in required if name not in names]
+    if missing:
+        raise RuntimeError('Release ZIP is missing required runtime files: ' + ', '.join(missing))
+print(f"Packaged and verified cleanly to {out_zip} ({os.path.getsize(out_zip)} bytes)")
 `;
 
 if (fs.existsSync(outZip)) {
