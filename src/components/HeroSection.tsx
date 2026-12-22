@@ -378,7 +378,7 @@ export function HeroSection({
                         event.currentTarget.style.setProperty('--aec-card-tilt-x', '0deg');
                         event.currentTarget.style.setProperty('--aec-card-tilt-y', '0deg');
                       }}
-                      className={`aec-hero-track-card card-3d-tilt ${isFeatured ? 'card-frame-active aec-hero-track-card--featured' : 'card-frame-muted'} group w-full ${heroLightSweepEnabled ? '' : 'aec-hero-track-card--no-sweep'}`}
+                      className={`aec-hero-track-card card-3d-tilt relative isolate overflow-hidden rounded-[30px] ${isFeatured ? 'card-frame-active aec-hero-track-card--featured' : 'card-frame-muted'} group w-full ${heroLightSweepEnabled ? '' : 'aec-hero-track-card--no-sweep'}`}
                       style={{
                         '--aec-card-tile-gradient': index < 2
                           ? 'linear-gradient(155deg, rgba(108,226,255,0.96) 0%, rgba(56,174,255,0.9) 50%, rgba(64,114,255,0.94) 100%)'
@@ -439,7 +439,7 @@ export function HeroSection({
                     aria-label={lang === 'bn' ? `${track.titleBn} কোর্সে ভর্তি হতে ক্লিক করুন` : `Click to enroll in ${track.titleEn}`}
                     title={lang === 'bn' ? 'ভর্তি হতে ক্লিক করুন' : 'Click to enroll'}
                     onClick={() => onNavigateCategory ? onNavigateCategory(track.category) : onSelectCategory(track.category)}
-                    className={`aec-admission-card-badge ${heroLightSweepEnabled ? "" : "aec-admission-card-badge--no-sweep"}`}
+                    className={`aec-admission-card-badge relative isolate overflow-hidden rounded-[18px] ${heroLightSweepEnabled ? "" : "aec-admission-card-badge--no-sweep"}`}
                     style={{ "--aec-card-sweep-speed": `${cardLightSweepSpeed}s`, "--aec-card-sweep-brightness": String(cardLightSweepBrightness), "--aec-card-sweep-color": cardLightSweepColor, "--aec-card-sweep-blur": cardLightSweepBlur, "--aec-card-sweep-width": cardLightSweepWidth } as CSSProperties}
                   >
                     <span style={{ animationDelay: `${320 + index * 70}ms` }} className="aec-admission-badge-content badge-glass-glow relative inline-flex h-16 w-[166px] max-w-full items-center justify-center">
