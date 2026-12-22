@@ -3873,6 +3873,8 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   const insertedEnrollmentIds: string[] = [];
   const insertedPaymentIds: string[] = [];
   const insertedAttendanceIds: string[] = [];
+  const insertedTeacherUids: string[] = [];
+  const teacherRunId = crypto.randomUUID().slice(0, 10);
   for (let i = 0; i < 305; i += 1) {
     const id = `analytics-enrollment-${i}`;
     insertedEnrollmentIds.push(id);
@@ -3897,10 +3899,22 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
       [id, 'Analytics Test Student', 'Analytics Test Course', `${today}T10:00:00.000Z`, (['online', 'offline', 'hybrid'] as const)[i % 3], (['present', 'late', 'absent', 'excused'] as const)[i % 4], 'admin-test', `${today}T10:00:00.000Z`]
     );
   }
+  for (let i = 0; i < 105; i += 1) {
+    const uid = `analytics-pending-teacher-${teacherRunId}-${i}`;
+    insertedTeacherUids.push(uid);
+    await db.run(
+      'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+      [uid, uid, `${uid}@analytics.test`, 'test-hash', 'Pending Analytics Teacher ' + i, '', 'teacher', '', `${today}T10:00:00.000Z`]
+    );
+    await db.run(
+      "UPDATE users SET teacher_verification_status = 'pending', teacher_document_url = ? WHERE uid = ?",
+      [`https://example.test/teacher-documents/${uid}`, uid]
+    );
+  }
 
   const response = await apiJson<{ analytics: {
     activeEnrollments: number; completedEnrollments: number; totalPaymentTransactions: number; verifiedPaymentCount: number; verifiedRevenueBdt: number;
-    pendingPaymentCount: number; pendingRevenueBdt: number; rejectedPaymentCount: number; paymentGatewayBreakdown: Array<{ gateway: string; count: number; amountBdt: number }>; attendanceTotalToday: number; totalAttendanceRecords: number;
+    pendingPaymentCount: number; pendingRevenueBdt: number; rejectedPaymentCount: number; paymentGatewayBreakdown: Array<{ gateway: string; count: number; amountBdt: number }>; attendanceTotalToday: number; attendanceCourseCountToday: number; pendingTeacherVerificationCount: number; totalAttendanceRecords: number;
     approvedAdmissionApplications: number; rejectedAdmissionApplications: number; attendancePresentToday: number; attendanceLateToday: number; attendanceAbsentToday: number; attendanceExcusedToday: number; attendanceOnlineRecords: number; attendanceOfflineRecords: number; attendanceHybridRecords: number; todayLiveClassCount: number; totalAdmissionApplications: number; pendingAdmissionApplications: number; revenueByCategory: Array<{ category: string; count: number; revenueBdt: number }>;
   }; branchManagers: unknown[]; guardianReports: unknown[]; attendance: unknown[]; payments: Array<{ status: string }>; liveClassCount: number }>(`/api/admin/overview?today=${today}`, { token: adminToken, pinToken: adminPinToken });
   assert.equal(response.status, 200);
@@ -3927,19 +3941,22 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   const expectedPayments = await db.get<{ total: number; verifiedCount: number; verified: number; pending: number; pendingAmount: number; rejected: number }>(
     "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'verified' THEN 1 ELSE 0 END) AS verifiedCount, SUM(CASE WHEN status = 'verified' THEN amount_bdt ELSE 0 END) AS verified, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN status = 'pending' THEN amount_bdt ELSE 0 END) AS pendingAmount, SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected FROM payment_transactions"
   );
-  const expectedAttendance = await db.get<{ total: number; present: number; late: number; absent: number; excused: number; allTimeTotal: number }>(
-    "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present, SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late, SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent, SUM(CASE WHEN status = 'excused' THEN 1 ELSE 0 END) AS excused, (SELECT COUNT(*) FROM attendance_records) AS allTimeTotal FROM attendance_records WHERE DATE(session_date) = ?", [today]
+  const expectedAttendance = await db.get<{ total: number; present: number; late: number; absent: number; excused: number; courseCount: number; allTimeTotal: number }>(
+    "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present, SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late, SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent, SUM(CASE WHEN status = 'excused' THEN 1 ELSE 0 END) AS excused, COUNT(DISTINCT COALESCE(NULLIF(course_id, ''), NULLIF(course_title, ''))) AS courseCount, (SELECT COUNT(*) FROM attendance_records) AS allTimeTotal FROM attendance_records WHERE DATE(session_date) = ?", [today]
   );
   const expectedAdmissions = await db.get<{ total: number; pending: number; approved: number; rejected: number }>(
     "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved, SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected FROM admission_applications"
   );
   const expectedEmployees = await db.get<{ total: number }>("SELECT COUNT(*) AS total FROM users WHERE role = 'employee'");
+  const expectedPendingTeachers = await db.get<{ total: number }>("SELECT COUNT(*) AS total FROM users WHERE role = 'teacher' AND teacher_verification_status = 'pending' AND TRIM(COALESCE(teacher_document_url, '')) <> ''");
   assert.equal(summary.activeEnrollments, Number(expectedEnrollments?.active || 0));
   assert.equal(summary.completedEnrollments, Number(expectedEnrollments?.completed || 0));
   assert.equal(summary.verifiedRevenueBdt, Number(expectedPayments?.verified || 0));
   assert.equal(summary.totalPaymentTransactions, Number(expectedPayments?.total || 0));
   assert.equal(summary.verifiedPaymentCount, Number(expectedPayments?.verifiedCount || 0));
   assert.equal(summary.employeeCount, Number(expectedEmployees?.total || 0));
+  assert.equal(summary.pendingTeacherVerificationCount, Number(expectedPendingTeachers?.total || 0));
+  assert.ok(summary.pendingTeacherVerificationCount >= 105, 'pending teacher verification count must include records beyond the first 100 teachers');
   const trendStart = new Date(today + 'T00:00:00.000Z');
   trendStart.setUTCDate(1);
   trendStart.setUTCMonth(trendStart.getUTCMonth() - 5);
@@ -3962,6 +3979,7 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   assert.equal(summary.attendanceLateToday, Number(expectedAttendance?.late || 0));
   assert.equal(summary.attendanceAbsentToday, Number(expectedAttendance?.absent || 0));
   assert.equal(summary.attendanceExcusedToday, Number(expectedAttendance?.excused || 0));
+  assert.equal(summary.attendanceCourseCountToday, Number(expectedAttendance?.courseCount || 0), 'today course count must be distinct and independent of the bounded attendance preview');
   assert.equal(summary.totalAttendanceRecords, Number(expectedAttendance?.allTimeTotal || 0));
   const expectedAttendanceModes = await db.get<{ online: number; offline: number; hybrid: number }>(
     "SELECT SUM(CASE WHEN mode = 'online' THEN 1 ELSE 0 END) AS online, SUM(CASE WHEN mode = 'offline' THEN 1 ELSE 0 END) AS offline, SUM(CASE WHEN mode = 'hybrid' THEN 1 ELSE 0 END) AS hybrid FROM attendance_records"
@@ -3984,6 +4002,7 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   for (const id of insertedEnrollmentIds) await db.run('DELETE FROM enrollments WHERE id = ?', [id]);
   for (const id of insertedPaymentIds) await db.run('DELETE FROM payment_transactions WHERE id = ?', [id]);
   for (const id of insertedAttendanceIds) await db.run('DELETE FROM attendance_records WHERE id = ?', [id]);
+  for (const uid of insertedTeacherUids) await db.run('DELETE FROM users WHERE uid = ?', [uid]);
   await db.run('UPDATE courses SET published = ?, trashed = ? WHERE id = ?', [course.published, course.trashed, course.id]);
 });
 
