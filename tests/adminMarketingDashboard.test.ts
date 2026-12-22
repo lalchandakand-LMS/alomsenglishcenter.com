@@ -17,4 +17,7 @@ test('Admin dashboard KPI fallbacks never count inactive enrollments or invent a
   const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
   assert.match(dashboard, /courseStats\?\.lowEnrolmentCount \?\? '—'/);
   assert.match(dashboard, /analyticsSummary\?\.activeEnrollments \?\? enrollments\.filter\(\(item\) => item\.status === 'active'\)\.length/);
+  assert.match(dashboard, /!courseStats \? <p[\\s\\S]*?Enrollment statistics are unavailable/);
+  assert.match(dashboard, /courseStats\.lowEnrolmentCourses\.length \? <div/);
+
 });
