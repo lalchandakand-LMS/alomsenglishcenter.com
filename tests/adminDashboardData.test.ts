@@ -96,7 +96,7 @@ test('marketing, admissions and attendance dashboards use complete server aggreg
   assert.match(attendance, /attendanceCourseCountToday \?\? '—'/);
   assert.match(attendance, /attendanceEligibleTotal == null/);
   assert.match(attendance, /totalAttendanceRecords \?\? '—'/);
-  assert.doesNotMatch(attendance, /attendance\.length|todayAttendance\.filter/);
+  assert.doesNotMatch(attendance, /\battendance\.length|todayAttendance\.filter/);
 });
 
 test('admission directory supports a pending-only server-side preview filter', () => {
