@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+
+test('Marketing dashboard displays the unique visitor count returned by visitor analytics', () => {
+  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
+  assert.match(dashboard, /todayVisitors:\s*visitors\.todayUniqueVisitors/);
+  assert.match(dashboard, /label:\s*lang === 'bn' \? 'আজকের ভিজিটর' : "Today's visitors"/);
+  assert.match(dashboard, /value:\s*marketingSnapshot\.loading \? '…' : marketingSnapshot\.todayVisitors/);
+  assert.match(dashboard, /Unique visitors today/);
+});
