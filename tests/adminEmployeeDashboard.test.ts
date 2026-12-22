@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { getAdminEmployeeRoleCounts } from '../src/utils/adminEmployeeDashboard.js';
 
 test('Admin employee dashboard includes every job title, not only the first four', () => {
@@ -27,4 +29,13 @@ test('Admin employee dashboard includes every job title, not only the first four
 
 test('Admin employee dashboard returns an empty role breakdown when there are no employees', () => {
   assert.deepEqual(getAdminEmployeeRoleCounts([]), []);
+});
+
+test('Employee dashboard shows unavailable branch-manager and verification KPIs instead of stale or false zero values', () => {
+  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
+  assert.match(dashboard, /value: employeeSnapshot\.loading \? '…' : employeeSnapshot\.error \? '—' : employeeSnapshot\.branchManagerTotal \?\? branchManagerCount \?\? '—'/);
+  assert.match(dashboard, /analyticsSummary\?\.pendingTeacherVerificationCount \?\? '—'/);
+  assert.match(dashboard, /employeeSnapshot\.loading\?'…':employeeSnapshot\.error?'—':employeeSnapshot\.branchManagerTotal \?\? branchManagerCount \?\? '—'/);
+  assert.match(dashboard, /employeeSnapshot\.loading\?'…':employeeSnapshot\.error?'—':employeeSnapshot\.activeEmployees/);
+  assert.match(dashboard, /employeeSnapshot\.loading\?'…':employeeSnapshot\.error?'—':employeeSnapshot\.inactiveEmployees/);
 });
