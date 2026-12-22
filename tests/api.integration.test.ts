@@ -10,6 +10,7 @@ import { createLmsApp } from '../server/index.js';
 import { checkPersistentRateLimit, resetPersistentRateLimit, signSessionToken } from '../server/middleware/auth.js';
 import { hashVerificationCode, setVerificationMailerForTests } from '../server/services/emailVerification.js';
 import { setLiveKitApiRequestOverrideForTests } from '../server/services/addonProviders.js';
+import { generateStudyCoachResponse } from '../server/services/studyCoach.js';
 
 const TEMP_DB = `/tmp/aec-api-test-${Date.now()}-${Math.random().toString(16).slice(2)}.sqlite`;
 
@@ -345,6 +346,13 @@ test('1a. API health confirms the seeded catalog and retains baseline security h
   assert.equal(health.dbClient, 'sqlite', 'health must report the active adapter used by this isolated test app');
   assert.equal(response.headers.get('x-frame-options'), 'SAMEORIGIN');
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+  assert.match(response.headers.get('permissions-policy') || '', /camera=\(self\).*microphone=\(self\)/);
+  const csp = response.headers.get('content-security-policy') || '';
+  assert.match(csp, /default-src 'self'/);
+  assert.match(csp, /object-src 'none'/);
+  assert.match(csp, /frame-ancestors 'self'/);
+  assert.match(csp, /script-src-attr 'none'/);
 });
 
 test('2. Student self-registration enforces student role and rejects privileged RBAC endpoints', async () => {
@@ -7560,5 +7568,50 @@ test('visitor analytics uses the Bangladesh calendar day and remains Admin-PIN p
     assert.equal(response.data.daily.find((item) => item.date === dayKey)?.views, baselineDayViews + 1);
   } finally {
     await db.run('DELETE FROM public_page_views WHERE id IN (?, ?)', [beforeId, todayId]);
+  }
+});
+
+test('backend audit: persistent rate limits enforce the configured attempt window and can be reset', async () => {
+  const key = 'backend-audit-rate-limit:' + crypto.randomUUID();
+  try {
+    await resetPersistentRateLimit(key);
+    assert.equal((await checkPersistentRateLimit(key, 2, 60_000)).allowed, true);
+    assert.equal((await checkPersistentRateLimit(key, 2, 60_000)).allowed, true);
+    const blocked = await checkPersistentRateLimit(key, 2, 60_000);
+    assert.equal(blocked.allowed, false, 'the request after the configured maximum must be blocked');
+    assert.ok(blocked.retryAfterSeconds > 0, 'blocked attempts must receive a positive retry window');
+  } finally {
+    await resetPersistentRateLimit(key);
+  }
+});
+
+test('backend audit: Study Coach external adapter uses a 10-second timeout and falls back safely', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalTimeout = AbortSignal.timeout;
+  const originalUrl = ENV.studyCoachExternalUrl;
+  const originalApiKey = ENV.studyCoachApiKey;
+  let timeoutMs = 0;
+  let fetchReceivedSignal = false;
+  try {
+    ENV.studyCoachExternalUrl = 'https://study-coach.test.invalid';
+    ENV.studyCoachApiKey = 'test-api-key';
+    AbortSignal.timeout = ((milliseconds: number) => {
+      timeoutMs = milliseconds;
+      return new AbortController().signal;
+    }) as typeof AbortSignal.timeout;
+    globalThis.fetch = async (_input, init) => {
+      fetchReceivedSignal = Boolean(init?.signal);
+      throw new Error('simulated upstream timeout');
+    };
+    const reply = await generateStudyCoachResponse('How can I improve IELTS Writing Task 2?', 'en', db);
+    assert.equal(timeoutMs, 10_000, 'the external adapter must use the configured 10-second timeout');
+    assert.equal(fetchReceivedSignal, true, 'the timeout signal must be passed to fetch');
+    assert.equal(reply.mode, 'self-hosted', 'upstream timeout must fall back to the local Study Coach');
+    assert.ok(reply.answer.length > 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+    AbortSignal.timeout = originalTimeout;
+    ENV.studyCoachExternalUrl = originalUrl;
+    ENV.studyCoachApiKey = originalApiKey;
   }
 });

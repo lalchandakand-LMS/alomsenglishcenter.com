@@ -155,7 +155,7 @@ jobs:
           npm run package:zip
           ZIP=release/aloms-english-center-lms.zip
           unzip -t "$ZIP"
-          for required in app.js package.json package-lock.json server/index.ts dist/index.html dist-server/server/index.js server/migrations/mysql/002_attendance_dedup_keys.sql node_modules/express/package.json node_modules/mysql2/package.json node_modules/dotenv/package.json; do
+          for required in app.js package.json package-lock.json server/index.ts dist/index.html dist-server/server/index.js server/migrations/mysql/002_attendance_dedup_keys.sql node_modules/express/package.json node_modules/mysql2/package.json node_modules/dotenv/package.json node_modules/tsx/package.json node_modules/esbuild/package.json node_modules/@esbuild/linux-x64/bin/esbuild; do
             unzip -Z1 "$ZIP" | grep -qx "$required" || { echo "Missing release file: $required"; exit 1; }
           done
           unzip -p "$ZIP" package.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{if(JSON.parse(s).version!=='3.0.0')process.exit(1)})"

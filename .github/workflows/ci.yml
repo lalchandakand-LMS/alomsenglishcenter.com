@@ -86,7 +86,7 @@ jobs:
           set -euo pipefail
           ZIP=release/aloms-english-center-lms.zip
           unzip -t "$ZIP"
-          for required in app.js package.json dist/index.html dist-server/server/index.js node_modules/express/package.json node_modules/mysql2/package.json node_modules/dotenv/package.json; do
+          for required in app.js package.json dist/index.html dist-server/server/index.js node_modules/express/package.json node_modules/mysql2/package.json node_modules/dotenv/package.json node_modules/tsx/package.json node_modules/esbuild/package.json node_modules/@esbuild/linux-x64/bin/esbuild; do
             unzip -Z1 "$ZIP" | grep -qx "$required" || { echo "Missing release file: $required"; exit 1; }
           done
           if unzip -Z1 "$ZIP" | grep -Eq "^(\.github|docs|documents|tests|storage)/"; then
