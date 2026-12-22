@@ -79,6 +79,8 @@ export function EmployeePortalView({
     supportTickets?: Array<{ id: string; studentName: string; subject: string; priority: string; status: string; assignedEmployeeUid: string | null; messages: Array<{ id: string; authorRole: string; body: string; createdAt: string }> }>;
   }>({});
   const [workspaceError, setWorkspaceError] = useState('');
+  const [employeeSupportPage, setEmployeeSupportPage] = useState(1);
+  const [employeeSupportPagination, setEmployeeSupportPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 1 });
   const [workspaceActionBusy, setWorkspaceActionBusy] = useState<string | null>(null);
   const [replyOpenTicketId, setReplyOpenTicketId] = useState<string | null>(null);
   const [supportReplyDrafts, setSupportReplyDrafts] = useState<Record<string, string>>({});
@@ -124,10 +126,10 @@ export function EmployeePortalView({
     if (permissions.has('reports.read')) tasks.push(apiClient.getEmployeeReports().then((r) => { if (active) setWorkspace((v) => ({ ...v, reports: r })); }));
     if (permissions.has('certificates.read')) tasks.push(apiClient.getEmployeeCertificates().then((r) => { if (active) setWorkspace((v) => ({ ...v, certificates: r.certificates })); }));
     if (permissions.has('hr.directory.read')) tasks.push(apiClient.getEmployeeStaffDirectory().then((r) => { if (active) setWorkspace((v) => ({ ...v, staffDirectory: r.staff })); }));
-    if (permissions.has('support.tickets.manage')) tasks.push(apiClient.getEmployeeSupportTickets().then((r) => { if (active) setWorkspace((v) => ({ ...v, supportTickets: r.tickets })); }));
+    if (permissions.has('support.tickets.manage')) tasks.push(apiClient.getEmployeeSupportTickets(employeeSupportPage).then((r) => { if (active) { setWorkspace((v) => ({ ...v, supportTickets: r.tickets })); setEmployeeSupportPagination(r.pagination); } }));
     Promise.all(tasks).catch((err) => { if (active) setWorkspaceError(err instanceof Error ? err.message : 'Some branch information could not be loaded.'); });
     return () => { active = false; };
-  }, [profile]);
+  }, [profile, employeeSupportPage]);
   useEffect(() => {
     if (!profile?.permissions.includes('attendance.manage')) return;
     let active = true;
@@ -172,8 +174,8 @@ export function EmployeePortalView({
     setWorkspaceActionBusy(id); setWorkspaceError('');
     try {
       await apiClient.updateEmployeeSupportTicket(id, { status });
-      const refreshed = await apiClient.getEmployeeSupportTickets();
-      setWorkspace((current) => ({ ...current, supportTickets: refreshed.tickets }));
+      const refreshed = await apiClient.getEmployeeSupportTickets(employeeSupportPage);
+      setWorkspace((current) => ({ ...current, supportTickets: refreshed.tickets })); setEmployeeSupportPagination(refreshed.pagination);
     } catch (err) { setWorkspaceError(err instanceof Error ? err.message : 'Support ticket update failed.'); }
     finally { setWorkspaceActionBusy(null); }
   };
@@ -363,6 +365,7 @@ export function EmployeePortalView({
                 </article>
               ))}
               {!workspace.supportTickets.length && <p className="text-sm text-slate-500">{bn ? 'কোনো টিকিট নেই।' : 'No tickets in your queue.'}</p>}
+              {employeeSupportPagination.totalPages > 1 && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-500/15 pt-3"><button type="button" disabled={employeeSupportPage <= 1} onClick={() => setEmployeeSupportPage((page) => Math.max(1, page - 1))} className="rounded-lg border px-3 py-2 text-xs disabled:opacity-40">{bn ? 'আগের পৃষ্ঠা' : 'Previous'}</button><span className="text-xs text-slate-500">{bn ? 'পৃষ্ঠা' : 'Page'} {employeeSupportPage}/{employeeSupportPagination.totalPages} · {employeeSupportPagination.total} {bn ? 'টি টিকিট' : 'tickets'}</span><button type="button" disabled={employeeSupportPage >= employeeSupportPagination.totalPages} onClick={() => setEmployeeSupportPage((page) => Math.min(employeeSupportPagination.totalPages, page + 1))} className="rounded-lg border px-3 py-2 text-xs disabled:opacity-40">{bn ? 'পরের পৃষ্ঠা' : 'Next'}</button></div>}
             </div>
           </section>
         )}
