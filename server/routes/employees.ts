@@ -2,7 +2,7 @@ import { Router, type Response, type NextFunction } from 'express';
 import crypto from 'node:crypto';
 import { getDb } from '../db/adapter.js';
 import { hashSecret, mapDbUserToProfile, requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
-import { requireAdminPin } from './admin.js';
+import { requireAdminPin } from '../middleware/adminPin.js';
 
 export const employeeAdminRouter = Router();
 export const employeePortalRouter = Router();
