@@ -111,3 +111,14 @@ test('granular visual effect scopes keep homepage card sweeps independent and ex
   assert.match(markup, /linear-gradient\(90deg, transparent 0%,/);
   assert.match(markup, /aec-ve-border-flow/);
 });
+
+
+test('global visual effects preserve each homepage card sweep gradient and blur', () => {
+  const markup = renderToStaticMarkup(createElement(VisualEffectsRuntime, {
+    settings: { enabled: true, homepageEnabled: true, homepageCardsEnabled: true, lightSweepEnabled: true },
+  }));
+
+  assert.doesNotMatch(markup, /background: ${sweepBackground} !important/);
+  assert.doesNotMatch(markup, /filter: blur\\(2\\.8px\\)/);
+  assert.match(markup, /animation-delay: calc\\(var\\(--aec-home-card-index, 0\\) \\* 720ms\\) !important/);
+});
