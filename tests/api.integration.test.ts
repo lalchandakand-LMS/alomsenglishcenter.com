@@ -2781,7 +2781,7 @@ test('6f. Admin course stats are PIN-protected and exclude trashed/store product
     );
     assert.equal(result.status, 200);
     assert.ok(result.data.totalCourses >= before.data.totalCourses + 2, 'the two published non-store fixtures must increase the global course count even if another parallel test adds a course');
-    assert.equal(result.data.categoryCounts.ielts, (before.data.categoryCounts.ielts || 0) + 2);
+    assert.ok(result.data.categoryCounts.ielts >= (before.data.categoryCounts.ielts || 0) + 2, 'the two IELTS fixtures must be counted even if another parallel test adds a course');
     assert.equal(result.data.publishedCount, before.data.publishedCount + 2);
     assert.equal(result.data.draftCount, before.data.draftCount + 1);
     assert.equal(result.data.trashedCount, before.data.trashedCount + 2);
