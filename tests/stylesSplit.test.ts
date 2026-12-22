@@ -21,7 +21,7 @@ test('extracted homepage interaction stylesheet retains card, badge, sweep and r
     '.badge-sweep-beam',
     '.aec-admission-card-badge--no-sweep',
     '@media(prefers-reduced-motion:reduce)',
-  ]) assert.ok(css.includes(selector), \`Missing extracted rule: \${selector}\`);
+  ]) assert.ok(css.includes(selector), 'Missing extracted rule: ' + selector);
 });
 
 test('extracted confirmation dialog stylesheet retains accessible dialog surfaces and focus styling', () => {
@@ -32,5 +32,5 @@ test('extracted confirmation dialog stylesheet retains accessible dialog surface
     '.aec-confirm-dialog__panel',
     '.aec-confirm-dialog__button:focus-visible',
     '.aec-confirm-dialog__button--danger',
-  ]) assert.ok(css.includes(selector), \`Missing extracted rule: \${selector}\`);
+  ]) assert.ok(css.includes(selector), 'Missing extracted rule: ' + selector);
 });
