@@ -39,7 +39,10 @@ test('homepage slider has an independent visibility control without changing sli
   const hero = await read('../src/components/HeroSection.tsx');
 
   assert.match(admin, /\['hero-slider', 'Hero Promotional Slider'\]/);
-  assert.match(hero, /homeSectionVisibility\?\.\['hero-slider'\] !== false && s\.active/);
+  const scheduler = await read('../src/utils/heroSliderSchedule.ts');
+  assert.match(hero, /homeSectionVisibility\?\.\['hero-slider'\] === false/);
+  assert.match(hero, /getVisibleHeroSlides\(\(settings\.heroSliders \|\| \[\]\)\.filter\(\(slide\) => isSafeImageSrc\(slide\.imageUrl\)\)\)/);
+  assert.match(scheduler, /slide\.active && \(!slide\.startDate/);
 });
 
 test('custom homepage sections share the global section order manager', async () => {

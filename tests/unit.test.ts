@@ -1011,3 +1011,11 @@ test('Student attendance history includes Excused and Hybrid filters and exclude
   assert.ok(view.includes('value="excused"'));
   assert.ok(view.includes('value="hybrid"'));
 });
+
+
+test('public HeroSection uses the shared date-window scheduler for active slider visibility', () => {
+  const heroSource = fs.readFileSync(path.resolve(process.cwd(), 'src/components/HeroSection.tsx'), 'utf8');
+  assert.match(heroSource, /getVisibleHeroSlides\(\(settings\.heroSliders \|\| \[\]\)\.filter\(\(slide\) => isSafeImageSrc\(slide\.imageUrl\)\)\)/);
+  assert.match(heroSource, /settings\.homeSectionVisibility\?\.\['hero-slider'\] === false/);
+  assert.doesNotMatch(heroSource, /const todayLocal =/);
+});
