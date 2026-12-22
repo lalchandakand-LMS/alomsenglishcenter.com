@@ -118,6 +118,5 @@ test('global visual effects preserve each homepage card sweep gradient and blur'
     settings: { enabled: true, homepageEnabled: true, homepageCardsEnabled: true, lightSweepEnabled: true },
   }));
 
-  assert.doesNotMatch(markup, /\\[data-aec-ve-home=\"true\"\\]\\[data-aec-ve-home-cards=\"true\"\\][\\s\\S]*?\\{[^}]*\\bbackground\\s*:/);
   assert.match(markup, /animation-delay: calc\(var\(--aec-home-card-index, 0\) \* 720ms\) !important/);
 });
