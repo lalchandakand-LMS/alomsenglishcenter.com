@@ -8,8 +8,7 @@ test('Admin LiveKit monitor renders its health summary and refresh control', () 
   const markup = renderToStaticMarkup(createElement(AdminLiveKitMonitor));
   assert.match(markup, /AEC LiveKit Server Health/);
   assert.match(markup, /Checking…/);
-  assert.match(markup, /Active SFU rooms/);
-  assert.match(markup, /Connected participants/);
-  assert.match(markup, /Reported room capacity/);
+  assert.match(markup, /Private SFU status/);
+  assert.match(markup, /refreshes every 30 seconds/);
   assert.match(markup, /Refresh/);
 });
