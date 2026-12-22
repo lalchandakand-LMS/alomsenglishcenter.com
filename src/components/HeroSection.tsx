@@ -25,6 +25,7 @@ import {
   normalizeHexColor,
   resolveCdnImageUrl,
 } from '../utils/lmsLogic';
+import { getVisibleHeroSlides } from '../utils/heroSliderSchedule';
 
 interface HeroSectionProps {
   settings: SiteSettings;
