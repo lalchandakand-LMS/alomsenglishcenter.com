@@ -2998,6 +2998,7 @@ function AdminOperationsPanels({
       stats={[
         { label: lang === 'bn' ? 'আজকের রেকর্ড' : "Today's records", value: todayTotal, detail: lang === 'bn' ? 'সার্ভারের আজকের গণনা' : 'Server-reported records today' },
         { label: lang === 'bn' ? 'যেসব কোর্সে উপস্থিতি হয়েছে' : 'Courses with attendance today', value: analyticsSummary?.attendanceCourseCountToday ?? 0, detail: lang === 'bn' ? 'আজকের রেকর্ডে স্বতন্ত্র কোর্স' : 'Distinct courses represented in today’s records' },
+        { label: lang === 'bn' ? 'সক্রিয় কোর্স' : 'Active courses', value: courseStats?.totalCourses ?? courses.filter((item) => !item.trashed && !isStoreProductCategory(item.category)).length, detail: lang === 'bn' ? 'প্রকাশিত ও খসড়া; ট্র্যাশ ও বুক স্টোর বাদ' : 'Published and draft; excludes trash and store products' },
         { label: lang === 'bn' ? 'আজকের উপস্থিতির হার' : "Today's attendance rate", value: attendanceRate + '%', detail: lang === 'bn' ? 'দেরিসহ উপস্থিত; এক্সকিউজড বাদ' : 'Present plus late; excused records excluded' },
         { label: lang === 'bn' ? 'উপস্থিত' : 'Present', value: todayPresent, detail: lang === 'bn' ? 'সময়ে উপস্থিত' : 'On-time attendance' },
         { label: lang === 'bn' ? 'দেরি' : 'Late', value: todayLate, detail: lang === 'bn' ? 'দেরিতে উপস্থিত' : 'Arrived late' },
