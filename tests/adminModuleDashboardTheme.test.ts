@@ -15,10 +15,10 @@ test('Admin module dashboard renders readable dark and light surfaces', () => {
   const dark = renderToStaticMarkup(createElement(AdminModuleDashboard, { ...base, isDark: true, lang: 'en' }));
   const light = renderToStaticMarkup(createElement(AdminModuleDashboard, { ...base, isDark: false, lang: 'bn' }));
 
-  assert.match(dark, /bg-slate-950\/75/);
+  assert.match(dark, /bg-slate-950\/70/);
   assert.match(dark, /text-orange-300/);
   assert.match(dark, /AEC · Premium Admin Workspace/);
-  assert.match(light, /bg-white\\/90/);
+  assert.match(light, /bg-white\/90/);
   assert.match(light, /text-slate-900/);
   assert.match(light, /AEC · মডিউল ওয়ার্কস্পেস/);
   assert.match(light, /দ্রুত কাজ/);
