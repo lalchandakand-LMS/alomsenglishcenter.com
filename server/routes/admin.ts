@@ -1045,7 +1045,7 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       mapCourseRow
     );
     const [upcomingLiveClassRows, liveClassCountRow] = await Promise.all([
-      db.all<Record<string, unknown>>('SELECT * FROM live_classes WHERE scheduled_iso >= ? ORDER BY scheduled_iso ASC, id ASC LIMIT 10', [new Date().toISOString()]),
+      db.all<Record<string, unknown>>('SELECT * FROM live_classes WHERE scheduled_iso >= ? AND trashed = 0 ORDER BY scheduled_iso ASC, id ASC LIMIT 10', [new Date().toISOString()]),
       db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM live_classes WHERE active = 1'),
     ]);
     const liveClasses = upcomingLiveClassRows.map(mapLiveClassRow);
