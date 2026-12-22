@@ -18,4 +18,6 @@ test('upcoming Admin live classes are sorted, bounded and exclude past or trashe
   const upcoming = getUpcomingAdminLiveClasses(classes, now, 5);
   assert.deepEqual(upcoming.map((item) => item.id), ['soonest', 'paused', 'later', 'fourth', 'fifth']);
   assert.equal(getUpcomingAdminLiveClasses(classes, now, 0).length, 0);
+  assert.deepEqual(getUpcomingAdminLiveClasses([], now), [], 'an empty schedule must render an empty state');
+  assert.deepEqual(getUpcomingAdminLiveClasses([{ id: 'past-only', scheduledIso: '2026-12-21T09:00:00.000Z' }], now), []);
 });
