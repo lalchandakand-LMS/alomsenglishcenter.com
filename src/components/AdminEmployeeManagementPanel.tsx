@@ -54,7 +54,7 @@ function getEmployeePermissionLabel(permission: string, lang: AppLanguage) {
   return [resources[resource] || resource, actions[action] || action || ''].filter(Boolean).join(' — ');
 }
 
-function AdminEmployeeManagementPanel({ campuses, lang, onNotify }: { campuses: CampusItem[]; lang: AppLanguage; onNotify: (message: string) => void }) {
+export function AdminEmployeeManagementPanel({ campuses, lang, onNotify }: { campuses: CampusItem[]; lang: AppLanguage; onNotify: (message: string) => void }) {
   const [employees, setEmployees] = useState<EmployeeAccount[]>([]);
   const [auditEvents, setAuditEvents] = useState<Array<{ actorEmail: string; actorRole: string; actionType: string; summary: string; createdAt: string }>>([]);
   const [availablePermissions, setAvailablePermissions] = useState<string[]>([]);
