@@ -3,13 +3,24 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AdminSeoSecuritySettings } from '../src/components/AdminSeoSecuritySettings';
-import { SEED_SITE_SETTINGS } from '../src/data/seedCatalog';
+import type { SiteSettings } from '../src/types/lms';
+
+const seo = {
+  logoUrl: '/aec-logo.png', siteTitle: "Alom's English Center", ogImageUrl: '/aec-share.png', faviconUrl: '/aec-share.png',
+  cdnBaseUrl: '', metaDescription: 'English learning and IELTS preparation', metaKeywords: '', gaMeasurementId: '', fbPixelId: '',
+  canonicalUrl: 'https://alomsenglishcenter.com', gtmContainerId: '', hotjarSiteId: '', cloudflareBeaconToken: '',
+  googleConversionId: '', googleConversionLabel: '', mixpanelToken: '', schemaOrgPhone: '', schemaOrgAddress: '',
+  googleSearchConsoleVerification: '', googleBusinessProfileUrl: '', googleMapsUrl: '', schemaOrgAddressLocality: '',
+  schemaOrgAddressRegion: '', schemaOrgPostalCode: '', schemaOrgAddressCountry: 'BD',
+} as NonNullable<SiteSettings['seoMeta']>;
+const sec = { requirePinAndOtp: true, hideAdminNavLink: true } as NonNullable<SiteSettings['securitySettings']>;
+const draft = { seoMeta: seo, securitySettings: sec, mobileAppIconUrl: '' } as SiteSettings;
 
 test('Admin SEO and security settings render branding, search verification and access controls', () => {
   const markup = renderToStaticMarkup(createElement(AdminSeoSecuritySettings, {
-    draft: SEED_SITE_SETTINGS,
-    seo: SEED_SITE_SETTINGS.seoMeta!,
-    sec: SEED_SITE_SETTINGS.securitySettings!,
+    draft,
+    seo,
+    sec,
     seoPublicOrigin: 'https://alomsenglishcenter.com',
     setDraft: () => undefined,
     isDark: true,
