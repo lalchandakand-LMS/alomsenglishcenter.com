@@ -345,6 +345,13 @@ test('1a. API health confirms the seeded catalog and retains baseline security h
   assert.equal(health.dbClient, 'sqlite', 'health must report the active adapter used by this isolated test app');
   assert.equal(response.headers.get('x-frame-options'), 'SAMEORIGIN');
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+  assert.match(response.headers.get('permissions-policy') || '', /camera=\(self\).*microphone=\(self\)/);
+  const csp = response.headers.get('content-security-policy') || '';
+  assert.match(csp, /default-src 'self'/);
+  assert.match(csp, /object-src 'none'/);
+  assert.match(csp, /frame-ancestors 'self'/);
+  assert.match(csp, /script-src-attr 'none'/);
 });
 
 test('2. Student self-registration enforces student role and rejects privileged RBAC endpoints', async () => {
