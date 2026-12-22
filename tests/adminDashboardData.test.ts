@@ -21,3 +21,17 @@ test('upcoming Admin live classes are sorted, bounded and exclude past or trashe
   assert.deepEqual(getUpcomingAdminLiveClasses([], now), [], 'an empty schedule must render an empty state');
   assert.deepEqual(getUpcomingAdminLiveClasses([{ id: 'past-only', scheduledIso: '2026-12-21T09:00:00.000Z' }], now), []);
 });
+
+
+test('attendance dashboard course count counts distinct non-empty course IDs', async () => {
+  const { getDistinctAttendanceCourseCount } = await import('../src/utils/attendanceDashboardData.js');
+  assert.equal(getDistinctAttendanceCourseCount([
+    { courseId: 'course-a' },
+    { courseId: 'course-a' },
+    { courseId: 'course-b' },
+    { courseId: '' },
+    { courseId: null },
+    {},
+  ]), 2);
+  assert.equal(getDistinctAttendanceCourseCount([]), 0);
+});
