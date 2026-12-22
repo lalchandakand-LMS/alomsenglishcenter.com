@@ -3017,6 +3017,8 @@ function AdminOperationsPanels({
       </AdminModuleDashboard>;
   }
   if (tab === 'live-classes-dashboard') {
+    const todayKey = getDhakaDateKey();
+    const todayLiveClasses = liveClasses.filter((item) => item.active && item.scheduledIso && getDhakaDateKey(new Date(item.scheduledIso)) === todayKey);
     const upcomingLiveClasses = getUpcomingAdminLiveClasses(liveClasses, Date.now(), 5);
     const pendingGradingCount = assignmentSubmissions.filter((item) => item.status === 'submitted').length;
     const upcomingExamCount = exams.filter((item) => item.active).length;
