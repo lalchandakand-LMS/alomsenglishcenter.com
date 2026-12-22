@@ -119,4 +119,5 @@ test('global visual effects preserve each homepage card sweep gradient and blur'
   }));
 
   assert.match(markup, /animation-delay: calc\(var\(--aec-home-card-index, 0\) \* 720ms\) !important/);
+  assert.doesNotMatch(markup, /filter: blur\(2\.8px\)/);
 });
