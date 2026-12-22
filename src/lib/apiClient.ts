@@ -170,6 +170,8 @@ export interface BootstrapResponse {
 }
 
 export const apiClient = {
+  getAdminCommunicationCampaigns: () => request<{ campaigns: any[] }>('/api/admin/communications/campaigns'),
+  createAdminCommunicationCampaign: (payload: unknown) => request<{ campaign: any; sendingEnabled: boolean }>('/api/admin/communications/campaigns', { method: 'POST', body: JSON.stringify(payload) }),
   // Installer & Health
   getHealth: () =>
     request<{ ok: boolean; platform: string; version: string; dbClient: string }>('/api/health'),
