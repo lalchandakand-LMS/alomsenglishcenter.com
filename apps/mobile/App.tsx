@@ -22,6 +22,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
 import { LiveClassroomScreen } from './src/LiveClassroomScreen';
@@ -65,6 +66,7 @@ type Screen = 'catalog' | 'course';
 type AppTab = 'home' | 'courses' | 'live' | 'profile';
 
 export default function App() {
+  const { width: viewportWidth } = useWindowDimensions();
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<ApiUser | null>(null);
   const [adminPinToken, setAdminPinToken] = useState<string | null>(null);
@@ -926,7 +928,7 @@ export default function App() {
             {!!homeSettings?.heroSliders?.filter((slide) => slide.active && (slide.mobileImageUrl || slide.imageUrl)).length ? (
               <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={styles.heroCarousel}>
                 {homeSettings.heroSliders.filter((slide) => slide.active && (slide.mobileImageUrl || slide.imageUrl)).sort((a, b) => (a.order || 0) - (b.order || 0)).map((slide) => (
-                  <View key={slide.id} style={styles.heroSlide}>
+                  <View key={slide.id} style={[styles.heroSlide, { width: Math.max(220, Math.min(286, viewportWidth - 44)) }]}>
                     <Image source={{ uri: resolveImageUrl(slide.mobileImageUrl || slide.imageUrl) }} style={styles.heroImage} resizeMode="cover" />
                     {!!slide.titleBn && <Text style={styles.heroSlideTitle}>{formatDisplayText(slide.titleBn)}</Text>}
                     {!!slide.subtitleBn && <Text style={styles.heroSlideSubtitle}>{formatDisplayText(slide.subtitleBn)}</Text>}
