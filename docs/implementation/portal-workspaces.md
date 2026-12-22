@@ -1,16 +1,23 @@
 ## Scope
-This draft tracks portal gaps from the supplied audit. Existing portal APIs and UI will be inspected before changing anything; already-working features will not be rebuilt.
+Portal gaps from the supplied audit were checked against the current implementation. The reported missing screens and APIs are already implemented on `main`; this workstream records verification and regression coverage rather than rebuilding existing workspaces.
 
 ## Acceptance checklist
-- [ ] Verify Guardian workspace consumes attendance, payment/receipt, live-class, routine and notice data with correct pagination and linked-student authorization.
-- [ ] Complete missing guardian attendance/payment history and receipt visibility only where the UI is incomplete.
-- [ ] Verify Teacher roster/course/student selection, bulk attendance, edit/delete, filters and CSV export.
-- [ ] Verify Branch Manager batch/room/teacher schedule, bulk attendance, edit/delete and CSV export.
-- [ ] Complete employee PortalWorkspaceShell and attendance student/course selection where still absent.
-- [ ] Complete Student attendance percentage/KPI and filtering.
-- [ ] Preserve role-based portal visibility for Student, Teacher, Guardian and Branch Manager.
-- [ ] Add API/UI regression tests and verify authorization boundaries.
+- [x] Guardian workspace consumes paginated attendance and payment history plus linked-student live classes, routines and notices through `/api/guardian/workspace`; guardian authorization scopes every requested student to linked guardian reports.
+- [x] Guardian UI renders attendance history and pagination, payment receipts with print/PDF and download actions, upcoming live classes, weekly routines and branch notices.
+- [x] Teacher attendance provides paginated searchable enrolled-student/course roster selection, single and bulk attendance, edit/delete, status/mode/date filters, and CSV export.
+- [x] Branch Manager attendance provides paginated roster selection, single and bulk attendance, edit/delete, search/status/mode/date filters, and CSV export across all filtered pages.
+- [x] Branch Manager schedule/resources include live-class schedule, weekly routines, batches and rooms; API tests enforce branch, teacher and batch ownership.
+- [x] Employee workspace uses `PortalWorkspaceShell`; attendance entry uses searchable, paginated eligible student selection and course selection rather than manually typed email/course names.
+- [x] Student My Learning attendance computes attendance-rate KPI (excluding excused records from the denominator), study streak, and status/mode/date filters.
+- [x] Role-based portal routing and data isolation are covered by API integration tests; Guardian workspace, Guardian row-level isolation, Branch Manager branch isolation, employee roster authorization, and weekly-routine visibility have explicit regression coverage.
+- [x] Status badges distinguish present (emerald), late (amber), absent (rose), and excused (sky/neutral) states in the relevant attendance workspaces.
+
+## Evidence reviewed
+- `tests/api.integration.test.ts`: Guardian workspace data, linked-student isolation, branch attendance scope, employee attendance option authorization, weekly routine visibility and notification isolation.
+- `tests/attendanceCsv.test.ts`, `tests/attendanceMetrics.test.ts`, and `tests/teacherAttendanceSummary.test.ts`: CSV, attendance metrics and full-range daily teacher summaries.
+- `src/components/GuardianPanelView.tsx`, `TeacherPanelView.tsx`, `BranchManagerPanelView.tsx`, `EmployeePortalView.tsx`, and `MyLearningView.tsx`: portal UI workflows and role-specific shells.
 
 ## Safety
 - Do not create extra Admin accounts. Staff roles remain staff accounts with granular permissions.
-- Avoid duplicating existing combined workspace APIs.
+- Keep the combined portal APIs and role-scoped data access; do not duplicate existing workspaces.
+- No portal redesign or behavior rewrite is needed for the reported audit gaps because the audited functionality is already present on `main`.
