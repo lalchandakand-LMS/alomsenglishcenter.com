@@ -136,6 +136,6 @@ test('homepage sweep runtime preserves the dedicated Theme Settings color, brigh
   assert.doesNotMatch(rule, /background:/);
   assert.doesNotMatch(rule, /animation-duration:/);
   assert.doesNotMatch(rule, /filter:/);
-  assert.match(rule, /animation-delay:\\s*calc\\(var\\(--aec-home-card-index,\\s*0\\)\\s*\\*\\s*840ms\\)/);
-  assert.match(rule, /animation-direction:\\s*reverse/);
+  assert.ok(rule.includes('animation-delay: calc(var(--aec-home-card-index, 0) * 840ms)'), 'homepage cards retain per-card stagger');
+  assert.ok(rule.includes('animation-direction: reverse'), 'homepage card sweep direction remains configurable');
 });
