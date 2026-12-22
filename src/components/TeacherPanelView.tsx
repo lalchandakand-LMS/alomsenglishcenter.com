@@ -48,6 +48,7 @@ import {
 import { COURSE_CATEGORIES, isSafeNavigationUrl, sanitizeSlug } from '../utils/lmsLogic';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
 import { getDhakaDateKey } from '../utils/dhakaDate';
+import { getTeacherAttendanceDaySummary, type TeacherAttendanceDailySummary } from '../utils/teacherAttendanceSummary';
 import { confirmAction } from '../utils/confirmDialog';
 
 interface TeacherPanelViewProps {
@@ -92,7 +93,7 @@ function TeacherTabContent({
   assignments: Assignment[];
   submissions: AssignmentSubmission[];
   attendance: AttendanceRecord[];
-  attendanceSummaryByDate: Array<{ sessionDate: string; total: number; present: number; late: number; absent: number; excused: number }>;
+  attendanceSummaryByDate: TeacherAttendanceDailySummary[];
   onReload: () => Promise<void>;
   onSelectTab: (tab: TeacherTab) => void;
   lang: AppLanguage;
@@ -117,9 +118,9 @@ function TeacherTabContent({
   const todayKey = dateKey(clockNow);
   const todayLiveClasses = liveClasses.filter((item) => item.active && !item.trashed && dateKey(item.scheduledIso) === todayKey).sort((a,b) => Date.parse(a.scheduledIso)-Date.parse(b.scheduledIso));
   const todayAttendance = attendance.filter((item) => dateKey(item.sessionDate) === todayKey);
-  const todayAttendanceSummary = attendanceSummaryByDate.find((item) => dateKey(item.sessionDate) === todayKey);
+  const todayAttendanceSummary = getTeacherAttendanceDaySummary(attendanceSummaryByDate, todayKey, dateKey);
   const pendingScripts = submissions.filter((item) => item.status === 'submitted');
-  const weeklyAttendance = Array.from({length:7},(_,index) => { const d = new Date(clockNow); d.setDate(d.getDate()-(6-index)); const key = dateKey(d.getTime()); const summary = attendanceSummaryByDate.find((item) => dateKey(item.sessionDate) === key); return { key, label: d.toLocaleDateString('en-US',{weekday:'short'}), count: summary?.total ?? 0 }; });
+  const weeklyAttendance = Array.from({length:7},(_,index) => { const d = new Date(clockNow); d.setDate(d.getDate()-(6-index)); const key = dateKey(d.getTime()); const summary = getTeacherAttendanceDaySummary(attendanceSummaryByDate, key, dateKey); return { key, label: d.toLocaleDateString('en-US',{weekday:'short'}), count: summary.total }; });
   const weeklyMax = Math.max(1,...weeklyAttendance.map((item) => item.count));
   const teacherCourses = courses.filter((course) => !course.trashed).slice(0,8);
 
@@ -1628,7 +1629,7 @@ export function TeacherPanelView({
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [submissions, setSubmissions] = useState<AssignmentSubmission[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
-  const [attendanceSummaryByDate, setAttendanceSummaryByDate] = useState<Array<{ sessionDate: string; total: number; present: number; late: number; absent: number; excused: number }>>([]);
+  const [attendanceSummaryByDate, setAttendanceSummaryByDate] = useState<TeacherAttendanceDailySummary[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const isTeacherOrAdmin =
