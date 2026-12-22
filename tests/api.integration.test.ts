@@ -2521,6 +2521,73 @@ test('6. Carousel manager persists desktop + mobile slides and animation config 
   assert.equal(bootRes.data.settings.heroSliders[0].mobileImageUrl, '/assets/slider-spoken.jpg');
 });
 
+test('6a1. Admin hero carousel supports slide create, reorder, update, delete and restore', async () => {
+  type CarouselSnapshot = {
+    settings: {
+      heroSliders: Array<Record<string, unknown>>;
+      carouselSettings: Record<string, unknown>;
+    };
+  };
+  const before = await apiJson<CarouselSnapshot>('/api/bootstrap');
+  assert.equal(before.status, 200);
+  const originalSlides = before.data.settings.heroSliders;
+  const originalSettings = before.data.settings.carouselSettings;
+  const marker = 'carousel-crud-' + Date.now();
+  const firstId = marker + '-first';
+  const secondId = marker + '-second';
+
+  try {
+    const created = await apiJson<{ heroSliders: Array<{ id: string; order: number; active: boolean }> }>('/api/admin/carousel', {
+      method: 'PUT',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: {
+        heroSliders: [
+          { id: firstId, titleBn: 'প্রথম স্লাইড', titleEn: 'First QA slide', imageUrl: '/assets/qa-first.jpg', active: true, order: 99 },
+          { id: secondId, titleBn: 'দ্বিতীয় স্লাইড', titleEn: 'Second QA slide', imageUrl: '/assets/qa-second.jpg', active: true, order: 1 },
+        ],
+      },
+    });
+    assert.equal(created.status, 200);
+    assert.deepEqual(created.data.heroSliders.map((slide) => [slide.id, slide.order, slide.active]), [
+      [firstId, 1, true],
+      [secondId, 2, true],
+    ], 'the server must normalize slide order to the submitted sequence');
+
+    const updated = await apiJson<{ heroSliders: Array<{ id: string; order: number; active: boolean }> }>('/api/admin/carousel', {
+      method: 'PUT',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: {
+        heroSliders: [
+          { id: secondId, titleBn: 'আপডেট স্লাইড', titleEn: 'Updated QA slide', imageUrl: '/assets/qa-second.jpg', active: false },
+        ],
+      },
+    });
+    assert.equal(updated.status, 200);
+    assert.deepEqual(updated.data.heroSliders.map((slide) => [slide.id, slide.order, slide.active]), [
+      [secondId, 1, false],
+    ], 'replacing the list must update the slide and remove omitted slides');
+
+    const removed = await apiJson<{ heroSliders: Array<{ id: string }> }>('/api/admin/carousel', {
+      method: 'PUT',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: { heroSliders: [] },
+    });
+    assert.equal(removed.status, 200);
+    assert.deepEqual(removed.data.heroSliders, [], 'an empty slide list must delete all configured slides');
+  } finally {
+    const restored = await apiJson('/api/admin/carousel', {
+      method: 'PUT',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: { heroSliders: originalSlides, carouselSettings: originalSettings },
+    });
+    assert.equal(restored.status, 200, 'the original carousel configuration must be restored after the test');
+  }
+});
+
 test('6b. Admin-managed photo story carousel persists and merges defaults into public bootstrap', async () => {
   const config = {
     enabled: true,
