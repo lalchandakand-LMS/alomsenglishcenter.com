@@ -118,7 +118,7 @@ test('global visual effects preserve each homepage card sweep gradient and blur'
     settings: { enabled: true, homepageEnabled: true, homepageCardsEnabled: true, lightSweepEnabled: true },
   }));
 
-  assert.doesNotMatch(markup, /background: linear-gradient\\(90deg, transparent 0%, rgba\\(255,155,69,/);
-  assert.doesNotMatch(markup, /filter: blur\\(2\\.8px\\)/);
-  assert.match(markup, /animation-delay: calc\\(var\\(--aec-home-card-index, 0\\) \\* 720ms\\) !important/);
+  assert.doesNotMatch(markup, /background: linear-gradient\(90deg, transparent 0%, rgba\(255,155,69,/);
+  assert.doesNotMatch(markup, /filter: blur\(2\.8px\)/);
+  assert.match(markup, /animation-delay: calc\(var\(--aec-home-card-index, 0\) \* 720ms\) !important/);
 });
