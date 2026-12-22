@@ -2973,3 +2973,58 @@ h4,
 }
 @media(prefers-reduced-motion:reduce) {
 }
+
+
+/* Admin portal footer: keep the surface and its accent inside the footer's own stacking context. */
+.aec-portal-footer {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 46px;
+  background-attachment: scroll !important;
+}
+.aec-portal-footer[data-aec-theme="dark"] {
+  background-color: #060a17 !important;
+  background-image: linear-gradient(90deg, rgba(56, 189, 248, .065), transparent 72%) !important;
+  border-top-color: rgba(56, 189, 248, .2) !important;
+  color: #94a3b8 !important;
+}
+.aec-portal-footer[data-aec-theme="light"] {
+  background-color: #ffffff !important;
+  background-image: linear-gradient(90deg, rgba(37, 99, 235, .045), transparent 72%) !important;
+  border-top-color: #dbe4f2 !important;
+  color: #64748b !important;
+}
+.aec-portal-footer::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 88% 0%, rgba(56, 189, 248, .10), transparent 42%);
+}
+.aec-portal-footer::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: -36%;
+  width: 36%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, .82), rgba(255, 255, 255, .4), transparent);
+  filter: drop-shadow(0 0 5px rgba(56, 189, 248, .28));
+  animation: aec-portal-footer-glint 8s ease-in-out infinite;
+}
+.aec-portal-footer > * {
+  position: relative;
+  z-index: 1;
+}
+@keyframes aec-portal-footer-glint {
+  0%, 12% { left: -36%; opacity: 0; }
+  25%, 65% { opacity: .75; }
+  88%, 100% { left: 100%; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-portal-footer::after { animation: none !important; opacity: 0 !important; }
+}

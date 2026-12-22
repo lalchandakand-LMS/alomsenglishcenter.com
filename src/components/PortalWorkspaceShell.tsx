@@ -827,7 +827,9 @@ export function PortalWorkspaceShell({
         </main>
 
         <footer
-          className={`mt-auto min-w-0 w-full max-w-full shrink-0 px-6 py-3 border-t text-[11px] flex flex-wrap items-center justify-between gap-2 ${
+          data-aec-portal-footer="true"
+          data-aec-theme={isDark ? 'dark' : 'light'}
+          className={`aec-portal-footer relative z-10 mt-auto min-w-0 w-full max-w-full shrink-0 px-6 py-3 border-t text-[11px] flex flex-wrap items-center justify-between gap-2 ${
             isDark
               ? 'bg-[#060A17] border-white/10 text-slate-400'
               : 'bg-white border-slate-200 text-slate-500'
