@@ -552,7 +552,8 @@ adminRouter.get('/course-stats', requireAdminPin, async (_req: AuthenticatedRequ
     const placeholders = STORE_PRODUCT_CATEGORIES.map(() => '?').join(', ');
     const params = [...STORE_PRODUCT_CATEGORIES];
     const storePlaceholders = placeholders;
-    const [total, rows, published, drafts, trashed, storeProducts, lowStockCount, lowStockProducts] = await Promise.all([
+    const lowEnrolmentThreshold = 5;
+    const [total, rows, published, drafts, trashed, storeProducts, lowStockCount, lowStockProducts, lowEnrolmentCount, lowEnrolmentCourses] = await Promise.all([
       db.get<{ total: number | string }>(
         `SELECT COUNT(*) AS total FROM courses WHERE trashed = 0 AND category NOT IN (${placeholders})`, params
       ),
@@ -582,6 +583,25 @@ adminRouter.get('/course-stats', requireAdminPin, async (_req: AuthenticatedRequ
            AND stock_quantity IS NOT NULL AND stock_quantity <= COALESCE(low_stock_threshold, 5)
          ORDER BY stock_quantity ASC, LOWER(title) ASC, id ASC LIMIT 10`, params
       ),
+      db.get<{ total: number | string }>(
+        `SELECT COUNT(*) AS total FROM (
+           SELECT c.id FROM courses c
+           LEFT JOIN enrollments e ON e.course_id = c.id AND e.status = 'active'
+           WHERE c.trashed = 0 AND c.published = 1 AND c.category NOT IN (${placeholders})
+           GROUP BY c.id HAVING COUNT(e.id) <= ?
+         ) AS low_enrolment_courses`,
+        [...params, lowEnrolmentThreshold]
+      ),
+      db.all<{ id: string; title: string; active_enrolments: number | string }>(
+        `SELECT c.id, c.title, COUNT(e.id) AS active_enrolments
+         FROM courses c
+         LEFT JOIN enrollments e ON e.course_id = c.id AND e.status = 'active'
+         WHERE c.trashed = 0 AND c.published = 1 AND c.category NOT IN (${placeholders})
+         GROUP BY c.id, c.title
+         HAVING COUNT(e.id) <= ?
+         ORDER BY active_enrolments ASC, LOWER(c.title) ASC, c.id ASC LIMIT 10`,
+        [...params, lowEnrolmentThreshold]
+      ),
     ]);
     const categoryCounts: Record<string, number> = {};
     for (const row of rows) categoryCounts[String(row.category_key || '')] = Number(row.total || 0);
@@ -592,6 +612,9 @@ adminRouter.get('/course-stats', requireAdminPin, async (_req: AuthenticatedRequ
       storeProductsCount: Number(storeProducts?.total || 0),
       lowStockCount: Number(lowStockCount?.total || 0),
       lowStockProducts: lowStockProducts.map((row) => ({ id: String(row.id), title: String(row.title || ''), stockQuantity: Number(row.stock_quantity), lowStockThreshold: Number(row.low_stock_threshold ?? 5) })),
+      lowEnrolmentThreshold,
+      lowEnrolmentCount: Number(lowEnrolmentCount?.total || 0),
+      lowEnrolmentCourses: lowEnrolmentCourses.map((row) => ({ id: String(row.id), title: String(row.title || ''), activeEnrollments: Number(row.active_enrolments || 0) })),
       categoryCounts,
     });
   } catch {
@@ -1022,7 +1045,7 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       mapCourseRow
     );
     const [upcomingLiveClassRows, liveClassCountRow] = await Promise.all([
-      db.all<Record<string, unknown>>('SELECT * FROM live_classes WHERE scheduled_iso >= ? ORDER BY scheduled_iso ASC, id ASC LIMIT 3', [new Date().toISOString()]),
+      db.all<Record<string, unknown>>('SELECT * FROM live_classes WHERE scheduled_iso >= ? ORDER BY scheduled_iso ASC, id ASC LIMIT 10', [new Date().toISOString()]),
       db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM live_classes WHERE active = 1'),
     ]);
     const liveClasses = upcomingLiveClassRows.map(mapLiveClassRow);
@@ -1062,8 +1085,11 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
     trendStart.setUTCDate(1);
     trendStart.setUTCMonth(trendStart.getUTCMonth() - 5);
     const trendStartIso = trendStart.toISOString();
-    const [userCounts, userRegistrations, courseCounts, enrollmentCounts, paymentCounts, paymentGatewayRows, verifiedRevenueByMonthRows, attendanceCounts, admissionCounts, revenueByCategory] = await Promise.all([
+    const [userCounts, teacherVerificationCounts, userRegistrations, courseCounts, enrollmentCounts, paymentCounts, paymentGatewayRows, verifiedRevenueByMonthRows, attendanceCounts, admissionCounts, revenueByCategory] = await Promise.all([
       db.all<{ role: string; total: number | string }>('SELECT role, COUNT(*) AS total FROM users GROUP BY role'),
+      db.get<{ total: number | string }>(
+        "SELECT COUNT(*) AS total FROM users WHERE role = 'teacher' AND teacher_verification_status = 'pending' AND TRIM(COALESCE(teacher_document_url, '')) <> ''"
+      ),
       db.all<{ role: string; month: string; total: number | string }>(
         "SELECT role, SUBSTR(created_at, 1, 7) AS month, COUNT(*) AS total FROM users WHERE created_at >= ? AND role IN ('student', 'teacher') GROUP BY role, SUBSTR(created_at, 1, 7)",
         [trendStartIso]
@@ -1085,8 +1111,8 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
         "SELECT SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, 7) AS month, SUM(amount_bdt) AS revenue FROM payment_transactions WHERE status = 'verified' AND COALESCE(NULLIF(verified_at, ''), created_at) >= ? GROUP BY SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, 7)",
         [trendStartIso]
       ),
-      db.get<{ total: number | string; present: number | string; late: number | string; absent: number | string; excused: number | string; all_time_total: number | string }>(
-        "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present, SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late, SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent, SUM(CASE WHEN status = 'excused' THEN 1 ELSE 0 END) AS excused, (SELECT COUNT(*) FROM attendance_records) AS all_time_total FROM attendance_records WHERE DATE(session_date) = ?",
+      db.get<{ total: number | string; present: number | string; late: number | string; absent: number | string; excused: number | string; course_count: number | string; all_time_total: number | string }>(
+        "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present, SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late, SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent, SUM(CASE WHEN status = 'excused' THEN 1 ELSE 0 END) AS excused, COUNT(DISTINCT COALESCE(NULLIF(course_id, ''), NULLIF(course_title, ''))) AS course_count, (SELECT COUNT(*) FROM attendance_records) AS all_time_total FROM attendance_records WHERE DATE(session_date) = ?",
         [today]
       ),
       db.get<{ total: number | string; pending: number | string; approved: number | string; rejected: number | string }>(
@@ -1121,6 +1147,7 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       studentCount: userCount('student'),
       teacherCount: userCount('teacher'),
       employeeCount: userCount('employee'),
+      pendingTeacherVerificationCount: Number(teacherVerificationCounts?.total || 0),
       userRegistrationsByMonth,
       verifiedRevenueByMonth,
       publishedCoursesCount: Number(courseCounts?.published || 0),
@@ -1140,6 +1167,7 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       attendanceLateToday: Number(attendanceCounts?.late || 0),
       attendanceAbsentToday: Number(attendanceCounts?.absent || 0),
       attendanceExcusedToday: Number(attendanceCounts?.excused || 0),
+      attendanceCourseCountToday: Number(attendanceCounts?.course_count || 0),
       totalAttendanceRecords: Number(attendanceCounts?.all_time_total || 0),
       todayLiveClassCount: Number(todayLiveClassCount?.total || 0),
       attendanceOnlineRecords: Number(attendanceModeCounts?.online || 0),
