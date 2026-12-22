@@ -7,7 +7,7 @@ Admin dashboard and management requirements from the supplied audit. The current
 - [x] Payments dashboard: server aggregates for pending amount/count, today's verified revenue, rejected count and gateway breakdown; dashboard supports approve/reject actions.
 - [x] Marketing dashboard: campaign API, free-trial bookings, visitor analytics and active coupons; load failures now show an error with retry.
 - [x] Admissions dashboard: server aggregates for approved/rejected/pending applications, conversion rate and active enrollments.
-- [x] Attendance dashboard: server aggregates for today's rate and Present/Late/Absent/Excused counts, distinct courses represented in today's attendance, all-time totals and attendance mode breakdown.
+- [x] Attendance dashboard: server aggregates for today's rate and Present/Late/Absent/Excused counts, distinct courses represented in today's attendance plus active catalogue count, all-time totals and attendance mode breakdown.
 - [x] Live-class dashboard: upcoming schedule (including paused future classes), today's active-class count and pending assignment grading; the Admin overview returns a larger upcoming schedule preview.
 - [x] Employee dashboard: pending teacher verification is counted server-side across all submitted documents, not just the first 100 teachers; staff role breakdown and branch-manager totals remain.
 - [x] Exactly one active Admin is enforced by transactional role-change checks; staff are separate employee accounts with explicit permissions.
@@ -19,7 +19,7 @@ Admin dashboard and management requirements from the supplied audit. The current
 - Low-enrolment alert threshold: 5 active enrollments per published, non-trashed, non-store course.
 - Attendance course count uses distinct `course_id`, with `course_title` fallback for legacy attendance rows.
 - Pending teacher verification includes only teachers with status `pending` and a non-empty submitted document URL, matching the Admin review eligibility rule.
-- Upcoming live-class list is sorted chronologically, includes paused future sessions, excludes trashed/past/invalid schedule rows, and is limited to five display items from the server preview.
+- Upcoming live-class list is sorted chronologically, includes paused future sessions, excludes past/invalid schedule rows, and is limited to five display items from the server preview.
 
 ## Safety
 - Keep exactly one Admin account. Do not grant Admin role to employees.
