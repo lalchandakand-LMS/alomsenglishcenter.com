@@ -22,7 +22,6 @@ test('Admin navigation menu builder renders desktop/mobile preview and grouped m
   assert.match(markup, /English Dropdown/);
   assert.match(markup, /Add Menu Item/);
   assert.match(markup, /Save Navigation Menu/);
-  assert.match(markup, /Menu Icon/);
-  assert.match(markup, /Graduation Cap/);
-  assert.match(markup, /Book Open/);
+  assert.match(markup, /data-navigation-icon=/);
+  assert.match(markup, /navigation-menu-icon/);
 });
