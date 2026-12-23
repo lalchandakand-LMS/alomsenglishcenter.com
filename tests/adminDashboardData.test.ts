@@ -40,7 +40,7 @@ test('attendance dashboard course count counts distinct non-empty course IDs', a
 
 
 test('course and payment module KPIs never substitute capped overview arrays for server totals', () => {
-  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
+  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8') + fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminOperationsPanels.tsx'), 'utf8');
   const courseStart = dashboard.indexOf("if (tab === 'course-dashboard')");
   const paymentStart = dashboard.indexOf("if (tab === 'payments-dashboard')");
   const trialStart = dashboard.indexOf("if (tab === 'trial-bookings')");
@@ -69,7 +69,7 @@ test('course and payment module KPIs never substitute capped overview arrays for
 
 
 test('marketing, admissions and attendance dashboards use complete server aggregates', () => {
-  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
+  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8') + fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminOperationsPanels.tsx'), 'utf8');
   const marketingStart = dashboard.indexOf("if (tab === 'marketing-dashboard')");
   const admissionsStart = dashboard.indexOf("if (tab === 'admissions-dashboard')");
   const attendanceStart = dashboard.indexOf("if (tab === 'attendance-dashboard')");
@@ -111,7 +111,7 @@ test('admission directory supports a pending-only server-side preview filter', (
 
 
 test('Live Classes dashboard never substitutes capped schedule rows for server totals and reports grading feed states', () => {
-  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
+  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8') + fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminOperationsPanels.tsx'), 'utf8');
   const liveStart = dashboard.indexOf("if (tab === 'live-classes-dashboard')");
   const employeeStart = dashboard.indexOf("if (tab === 'employee-dashboard')");
   assert.ok(liveStart >= 0 && employeeStart > liveStart);
@@ -128,7 +128,7 @@ test('Live Classes dashboard never substitutes capped schedule rows for server t
 });
 
 test('Admin teaching overview failures cannot render false zero grading or assignment KPIs', () => {
-  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
+  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8') + fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminOperationsPanels.tsx'), 'utf8');
   assert.match(dashboard, /setTeachingOverviewStatus\(\{ loading: true, error: '' \}\)/);
   assert.match(dashboard, /setTeachingOverviewStatus\(\{ loading: false, error: '' \}\)/);
   assert.match(dashboard, /setTeachingOverviewStatus\(\{ loading: false, error: error instanceof Error/);
