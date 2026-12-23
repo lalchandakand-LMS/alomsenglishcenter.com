@@ -23,5 +23,5 @@ test('Admin navigation menu builder renders desktop/mobile preview and grouped m
   assert.match(markup, /Add Menu Item/);
   assert.match(markup, /Save Navigation Menu/);
   assert.match(markup, /data-navigation-icon=/);
-  assert.match(markup, /navigation-menu-icon/);
+  assert.match(markup, /data-navigation-icon="shopping-bag"/);
 });
