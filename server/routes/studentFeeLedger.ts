@@ -110,6 +110,9 @@ studentFeeLedgerRouter.post('/collect', requireAdminPin, async (req: Authenticat
       res.status(400).json({ error: 'Student, course, valid amount, billing period and payment method are required.' });
       return;
     }
+    const validMonth = periodType !== 'month' || Number(period.slice(5, 7)) >= 1 && Number(period.slice(5, 7)) <= 12;
+    const validYear = Number(period.slice(0, 4)) >= 2000 && Number(period.slice(0, 4)) <= 2100;
+    if (!validMonth || !validYear) { res.status(400).json({ error: 'Billing period is outside the supported date range.' }); return; }
     const reference = String(body.reference || '').trim().slice(0, 120);
     const note = String(body.note || '').trim().slice(0, 500);
     const db = getDb();
@@ -126,6 +129,12 @@ studentFeeLedgerRouter.post('/collect', requireAdminPin, async (req: Authenticat
     const paymentId = 'pay-fee-' + crypto.randomUUID();
     const receiptNumber = 'AEC-' + now.slice(0, 10).replace(/-/g, '') + '-' + crypto.randomBytes(4).toString('hex').toUpperCase();
     const txId = reference || receiptNumber;
+    if (reference) {
+      const duplicate = await db.get<{ id: string }>(
+        'SELECT id FROM payment_transactions WHERE user_id = ? AND tx_id = ? LIMIT 1', [student.uid, txId]
+      );
+      if (duplicate) { res.status(409).json({ error: 'This transaction reference has already been recorded for this student.' }); return; }
+    }
     await db.transaction(async (tx) => {
       await tx.run(
         "INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, student_phone, course_id, course_title, gateway, amount_bdt, original_price_bdt, coupon_code, discount_percent, status, verification_note, branch_id, created_at, verified_at) " +
