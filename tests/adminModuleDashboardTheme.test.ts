@@ -25,7 +25,7 @@ test('Admin module dashboard renders readable dark and light surfaces', () => {
 });
 
 test('all seven Admin module dashboards receive the selected theme and language', async () => {
-  const source = await readFile('src/components/AdminDashboardView.tsx', 'utf8');
+  const source = (await readFile('src/components/AdminDashboardView.tsx', 'utf8')) + (await readFile('src/components/AdminOperationsPanels.tsx', 'utf8'));
   const tabs = [
     'course-dashboard',
     'payments-dashboard',
