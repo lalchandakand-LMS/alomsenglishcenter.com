@@ -65,6 +65,7 @@ export function AdminVisualEffectsStudio({
   const [selectedSection, setSelectedSection] = useState('branches');
   const value = { ...DEFAULT_VISUAL_EFFECTS, ...(settings || {}) };
   const builtInSections = [
+    { value: 'hero-slider', label: bn ? 'হিরো স্লাইডার' : 'Hero slider' },
     { value: 'branches', label: bn ? 'ক্যাম্পাস / ব্রাঞ্চ' : 'Branches & campuses' },
     { value: 'catalog', label: bn ? 'কোর্স ক্যাটালগ' : 'Course catalog' },
     { value: 'online', label: bn ? 'অনলাইন প্রোগ্রাম' : 'Online programs' },
@@ -79,6 +80,7 @@ export function AdminVisualEffectsStudio({
     { value: 'admission', label: bn ? 'ভর্তি ব্যানার' : 'Admission banner' },
     { value: 'app-showcase', label: bn ? 'মোবাইল অ্যাপ' : 'Mobile app showcase' },
     { value: 'store', label: bn ? 'বুক স্টোর' : 'Book store' },
+    { value: 'footer', label: bn ? 'ফুটার' : 'Footer' },
   ];
   const sectionChoices = [...builtInSections, ...sectionOptions.filter((item) => item.value.startsWith('custom:'))];
   const activeSection = sectionChoices.some((item) => item.value === selectedSection) ? selectedSection : sectionChoices[0].value;
