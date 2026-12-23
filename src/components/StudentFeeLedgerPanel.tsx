@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Printer, RefreshCw, Search, Wallet } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/apiClient';
-import type { AppLanguage } from '../types/lms';
+import type { AppLanguage } from '../i18n/translations';
 
 type StudentOption = { uid: string; displayName: string; email: string; phone: string; branchId: string; branchName: string };
 type LedgerData = Awaited<ReturnType<typeof apiClient.getStudentFeeLedger>>;
@@ -39,9 +39,9 @@ export function StudentFeeLedgerPanel({ lang }: { lang: AppLanguage }) {
       if (active) setError(err instanceof Error ? err.message : 'Unable to load students.');
     });
     return () => { active = false; };
-  }, [search]);
+  }, [search, studentId]);
 
-  const loadLedger = async () => {
+  const loadLedger = useCallback(async () => {
     if (!studentId || !period) { setLedger(null); return; }
     setLoading(true);
     setError('');
@@ -55,14 +55,14 @@ export function StudentFeeLedgerPanel({ lang }: { lang: AppLanguage }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [studentId, periodType, period]);
 
-  useEffect(() => { void loadLedger(); }, [studentId, periodType, period]);
+  useEffect(() => { void loadLedger(); }, [loadLedger]);
 
   const currentStudent = students.find((item) => item.uid === studentId);
   const paymentGroups = useMemo(() => ledger?.payments ?? [], [ledger]);
 
-  const collect = async (event: React.FormEvent<HTMLFormElement>) => {
+  const collect = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!studentId || !courseId || !Number.isSafeInteger(Number(amount)) || Number(amount) <= 0) return;
     setSaving(true);
