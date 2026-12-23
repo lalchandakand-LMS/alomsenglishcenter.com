@@ -853,6 +853,10 @@ export function AdminWebsiteCmsTab({
         </div>
         <AdminVisualEffectsStudio
           settings={draft.visualEffects}
+          sectionOptions={(draft.customHomepageSections || []).map((section) => ({
+            value: `custom:${section.id}`,
+            label: lang === 'bn' ? section.titleBn : section.titleEn,
+          }))}
           lang={lang}
           panelCls={panelCls}
           subPanelCls={subPanelCls}
