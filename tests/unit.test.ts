@@ -1038,6 +1038,7 @@ test('Admin student fee ledger exposes monthly/yearly records, offline collectio
   assert.match(apiClient, /getStudentFeeLedger/);
   assert.match(apiClient, /collectStudentFee/);
   assert.match(panel, /window\.print\(\)/);
+  assert.match(panel, /printPaymentReceipt/);
   assert.match(panel, /value="cash"/);
   assert.match(panel, /value="bkash"/);
   assert.match(panel, /value="nagad"/);
