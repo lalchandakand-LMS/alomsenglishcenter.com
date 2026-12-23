@@ -54,5 +54,5 @@ const ICONS: Record<string, LucideIcon> = {
 
 export function NavigationMenuIcon({ icon, className = 'h-4 w-4' }: { icon?: string; className?: string }) {
   const Icon = ICONS[icon || ''] || FileText;
-  return <Icon aria-hidden="true" className={className} />;
+  return <Icon aria-hidden="true" className={className} data-navigation-icon={ICONS[icon || ''] ? icon : 'file-text'} />;
 }
