@@ -46,7 +46,7 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
   const sectionOverridesCss = Object.entries(value.homepageSectionOverrides || {}).map(([sectionId, rawOverride]) => {
     if (!/^[a-zA-Z0-9:_-]{1,120}$/.test(sectionId)) return '';
     const override = rawOverride || {};
-    const selector = `.aec-home-effects[data-aec-motion="true"] [data-aec-home-section="${sectionId}"]`;
+    const selector = `[data-aec-ve-home="true"] [data-aec-home-section="${sectionId}"]`;
     if (override.enabled === false) {
       return `
         ${selector} { border-color: transparent !important; box-shadow: none !important; animation: none !important; }
