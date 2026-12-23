@@ -921,6 +921,32 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
       const parsed = Number(value);
       return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
     };
+    const rawSectionOverrides = incomingVisualEffects.homepageSectionOverrides ?? currentVisualEffects.homepageSectionOverrides ?? {};
+    const safeSectionOverrides: NonNullable<SiteSettings['visualEffects']>['homepageSectionOverrides'] = {};
+    if (rawSectionOverrides && typeof rawSectionOverrides === 'object' && !Array.isArray(rawSectionOverrides)) {
+      for (const [sectionId, rawValue] of Object.entries(rawSectionOverrides as Record<string, unknown>).slice(0, 60)) {
+        if (!/^[a-zA-Z0-9:_-]{1,120}$/.test(sectionId) || !rawValue || typeof rawValue !== 'object' || Array.isArray(rawValue)) continue;
+        const section = rawValue as Record<string, unknown>;
+        const previous = currentVisualEffects.homepageSectionOverrides?.[sectionId] || {};
+        const mergedSection = { ...previous, ...section };
+        safeSectionOverrides[sectionId] = {
+          enabled: mergedSection.enabled !== false,
+          borderEnabled: mergedSection.borderEnabled !== false,
+          lightSweepEnabled: mergedSection.lightSweepEnabled !== false,
+          hoverGlowEnabled: mergedSection.hoverGlowEnabled !== false,
+          pulseEnabled: mergedSection.pulseEnabled === true,
+          borderStyle: mergedSection.borderStyle === 'gradient' || mergedSection.borderStyle === 'solid' ? mergedSection.borderStyle : mergedSection.borderStyle === 'glow' ? 'glow' : 'glow',
+          sweepStyle: mergedSection.sweepStyle === 'soft' || mergedSection.sweepStyle === 'line' ? mergedSection.sweepStyle : 'beam',
+          borderColor: safeVisualColor(mergedSection.borderColor, '#FB923C'),
+          glowColor: safeVisualColor(mergedSection.glowColor, '#F97316'),
+          sweepColor: safeVisualColor(mergedSection.sweepColor, '#FF9B45'),
+          borderWidth: clampSweepNumber(mergedSection.borderWidth, 1.5, 1, 4),
+          speedMs: clampSweepNumber(mergedSection.speedMs, 6400, 1800, 12000),
+          intensity: clampSweepNumber(mergedSection.intensity, 65, 0, 100),
+          direction: mergedSection.direction === 'rtl' ? 'rtl' : 'ltr',
+        };
+      }
+    }
     const requestedSweepColor = String(incomingSweep.cardLightSweepColor ?? currentSweep.cardLightSweepColor ?? '#FFFFFF');
     const safeSweepColor = /^#[0-9a-fA-F]{6}$/.test(requestedSweepColor) ? requestedSweepColor.toUpperCase() : '#FFFFFF';
     const requestedSweepStyle = incomingSweep.cardLightSweepStyle ?? currentSweep.cardLightSweepStyle ?? 'bright';
@@ -988,6 +1014,7 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
         staggerMs: clampSweepNumber(incomingVisualEffects.staggerMs ?? currentVisualEffects.staggerMs, 720, 150, 2400),
         borderWidth: clampSweepNumber(incomingVisualEffects.borderWidth ?? currentVisualEffects.borderWidth, 1.5, 1, 4),
         direction: incomingVisualEffects.direction === 'rtl' || (incomingVisualEffects.direction === undefined && currentVisualEffects.direction === 'rtl') ? 'rtl' : 'ltr',
+        homepageSectionOverrides: safeSectionOverrides,
       },
       themeColors: {
         ...current.themeColors!,
