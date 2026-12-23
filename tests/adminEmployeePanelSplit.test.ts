@@ -4,9 +4,11 @@ import { readFile } from 'node:fs/promises';
 
 test('Admin dashboard mounts the extracted employee management panel with branch and language context', async () => {
   const dashboard = await readFile('src/components/AdminDashboardView.tsx', 'utf8');
+  const operations = await readFile('src/components/AdminOperationsPanels.tsx', 'utf8');
   const panel = await readFile('src/components/AdminEmployeeManagementPanel.tsx', 'utf8');
-  assert.match(dashboard, /import \{ AdminEmployeeManagementPanel \} from '\.\/AdminEmployeeManagementPanel';/);
-  assert.match(dashboard, /<AdminEmployeeManagementPanel campuses=\{campuses\} lang=\{lang\} onNotify=\{onNotify\} \/>/);
+  assert.match(operations, /import \{ AdminEmployeeManagementPanel \} from '\.\/AdminEmployeeManagementPanel';/);
+  assert.match(operations, /<AdminEmployeeManagementPanel campuses=\{campuses\} lang=\{lang\} onNotify=\{onNotify\} \/>/);
+  assert.match(dashboard, /<AdminOperationsPanels/);
   assert.match(panel, /apiClient\.getAdminEmployees\(\)/);
   assert.match(panel, /apiClient\.createEmployee\(form\)/);
   assert.match(panel, /apiClient\.updateEmployee\(editingUid/);
