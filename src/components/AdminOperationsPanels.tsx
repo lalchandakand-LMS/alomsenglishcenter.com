@@ -1755,35 +1755,23 @@ export function AdminOperationsPanels({
       </AdminModuleDashboard>;
   }
   if (tab === 'payments-dashboard') {
-    const verifiedPayments = payments.filter((item) => item.status === 'verified');
-    const verifiedRevenue = verifiedPayments.reduce((total, item) => total + Number(item.amountBdt || 0), 0);
-    const todayKey = getDhakaDateKey();
-    const todayRevenue = analyticsSummary?.verifiedRevenueTodayBdt
-      ?? verifiedPayments.filter((item) => getDhakaDateKey(new Date(item.createdAt)) === todayKey).reduce((total, item) => total + Number(item.amountBdt || 0), 0);
-    const pendingPayments = payments.filter((item) => item.status === 'pending');
-    const rejectedPayments = payments.filter((item) => item.status === 'rejected');
-    const rejectedPaymentCount = analyticsSummary?.rejectedPaymentCount ?? rejectedPayments.length;
-    const pendingAmount = analyticsSummary?.pendingRevenueBdt ?? pendingPayments.reduce((total, item) => total + Number(item.amountBdt || 0), 0);
-    const paymentGatewayBreakdown = analyticsSummary?.paymentGatewayBreakdown
-      ?? Object.entries(payments.reduce<Record<string, { count: number; amountBdt: number }>>((acc, item) => {
-        const gateway = item.gateway || 'Other';
-        const current = acc[gateway] || { count: 0, amountBdt: 0 };
-        acc[gateway] = { count: current.count + 1, amountBdt: current.amountBdt + Number(item.amountBdt || 0) };
-        return acc;
-      }, {})).map(([gateway, value]) => ({ gateway, ...value }));
+    const todayRevenue = analyticsSummary?.verifiedRevenueTodayBdt;
+    const rejectedPaymentCount = analyticsSummary?.rejectedPaymentCount;
+    const pendingAmount = analyticsSummary?.pendingRevenueBdt;
+    const paymentGatewayBreakdown = analyticsSummary?.paymentGatewayBreakdown ?? [];
     return <AdminModuleDashboard
       isDark={isDark}
       lang={lang}
       title={lang === 'bn' ? 'পেমেন্ট মডিউল ড্যাশবোর্ড' : 'Payments Module Dashboard'}
       description={lang === 'bn' ? 'লেনদেন যাচাই, বকেয়া পর্যবেক্ষণ, আয় ও রসিদ ব্যবস্থাপনার কেন্দ্রীয় জায়গা।' : 'A central workspace for transaction verification, pending dues, revenue and receipts.'}
       stats={[
-        { label: lang === 'bn' ? 'মোট লেনদেন' : 'Total transactions', value: analyticsSummary?.totalPaymentTransactions ?? payments.length, detail: lang === 'bn' ? 'সব লেনদেনের সার্ভার গণনা' : 'Server count across all transactions' },
-        { label: lang === 'bn' ? 'অপেক্ষমাণ পেমেন্ট' : 'Pending payments', value: analyticsSummary?.pendingPaymentCount ?? pendingPayments.length, detail: lang === 'bn' ? 'যাচাই প্রয়োজন' : 'Require verification' },
-        { label: lang === 'bn' ? 'অপেক্ষমাণ অর্থ' : 'Pending amount', value: formatLocalizedBdt(pendingAmount, lang), detail: lang === 'bn' ? 'সার্ভারের সব অপেক্ষমাণ লেনদেনের যোগফল' : 'Server total across all pending transactions' },
-        { label: lang === 'bn' ? 'যাচাইকৃত' : 'Verified', value: analyticsSummary?.verifiedPaymentCount ?? verifiedPayments.length, detail: lang === 'bn' ? 'অনুমোদিত পেমেন্ট' : 'Approved transactions' },
-        { label: lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified revenue', value: '৳' + (analyticsSummary?.verifiedRevenueBdt ?? verifiedRevenue).toLocaleString(), detail: lang === 'bn' ? 'সব যাচাইকৃত পেমেন্টের যোগফল' : 'Verified revenue across all transactions' },
-        { label: lang === 'bn' ? 'আজকের আয়' : "Today's revenue", value: formatLocalizedBdt(todayRevenue, lang), detail: lang === 'bn' ? 'সার্ভারের সম্পূর্ণ আজকের হিসাব' : 'Server total for all verified payments created today' },
-        { label: lang === 'bn' ? 'বাতিল পেমেন্ট' : 'Rejected payments', value: rejectedPaymentCount, detail: lang === 'bn' ? 'সার্ভারের সব বাতিল লেনদেন' : 'Server count across all rejected transactions' },
+        { label: lang === 'bn' ? 'মোট লেনদেন' : 'Total transactions', value: analyticsSummary?.totalPaymentTransactions ?? '—', detail: lang === 'bn' ? 'সব লেনদেনের সার্ভার গণনা' : 'Server count across all transactions' },
+        { label: lang === 'bn' ? 'অপেক্ষমাণ পেমেন্ট' : 'Pending payments', value: analyticsSummary?.pendingPaymentCount ?? '—', detail: lang === 'bn' ? 'যাচাই প্রয়োজন' : 'Require verification' },
+        { label: lang === 'bn' ? 'অপেক্ষমাণ অর্থ' : 'Pending amount', value: pendingAmount == null ? '—' : formatLocalizedBdt(pendingAmount, lang), detail: lang === 'bn' ? 'সার্ভারের সব অপেক্ষমাণ লেনদেনের যোগফল' : 'Server total across all pending transactions' },
+        { label: lang === 'bn' ? 'যাচাইকৃত' : 'Verified', value: analyticsSummary?.verifiedPaymentCount ?? '—', detail: lang === 'bn' ? 'অনুমোদিত পেমেন্ট' : 'Approved transactions' },
+        { label: lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified revenue', value: analyticsSummary?.verifiedRevenueBdt == null ? '—' : formatLocalizedBdt(analyticsSummary.verifiedRevenueBdt, lang), detail: lang === 'bn' ? 'সব যাচাইকৃত পেমেন্টের যোগফল' : 'Verified revenue across all transactions' },
+        { label: lang === 'bn' ? 'আজকের আয়' : "Today's revenue", value: todayRevenue == null ? '—' : formatLocalizedBdt(todayRevenue, lang), detail: lang === 'bn' ? 'সার্ভারের সম্পূর্ণ আজকের হিসাব' : 'Server total for all verified payments created today' },
+        { label: lang === 'bn' ? 'বাতিল পেমেন্ট' : 'Rejected payments', value: rejectedPaymentCount ?? '—', detail: lang === 'bn' ? 'সার্ভারের সব বাতিল লেনদেন' : 'Server count across all rejected transactions' },
       ]}
       actions={[
         { label: lang === 'bn' ? 'পেমেন্ট যাচাই' : 'Review payments', onClick: () => onSelectTab('payments') },
@@ -1871,7 +1859,7 @@ export function AdminOperationsPanels({
       ]}
       >
         {marketingSnapshot.error && <section role="alert" className="rounded-2xl border border-rose-400/25 bg-rose-500/5 p-4 text-xs text-rose-500"><div className="flex flex-wrap items-center justify-between gap-2"><span>{marketingSnapshot.error}</span><button type="button" onClick={() => setMarketingRetryKey((key) => key + 1)} className="rounded-lg border border-rose-400/30 px-3 py-1.5 font-bold">{lang === 'bn' ? 'আবার চেষ্টা' : 'Retry'}</button></div></section>}
-        <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang === 'bn' ? 'সাম্প্রতিক লিড / ভর্তি আবেদন' : 'Recent leads & enquiries'}</h3>{admissionApplications.slice(0,5).map((item)=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.applicantName}</p><p className={`text-[10px] ${mutedText}`}>{item.phone}</p></div><span className="rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-600">{item.status}</span></div>)}{admissionApplications.length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang === 'bn' ? 'এখনো কোনো লিড নেই।' : 'No leads recorded yet.'}</p>}</section>
+        <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang === 'bn' ? 'সাম্প্রতিক লিড / ভর্তি আবেদন' : 'Recent leads & enquiries'}</h3>{admissionDirectory.map((item)=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.applicantName}</p><p className={`text-[10px] ${mutedText}`}>{item.phone}</p></div><span className="rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-600">{item.status}</span></div>)}{admissionDirectoryLoading ? <p className={`py-4 text-xs ${mutedText}`}>{lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading admission leads…'}</p> : admissionDirectory.length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang === 'bn' ? 'এখনো কোনো লিড নেই।' : 'No leads recorded yet.'}</p>}</section>
         <section className={`rounded-2xl border p-4 ${panelCls}`}>
           <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-black">{lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free trial bookings'}</h3><div className="flex items-center gap-2"><span className={`text-[10px] ${mutedText}`}>{marketingSnapshot.trialBookingCount} {lang === 'bn' ? 'টি মোট' : 'total'}</span><button type="button" onClick={() => onSelectTab('trial-bookings')} className="text-[10px] font-bold text-orange-500">{lang === 'bn' ? 'সব দেখুন' : 'View all'}</button></div></div>
           {trialBookings.length ? <div className="space-y-2">{trialBookings.map((booking) => (
@@ -1912,7 +1900,7 @@ export function AdminOperationsPanels({
         { label: lang === 'bn' ? 'অনুমোদিত' : 'Approved', value: approvedApplications ?? '—', detail: lang === 'bn' ? 'সার্ভারের সব অনুমোদিত আবেদন' : 'Server count of approved applications' },
         { label: lang === 'bn' ? 'বাতিল' : 'Rejected', value: rejectedApplications ?? '—', detail: lang === 'bn' ? 'সার্ভারের সব বাতিল আবেদন' : 'Server count of rejected applications' },
         { label: lang === 'bn' ? 'রূপান্তর হার' : 'Conversion rate', value: conversionRate == null ? '—' : conversionRate + '%', detail: lang === 'bn' ? 'সার্ভারের মোট আবেদনের মধ্যে অনুমোদিত' : 'Approved out of all server-recorded applications' },
-        { label: lang === 'bn' ? 'সক্রিয় এনরোলমেন্ট' : 'Active enrollments', value: analyticsSummary?.activeEnrollments ?? enrollments.length, detail: lang === 'bn' ? 'সক্রিয় কোর্স ভর্তি' : 'Active course enrollments' },
+        { label: lang === 'bn' ? 'সক্রিয় এনরোলমেন্ট' : 'Active enrollments', value: analyticsSummary?.activeEnrollments ?? '—', detail: lang === 'bn' ? 'সক্রিয় কোর্স ভর্তি' : 'Active course enrollments' },
         { label: lang === 'bn' ? 'শিক্ষার্থী' : 'Students', value: analyticsSummary?.studentCount ?? 0, detail: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Registered student accounts' },
       ]}
       actions={[
