@@ -20,8 +20,8 @@ import { adminAnalyticsRouter } from './adminAnalyticsRoutes.js';
 import { adminPaymentDirectoryRouter } from './adminPaymentDirectoryRoutes.js';
 import { adminUserDirectoryRouter } from './adminUserDirectoryRoutes.js';
 import { mapEnrollmentRow } from './learning.js';
-import type { SiteSettings, UserRole } from '../../src/types/lms.js';
-import { isStoreProductCategory, STORE_PRODUCT_CATEGORIES, validateCourseDraft } from '../../src/utils/lmsLogic.js';
+import type { NavigationMenuItem, SiteSettings, UserRole } from '../../src/types/lms.js';
+import { isSafeExternalHttpUrl, isStoreProductCategory, STORE_PRODUCT_CATEGORIES, validateCourseDraft } from '../../src/utils/lmsLogic.js';
 import { parseJsonArray, parseJsonRecord } from '../utils/json.js';
 
 export const adminRouter = Router();
@@ -951,9 +951,49 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
     const safeSweepColor = /^#[0-9a-fA-F]{6}$/.test(requestedSweepColor) ? requestedSweepColor.toUpperCase() : '#FFFFFF';
     const requestedSweepStyle = incomingSweep.cardLightSweepStyle ?? currentSweep.cardLightSweepStyle ?? 'bright';
     const safeSweepStyle = requestedSweepStyle === 'soft' || requestedSweepStyle === 'line' ? requestedSweepStyle : 'bright';
+    const rawNavigationMenus = incoming.navigationMenus === undefined ? current.navigationMenus : incoming.navigationMenus;
+    const allowedNavigationIcons = new Set([
+      'award', 'badge-check', 'book-marked', 'book-open', 'briefcase-business',
+      'calendar-days', 'clipboard-list', 'file-text', 'gift', 'globe',
+      'graduation-cap', 'headphones', 'home', 'images', 'languages', 'laptop',
+      'library', 'mail', 'map-pin', 'mic', 'monitor-play', 'newspaper',
+      'pen-line', 'phone', 'shield-check', 'shopping-bag', 'sparkles',
+      'user-round', 'users', 'video',
+    ]);
+    const safeNavigationMenus: NavigationMenuItem[] = Array.isArray(rawNavigationMenus)
+      ? rawNavigationMenus.slice(0, 60).map((item, index) => {
+          const group = item.group === 'class' || item.group === 'english' ? item.group : 'primary';
+          const destinationType = item.destinationType === 'external' ? 'external' : 'internal';
+          const customUrl = destinationType === 'external' && isSafeExternalHttpUrl(String(item.customUrl || ''))
+            ? String(item.customUrl).slice(0, 2048)
+            : '';
+          return {
+            id: String(item.id || '').trim().replace(/[^a-zA-Z0-9:_-]/g, '').slice(0, 100) || `nav-item-${index + 1}`,
+            group,
+            view: String(item.view || 'home').slice(0, 80) as NavigationMenuItem['view'],
+            labelBn: String(item.labelBn || '').trim().slice(0, 120),
+            labelEn: String(item.labelEn || '').trim().slice(0, 120),
+            icon: allowedNavigationIcons.has(String(item.icon || '')) ? String(item.icon) : 'file-text',
+            active: item.active !== false,
+            order: Math.max(1, Math.min(1000, Number.isFinite(Number(item.order)) ? Number(item.order) : index + 1)),
+            destinationType,
+            ...(destinationType === 'external' && customUrl ? { customUrl } : {}),
+            openInNewTab: item.openInNewTab === true,
+          };
+        })
+      : current.navigationMenus || [];
+    const uniqueNavigationIds = new Set<string>();
+    const normalizedNavigationMenus = safeNavigationMenus.filter((item) => {
+      if (uniqueNavigationIds.has(item.id)) return false;
+      uniqueNavigationIds.add(item.id);
+      if (item.destinationType === 'external' && !item.customUrl) return false;
+      return true;
+    });
+
     const merged: SiteSettings = {
       ...current,
       ...incoming,
+      navigationMenus: normalizedNavigationMenus,
       legalPages: cleanLegalPages === undefined ? current.legalPages : cleanLegalPages,
       carouselSettings: {
         ...current.carouselSettings,
