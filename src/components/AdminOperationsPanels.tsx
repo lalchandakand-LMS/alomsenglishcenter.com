@@ -7,7 +7,6 @@ import { computeAdminAnalytics, computePaymentSummary, COURSE_CATEGORIES, COURSE
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
 import { getDhakaDateKey } from '../utils/dhakaDate';
 import { getUpcomingAdminLiveClasses } from '../utils/adminDashboardData';
-import { getDistinctAttendanceCourseCount } from '../utils/attendanceDashboardData';
 import { getAdminEmployeeRoleCounts } from '../utils/adminEmployeeDashboard';
 import { downloadPaymentReceipt, getPaymentReceiptBranding, printPaymentReceipt } from '../utils/paymentReceipt';
 import { ImagePickerField } from './ImagePickerField';
@@ -1926,6 +1925,7 @@ export function AdminOperationsPanels({
         <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang==='bn'?'ভর্তি দ্রুত কাজ':'Admission actions'}</h3><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>onSelectTab('student-id-cards')} className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs font-bold">{lang==='bn'?'আইডি কার্ড':'ID Cards'}</button><button type="button" onClick={()=>onSelectTab('enrollments')} className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs font-bold">{lang==='bn'?'আবেদন পর্যালোচনা':'Review applications'}</button></div></section>
       </AdminModuleDashboard>;
   }
+  const todayAttendancePreview = attendance.filter((item) => item.sessionDate === getDhakaDateKey());
   if (tab === 'attendance-dashboard') {
     const todayTotal = analyticsSummary?.attendanceTotalToday;
     const todayPresent = analyticsSummary?.attendancePresentToday;
@@ -1958,7 +1958,7 @@ export function AdminOperationsPanels({
         { label: lang === 'bn' ? 'রিপোর্ট' : 'Reports', onClick: () => onSelectTab('analytics') },
       ]}
       >
-        <section className={`rounded-2xl border p-4 ${panelCls}`}><div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-black">{lang==='bn'?'আজকের উপস্থিতির সামারি':'Today attendance summary'}</h3><button type="button" onClick={()=>onSelectTab('attendance')} className="text-xs font-bold text-orange-500">{lang==='bn'?'উপস্থিতি নিন':'Take attendance'} →</button></div>{todayAttendance.slice(0,8).map(item=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.studentName}</p><p className={`text-[10px] ${mutedText}`}>{item.courseTitle} · {item.mode}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${item.status==='present'?'bg-emerald-500/10 text-emerald-600':item.status==='late'?'bg-amber-500/10 text-amber-600':item.status==='absent'?'bg-rose-500/10 text-rose-600':'bg-sky-500/10 text-sky-600'}`}>{item.status}</span></div>)}{todayAttendance.length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'আজকের উপস্থিতির রেকর্ড নেই।':'No attendance records for today.'}</p>}</section>
+        <section className={`rounded-2xl border p-4 ${panelCls}`}><div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-black">{lang==='bn'?'আজকের উপস্থিতির সামারি':'Today attendance summary'}</h3><button type="button" onClick={()=>onSelectTab('attendance')} className="text-xs font-bold text-orange-500">{lang==='bn'?'উপস্থিতি নিন':'Take attendance'} →</button></div>{todayAttendancePreview.slice(0,8).map(item=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.studentName}</p><p className={`text-[10px] ${mutedText}`}>{item.courseTitle} · {item.mode}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${item.status==='present'?'bg-emerald-500/10 text-emerald-600':item.status==='late'?'bg-amber-500/10 text-amber-600':item.status==='absent'?'bg-rose-500/10 text-rose-600':'bg-sky-500/10 text-sky-600'}`}>{item.status}</span></div>)}{todayAttendancePreview.length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'আজকের উপস্থিতির রেকর্ড নেই।':'No attendance records for today.'}</p>}</section>
         <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang==='bn'?'সর্বমোট রেকর্ড—মোড অনুযায়ী':'All-time records by mode'}</h3>{(['online','offline','hybrid'] as const).map(mode=><div key={mode} className="flex justify-between border-b border-slate-500/10 py-2 text-xs"><span>{mode==='online'?'Online':mode==='offline'?'Offline':'Hybrid'}</span><strong>{mode==='online'?(analyticsSummary?.attendanceOnlineRecords ?? attendance.filter(x=>x.mode===mode).length):mode==='offline'?(analyticsSummary?.attendanceOfflineRecords ?? attendance.filter(x=>x.mode===mode).length):(analyticsSummary?.attendanceHybridRecords ?? attendance.filter(x=>x.mode===mode).length)}</strong></div>)}</section>
       </AdminModuleDashboard>;
   }
