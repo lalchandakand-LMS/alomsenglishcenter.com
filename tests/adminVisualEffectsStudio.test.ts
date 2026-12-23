@@ -40,3 +40,29 @@ test('Admin Visual Effects Studio reflects saved values and localizes the contro
   assert.match(markup, /value="4200"/);
   assert.match(markup, /value="rtl"/);
 });
+
+
+test('Admin Visual Effects Studio exposes section-specific controls and CMS custom sections', () => {
+  const markup = renderToStaticMarkup(createElement(AdminVisualEffectsStudio, {
+    settings: {
+      borderColor: '#112233',
+      homepageSectionOverrides: {
+        branches: { borderEnabled: false, lightSweepEnabled: true, speedMs: 4200, sweepColor: '#abcdef' },
+      },
+    },
+    sectionOptions: [{ value: 'custom:custom-1', label: 'Custom campaign section' }],
+    onChange: () => undefined,
+    lang: 'en',
+    panelCls: 'panel-theme',
+    subPanelCls: 'sub-panel-theme',
+    inputCls: 'input-theme',
+    mutedText: 'muted-theme',
+  }));
+  assert.match(markup, /data-testid="homepage-section-effects-editor"/);
+  assert.match(markup, /Individual Homepage Section Effects/);
+  assert.match(markup, /Homepage section effects target/);
+  assert.match(markup, /Custom campaign section/);
+  assert.match(markup, /Section border color/);
+  assert.match(markup, /Section animation speed/);
+  assert.match(markup, /Reset to global defaults/);
+});
