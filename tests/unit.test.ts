@@ -60,7 +60,7 @@ test('Finance dashboard uses server-wide enrollment aggregates instead of the bo
   const adminDashboard = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'),
     'utf8'
-  );
+  ) + fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminOperationsPanels.tsx'), 'utf8');
   assert.match(adminDashboard, /const activeEnrollmentCount = analyticsSummary\s*\?\s*analyticsSummary\.activeEnrollments \+ analyticsSummary\.completedEnrollments/);
   assert.match(adminDashboard, /value: String\(activeEnrollmentCount\), count: enrollmentCountDetail/);
   assert.match(adminDashboard, /: \`\$\{enrollments\.length\} loaded records\`/);
