@@ -34,12 +34,12 @@ export function StudentFeeLedgerPanel({ lang }: { lang: AppLanguage }) {
     apiClient.getStudentFeeLedgerStudents(search).then((result) => {
       if (!active) return;
       setStudents(result.students);
-      if (!studentId && result.students[0]) setStudentId(result.students[0].uid);
+      setStudentId((current) => current || result.students[0]?.uid || '');
     }).catch((err) => {
       if (active) setError(err instanceof Error ? err.message : 'Unable to load students.');
     });
     return () => { active = false; };
-  }, [search, studentId]);
+  }, [search]);
 
   const loadLedger = useCallback(async () => {
     if (!studentId || !period) { setLedger(null); return; }
