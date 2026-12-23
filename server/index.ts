@@ -8,6 +8,7 @@ import { getDb, runMigrations, type DatabaseAdapter } from './db/adapter.js';
 import { attachUser, parseCookies, SESSION_COOKIE_NAME, type AuthenticatedRequest } from './middleware/auth.js';
 import { createAppControlMiddleware } from './middleware/appControls.js';
 import { adminRouter } from './routes/admin.js';
+import { studentFeeLedgerRouter } from './routes/studentFeeLedger.js';
 import { authRouter } from './routes/auth.js';
 import { catalogRouter, getSiteSettings } from './routes/catalog.js';
 import { communicationsAdminRouter } from './routes/communications.js';
@@ -280,6 +281,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
   app.use('/api', portalsRouter);
   app.use('/api/media', mediaRouter);
   app.use('/api/admin', adminRouter);
+  app.use('/api/admin/fee-ledger', studentFeeLedgerRouter);
   app.use('/api/admin/marketing', marketingAdminRouter);
   app.use('/api/admin/communications', communicationsAdminRouter);
   app.use('/api', marketingEmployeeRouter);
