@@ -1898,10 +1898,10 @@ export function AdminOperationsPanels({
       </AdminModuleDashboard>;
   }
   if (tab === 'admissions-dashboard') {
-    const totalApplications = analyticsSummary?.totalAdmissionApplications ?? admissionApplications.length;
-    const approvedApplications = analyticsSummary?.approvedAdmissionApplications ?? admissionApplications.filter((item) => item.status === 'approved').length;
-    const rejectedApplications = analyticsSummary?.rejectedAdmissionApplications ?? admissionApplications.filter((item) => item.status === 'rejected').length;
-    const conversionRate = totalApplications ? Math.round(approvedApplications / totalApplications * 100) : 0;
+    const totalApplications = analyticsSummary?.totalAdmissionApplications;
+    const approvedApplications = analyticsSummary?.approvedAdmissionApplications;
+    const rejectedApplications = analyticsSummary?.rejectedAdmissionApplications;
+    const conversionRate = totalApplications == null || approvedApplications == null ? null : totalApplications ? Math.round(approvedApplications / totalApplications * 100) : 0;
     return <AdminModuleDashboard
       isDark={isDark}
       lang={lang}
@@ -1909,10 +1909,10 @@ export function AdminOperationsPanels({
       description={lang === 'bn' ? 'ভর্তি আবেদন, এনরোলমেন্ট ও শিক্ষার্থী রূপান্তরের অগ্রগতি পর্যবেক্ষণ করুন।' : 'Track admission applications, enrollments and student conversion progress.'}
       stats={[
         { label: lang === 'bn' ? 'মোট আবেদন' : 'Applications', value: analyticsSummary?.totalAdmissionApplications ?? '—', detail: lang === 'bn' ? 'সব সংরক্ষিত ভর্তি আবেদন' : 'All recorded admission applications' },
-        { label: lang === 'bn' ? 'অপেক্ষমাণ আবেদন' : 'Pending applications', value: analyticsSummary?.pendingAdmissionApplications ?? admissionApplications.filter((item) => item.status === 'pending').length, detail: lang === 'bn' ? 'পর্যালোচনা প্রয়োজন' : 'Awaiting review' },
-        { label: lang === 'bn' ? 'অনুমোদিত' : 'Approved', value: approvedApplications, detail: lang === 'bn' ? 'সার্ভারের সব অনুমোদিত আবেদন' : 'Server count of approved applications' },
-        { label: lang === 'bn' ? 'বাতিল' : 'Rejected', value: rejectedApplications, detail: lang === 'bn' ? 'সার্ভারের সব বাতিল আবেদন' : 'Server count of rejected applications' },
-        { label: lang === 'bn' ? 'রূপান্তর হার' : 'Conversion rate', value: conversionRate + '%', detail: lang === 'bn' ? 'সার্ভারের মোট আবেদনের মধ্যে অনুমোদিত' : 'Approved out of all server-recorded applications' },
+        { label: lang === 'bn' ? 'অপেক্ষমাণ আবেদন' : 'Pending applications', value: analyticsSummary?.pendingAdmissionApplications ?? '—', detail: lang === 'bn' ? 'পর্যালোচনা প্রয়োজন' : 'Awaiting review' },
+        { label: lang === 'bn' ? 'অনুমোদিত' : 'Approved', value: approvedApplications ?? '—', detail: lang === 'bn' ? 'সার্ভারের সব অনুমোদিত আবেদন' : 'Server count of approved applications' },
+        { label: lang === 'bn' ? 'বাতিল' : 'Rejected', value: rejectedApplications ?? '—', detail: lang === 'bn' ? 'সার্ভারের সব বাতিল আবেদন' : 'Server count of rejected applications' },
+        { label: lang === 'bn' ? 'রূপান্তর হার' : 'Conversion rate', value: conversionRate == null ? '—' : conversionRate + '%', detail: lang === 'bn' ? 'সার্ভারের মোট আবেদনের মধ্যে অনুমোদিত' : 'Approved out of all server-recorded applications' },
         { label: lang === 'bn' ? 'সক্রিয় এনরোলমেন্ট' : 'Active enrollments', value: analyticsSummary?.activeEnrollments ?? enrollments.length, detail: lang === 'bn' ? 'সক্রিয় কোর্স ভর্তি' : 'Active course enrollments' },
         { label: lang === 'bn' ? 'শিক্ষার্থী' : 'Students', value: analyticsSummary?.studentCount ?? 0, detail: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Registered student accounts' },
       ]}
