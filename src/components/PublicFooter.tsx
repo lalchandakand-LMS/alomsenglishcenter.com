@@ -61,7 +61,7 @@ export function PublicFooter({ settings, branchManagers, lang, onNavigateView }:
   if (settings.homeSectionVisibility?.footer === false) return null;
 
   return (
-            <motion.footer {...revealMotion} style={{ ...sectionOrderStyle('footer'), backgroundColor: footerBg }}
+            <motion.footer {...revealMotion} data-aec-home-section="footer" style={{ ...sectionOrderStyle('footer'), backgroundColor: footerBg }}
               data-aec-footer-motion={theme.animationsEnabled !== false && !prefersReducedMotion ? 'true' : 'false'}
               className="aec-public-footer mt-10 border-t border-white/10 text-slate-300 py-12"
             >
