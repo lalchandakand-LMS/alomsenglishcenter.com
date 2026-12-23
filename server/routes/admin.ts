@@ -1662,7 +1662,7 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
             ledgerInsert + ' student_fee_ledger (id, payment_id, user_id, course_id, billing_period_type, billing_period, amount_bdt, payment_method, receipt_number, collected_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             ['fee-' + crypto.randomUUID(), paymentId, String(txRow.user_id), String(txRow.course_id), 'month',
               paymentPeriod, Number(txRow.amount_bdt), String(txRow.gateway || 'online'),
-              String(txRow.tx_id || paymentId), req.user!.email, now]
+              'AEC-' + paymentId.slice(-12).toUpperCase(), req.user!.email, now]
           );
         }
         const enr = await tx.get<{ id: string; status: string }>(
