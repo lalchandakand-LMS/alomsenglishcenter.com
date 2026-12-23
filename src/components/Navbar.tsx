@@ -6,11 +6,9 @@ import {
   CheckCheck,
   ChevronDown,
   FileText,
-  Gift,
   Globe,
   GraduationCap,
   Headphones,
-  Laptop,
   Menu,
   Mic,
   PenLine,
@@ -39,16 +37,6 @@ import {
 } from '../utils/lmsLogic';
 import { PWAInstallButton } from './PWAInstallButton';
 import { NavigationMenuIcon } from './NavigationMenuIcon';
-
-function LandingMenuIcon({ id }: { id: AppView }) {
-  const iconClass = "h-4 w-4";
-  if (id === 'landing-english') return <Laptop className={iconClass} />;
-  if (id === 'landing-skills') return <Award className={iconClass} />;
-  if (id === 'landing-free') return <Gift className={iconClass} />;
-  if (id === 'landing-class') return <GraduationCap className={iconClass} />;
-  if (id === 'landing-ssc' || id === 'landing-hsc') return <BookOpen className={iconClass} />;
-  return <BookOpen className={iconClass} />;
-}
 
 function CategoryMenuIcon({ icon }: { icon?: string }) {
   const iconClass = "h-4 w-4";
@@ -255,11 +243,11 @@ export function Navbar({
         { id: 'admin', label: lang === 'bn' ? 'অ্যাডমিন প্যানেল' : 'Admin Console' },
       ];
 
-  const landingShortcutItems: Array<{ id: AppView; labelBn: string; labelEn: string }> = [
+  const landingShortcutItems: Array<{ id: AppView; labelBn: string; labelEn: string; icon?: string }> = [
     ...classLandingItems,
     ...englishLandingItems,
-    { id: 'landing-store', labelBn: 'বুক স্টোর ও PDF', labelEn: 'Book Store & PDF' },
-    { id: 'landing-teachers', labelBn: 'শিক্ষকমণ্ডলী', labelEn: 'Our Teachers' },
+    { id: 'landing-store', labelBn: 'বুক স্টোর ও PDF', labelEn: 'Book Store & PDF', icon: 'shopping-bag' },
+    { id: 'landing-teachers', labelBn: 'শিক্ষকমণ্ডলী', labelEn: 'Our Teachers', icon: 'users' },
   ];
 
   const navItems: Array<{ id: AppView; label: string; icon?: string; scrollTarget?: string }> = [
@@ -374,7 +362,7 @@ export function Navbar({
               <div className="absolute left-0 top-full pt-1.5 z-50 w-60">
                 <div className="rounded-2xl border border-orange-300/20 bg-[#071426]/95 shadow-[0_18px_52px_rgba(0,0,0,.58),0_0_28px_rgba(249,115,22,.12)] p-2 text-white backdrop-blur-2xl">
                   {classLandingItems.map((lp) => (
-                    lp.href ? <a key={`${lp.id}-${lp.labelEn}`} href={lp.href} target={lp.openInNewTab ? '_blank' : undefined} rel={lp.openInNewTab ? 'noopener noreferrer' : undefined} className="w-full block px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-emerald-400/10">{lang === 'bn' ? lp.labelBn : lp.labelEn}</a> : <button key={lp.id} type="button" onClick={() => handleNavClick(lp.id)} className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer text-left transition-all duration-300 border border-transparent hover:border-emerald-300/30 hover:bg-emerald-400/10 hover:text-emerald-200 hover:shadow-[0_0_16px_rgba(16,185,129,.22)] ${activeView === lp.id ? 'bg-emerald-400/15 text-emerald-200 border-emerald-300/30 shadow-[0_0_14px_rgba(16,185,129,.18)]' : 'text-slate-200'}`}><span className="inline-flex items-center gap-2"><NavigationMenuIcon icon={lp.icon}/>{lang === 'bn' ? lp.labelBn : lp.labelEn}</span></button>
+                    lp.href ? <a key={`${lp.id}-${lp.labelEn}`} href={lp.href} target={lp.openInNewTab ? '_blank' : undefined} rel={lp.openInNewTab ? 'noopener noreferrer' : undefined} className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-emerald-400/10"><NavigationMenuIcon icon={lp.icon}/>{lang === 'bn' ? lp.labelBn : lp.labelEn}</a> : <button key={lp.id} type="button" onClick={() => handleNavClick(lp.id)} className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer text-left transition-all duration-300 border border-transparent hover:border-emerald-300/30 hover:bg-emerald-400/10 hover:text-emerald-200 hover:shadow-[0_0_16px_rgba(16,185,129,.22)] ${activeView === lp.id ? 'bg-emerald-400/15 text-emerald-200 border-emerald-300/30 shadow-[0_0_14px_rgba(16,185,129,.18)]' : 'text-slate-200'}`}><span className="inline-flex items-center gap-2"><NavigationMenuIcon icon={lp.icon}/>{lang === 'bn' ? lp.labelBn : lp.labelEn}</span></button>
                   ))}
                   <div className="my-1 border-t border-slate-100" />
                   <button
@@ -833,11 +821,11 @@ export function Navbar({
                 key={lp.id}
                 type="button"
                 onClick={() => handleNavClick(lp.id)}
-                className={`text-left px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
+                className={`flex items-center gap-2 text-left px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
                   activeView === lp.id ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100/80 hover:bg-slate-200/70'
                 }`}
               >
-                {lang === 'bn' ? lp.labelBn : lp.labelEn}
+                <NavigationMenuIcon icon={lp.icon} className="h-4 w-4 shrink-0"/>{lang === 'bn' ? lp.labelBn : lp.labelEn}
               </button>
             ))}
           </div>
