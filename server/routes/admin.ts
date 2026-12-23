@@ -922,7 +922,7 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
       return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
     };
     const rawSectionOverrides = incomingVisualEffects.homepageSectionOverrides ?? currentVisualEffects.homepageSectionOverrides ?? {};
-    const safeSectionOverrides: NonNullable<SiteSettings['visualEffects']>['homepageSectionOverrides'] = {};
+    const safeSectionOverrides: NonNullable<NonNullable<SiteSettings['visualEffects']>['homepageSectionOverrides']> = {};
     if (rawSectionOverrides && typeof rawSectionOverrides === 'object' && !Array.isArray(rawSectionOverrides)) {
       for (const [sectionId, rawValue] of Object.entries(rawSectionOverrides as Record<string, unknown>).slice(0, 60)) {
         if (!/^[a-zA-Z0-9:_-]{1,120}$/.test(sectionId) || !rawValue || typeof rawValue !== 'object' || Array.isArray(rawValue)) continue;
