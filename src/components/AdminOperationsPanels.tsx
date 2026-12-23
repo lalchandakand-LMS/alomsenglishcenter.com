@@ -1927,15 +1927,15 @@ export function AdminOperationsPanels({
       </AdminModuleDashboard>;
   }
   if (tab === 'attendance-dashboard') {
-    const todayKey = getDhakaDateKey();
-    const todayAttendance = attendance.filter((item) => item.sessionDate === todayKey);
     const todayTotal = analyticsSummary?.attendanceTotalToday;
-    const todayPresent = analyticsSummary?.attendancePresentToday ?? todayAttendance.filter((item) => item.status === 'present').length;
-    const todayLate = analyticsSummary?.attendanceLateToday ?? todayAttendance.filter((item) => item.status === 'late').length;
-    const todayAbsent = analyticsSummary?.attendanceAbsentToday ?? todayAttendance.filter((item) => item.status === 'absent').length;
-    const todayExcused = analyticsSummary?.attendanceExcusedToday ?? todayAttendance.filter((item) => item.status === 'excused').length;
-    const attendanceEligibleTotal = Math.max(0, todayTotal - todayExcused);
-    const attendanceRate = attendanceEligibleTotal ? Math.round((todayPresent + todayLate) / attendanceEligibleTotal * 100) : 0;
+    const todayPresent = analyticsSummary?.attendancePresentToday;
+    const todayLate = analyticsSummary?.attendanceLateToday;
+    const todayAbsent = analyticsSummary?.attendanceAbsentToday;
+    const todayExcused = analyticsSummary?.attendanceExcusedToday;
+    const attendanceEligibleTotal = todayTotal == null || todayExcused == null ? null : Math.max(0, todayTotal - todayExcused);
+    const attendanceRate = attendanceEligibleTotal == null || todayPresent == null || todayLate == null
+      ? '—'
+      : attendanceEligibleTotal ? `${Math.round((todayPresent + todayLate) / attendanceEligibleTotal * 100)}%` : '0%';
     return <AdminModuleDashboard
       isDark={isDark}
       lang={lang}
@@ -1963,8 +1963,6 @@ export function AdminOperationsPanels({
       </AdminModuleDashboard>;
   }
   if (tab === 'live-classes-dashboard') {
-    const todayKey = getDhakaDateKey();
-    const todayLiveClasses = liveClasses.filter((item) => item.active && item.scheduledIso && getDhakaDateKey(new Date(item.scheduledIso)) === todayKey);
     const upcomingLiveClasses = getUpcomingAdminLiveClasses(liveClasses, Date.now(), 5);
     const pendingGradingCount = assignmentSubmissions.filter((item) => item.status === 'submitted').length;
     const upcomingExamCount = exams.filter((item) => item.active).length;
@@ -1988,7 +1986,7 @@ export function AdminOperationsPanels({
       ]}
       >
         <section className={`rounded-2xl border p-4 ${panelCls}`}><div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-black">{lang==='bn'?'আসন্ন লাইভ ক্লাস':'Upcoming live classes'}</h3><button type="button" onClick={()=>onSelectTab('live-classes')} className="text-xs font-bold text-orange-500">{lang==='bn'?'সব দেখুন':'View all'} →</button></div>{upcomingLiveClasses.map(item=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.title}</p><p className={`text-[10px] ${mutedText}`}>{item.scheduledAtLabel} · {item.instructorName}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${item.active ? 'bg-emerald-500/10 text-emerald-600' : 'bg-slate-500/10 text-slate-500'}`}>{item.active ? (lang==='bn'?'সক্রিয়':'Active') : (lang==='bn'?'বিরতিতে':'Paused')}</span></div>)}{upcomingLiveClasses.length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'এখনো কোনো আসন্ন লাইভ ক্লাস নির্ধারিত নেই।':'No upcoming live classes scheduled.'}</p>}</section>
-        <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang==='bn'?'গ্রেডিং অপেক্ষমাণ':'Pending grading'}</h3>{assignmentSubmissions.filter(item=>item.status==='submitted').slice(0,5).map(item=><div key={item.id} className="border-b border-slate-500/10 py-2 last:border-0"><p className="text-xs font-bold">{item.studentName || item.studentEmail || 'Student'}</p><p className={`text-[10px] ${mutedText}`}>{item.assignmentTitle || item.assignmentId}</p></div>)}{assignmentSubmissions.filter(item=>item.status==='submitted').length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'গ্রেডিংয়ের অপেক্ষায় কাজ নেই।':'No submissions awaiting grading.'}</p>}</section>
+        <section className={`rounded-2xl border p-4 ${panelCls}`}><div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-black">{lang==='bn'?'গ্রেডিং অপেক্ষমাণ':'Pending grading'}</h3>{teachingOverviewStatus.error && <button type="button" onClick={() => void onReload()} className="rounded-lg border border-orange-400/30 px-2.5 py-1.5 text-[10px] font-bold text-orange-600">{lang==='bn'?'আবার চেষ্টা':'Retry'}</button>}</div>{teachingOverviewStatus.loading ? <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'গ্রেডিং তালিকা লোড হচ্ছে…':'Loading grading queue…'}</p> : teachingOverviewStatus.error ? <p role="alert" className="py-4 text-xs text-rose-500">{lang==='bn'?'গ্রেডিং তালিকা পাওয়া যায়নি। আবার চেষ্টা করুন।':'Grading queue is unavailable. Retry to refresh.'}</p> : <>{assignmentSubmissions.filter(item=>item.status==='submitted').slice(0,5).map(item=><div key={item.id} className="border-b border-slate-500/10 py-2 last:border-0"><p className="text-xs font-bold">{item.studentName || item.studentEmail || 'Student'}</p><p className={`text-[10px] ${mutedText}`}>{item.assignmentTitle || item.assignmentId}</p></div>)}{pendingGradingCount===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'গ্রেডিংয়ের অপেক্ষায় কাজ নেই।':'No submissions awaiting grading.'}</p>}</>}</section>
       </AdminModuleDashboard>;
   }
   if (tab === 'employee-dashboard') {
