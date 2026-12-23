@@ -689,7 +689,7 @@ export function CourseDetailView({
                 <p className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">
                   {lang === 'bn' ? 'নিরাপদ পেমেন্ট চেকআউট' : 'Server-Verified Checkout'}
                 </p>
-                <h2 id="checkout-modal-title" className="text-base font-extrabold truncate max-w-md">
+                <h2 id="checkout-modal-title" className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] text-base font-extrabold">
                   {localized.title}
                 </h2>
               </div>
