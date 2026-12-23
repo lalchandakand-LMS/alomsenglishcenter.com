@@ -59,7 +59,6 @@ export function StudentFeeLedgerPanel({ lang }: { lang: AppLanguage }) {
 
   useEffect(() => { void loadLedger(); }, [loadLedger]);
 
-  const currentStudent = students.find((item) => item.uid === studentId);
   const paymentGroups = useMemo(() => ledger?.payments ?? [], [ledger]);
 
   const collect = async (event: FormEvent<HTMLFormElement>) => {
