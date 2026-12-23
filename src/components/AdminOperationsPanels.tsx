@@ -29,6 +29,7 @@ import adminHeroArtwork from '../assets/images/hero_aloms_english_1795966049002.
 import type { AdminTab } from '../types/adminDashboard';
 
 type AdminTrialBooking = Awaited<ReturnType<typeof apiClient.getAdminTrialBookings>>['bookings'][number];
+type AdminUserOption = Pick<UserProfile, 'id' | 'uid' | 'email' | 'displayName' | 'role' | 'active' | 'createdAt'>;
 
 function isSafeAdmissionPhotoUrl(value?: string): boolean {
   if (!value) return false;
