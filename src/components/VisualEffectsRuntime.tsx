@@ -108,7 +108,7 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
         [data-aec-ve-desktop="false"] ${selector}::after { animation: none !important; opacity: 0 !important; }
       }
     `;
-  }).join('\\n');
+  }).join('\n');
 
   const css = `
     @keyframes aec-ve-section-sweep {
