@@ -155,6 +155,10 @@ test('homepage section overrides apply independent borders, colors, light sweeps
           borderColor: '#123456',
           glowColor: '#654321',
           borderWidth: 3,
+          borderTopWidth: 1,
+          borderRightWidth: 2,
+          borderBottomWidth: 3,
+          borderLeftWidth: 4,
           lightSweepEnabled: true,
           sweepStyle: 'line',
           sweepColor: '#abcdef',
@@ -167,7 +171,7 @@ test('homepage section overrides apply independent borders, colors, light sweeps
     },
   }));
   assert.match(markup, /data-aec-home-section="branches"/);
-  assert.match(markup, /border: 3px solid rgba\(18,52,86,/);
+  assert.match(markup, /border-width: 1px 2px 3px 4px !important/);
   assert.match(markup, /linear-gradient\(125deg, #123456, #ABCDEF, #654321\)/i);
   assert.match(markup, /aec-ve-section-sweep 4800ms ease-in-out infinite reverse/);
   assert.match(markup, /data-aec-home-section="faq"/);

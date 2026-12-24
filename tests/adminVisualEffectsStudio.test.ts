@@ -47,7 +47,7 @@ test('Admin Visual Effects Studio exposes section-specific controls and CMS cust
     settings: {
       borderColor: '#112233',
       homepageSectionOverrides: {
-        branches: { borderEnabled: false, lightSweepEnabled: true, speedMs: 4200, sweepColor: '#abcdef' },
+        branches: { borderEnabled: false, lightSweepEnabled: true, speedMs: 4200, sweepColor: '#abcdef', borderTopWidth: 1, borderRightWidth: 2, borderBottomWidth: 3, borderLeftWidth: 4 },
       },
     },
     sectionOptions: [{ value: 'custom:custom-1', label: 'Custom campaign section' }],
@@ -63,6 +63,10 @@ test('Admin Visual Effects Studio exposes section-specific controls and CMS cust
   assert.match(markup, /Homepage section effects target/);
   assert.match(markup, /Custom campaign section/);
   assert.match(markup, /Section border color/);
+  assert.match(markup, /Top border/);
+  assert.match(markup, /Right border/);
+  assert.match(markup, /Bottom border/);
+  assert.match(markup, /Left border/);
   assert.match(markup, /Section animation speed/);
   assert.match(markup, /Reset to global defaults/);
 });
