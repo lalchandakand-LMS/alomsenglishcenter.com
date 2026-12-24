@@ -2511,7 +2511,7 @@ export function AdminOperationsPanels({
 
   if (tab === 'refunds') return <AdminRefundLedgerTab lang={lang} />;
 
-  if (tab === 'student-fee-ledger') return <StudentFeeLedgerPanel lang={lang} />;
+  if (tab === 'student-fee-ledger') return <StudentFeeLedgerPanel lang={lang} api={adminApi} />;
 
   if (tab === 'payments') {
     const visible = paymentHistory;
