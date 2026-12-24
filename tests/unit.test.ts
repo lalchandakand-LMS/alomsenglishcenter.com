@@ -50,7 +50,7 @@ test('category editor keeps unsaved changes visible when the settings save fails
   const adminDashboard = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'),
     'utf8'
-  );
+  ) + fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminOperationsPanels.tsx'), 'utf8');
   assert.match(categoryEditor, /onSave: \(\) => Promise<boolean>/);
   assert.match(categoryEditor, /const saved\s*=\s*await onSave\(\);\s*if\(saved\)\s*setBaseline\(/);
   assert.match(adminDashboard, /onSave=\{\(\) => handleSaveSettings\(cmsDraft\)\}/);
@@ -60,7 +60,7 @@ test('Finance dashboard uses server-wide enrollment aggregates instead of the bo
   const adminDashboard = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'),
     'utf8'
-  );
+  ) + fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminOperationsPanels.tsx'), 'utf8');
   assert.match(adminDashboard, /const activeEnrollmentCount = analyticsSummary\s*\?\s*analyticsSummary\.activeEnrollments \+ analyticsSummary\.completedEnrollments/);
   assert.match(adminDashboard, /value: String\(activeEnrollmentCount\), count: enrollmentCountDetail/);
   assert.match(adminDashboard, /: \`\$\{enrollments\.length\} loaded records\`/);
@@ -967,7 +967,7 @@ test('Live class email reminder cycle also creates persistent in-app notificatio
 
 
 test('Admin destructive and approval actions use the existing accessible confirmation modal instead of native confirm dialogs', () => {
-  const adminView = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
+  const adminView = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8') + fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminOperationsPanels.tsx'), 'utf8');
   assert.doesNotMatch(adminView, /window\.confirm\(/);
   assert.match(adminView, /saveConfirmOpen &&/);
   assert.match(adminView, /role="dialog" aria-modal="true"/);
