@@ -58,7 +58,16 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
     const localBorder = safeHex(override.borderColor, border);
     const localGlow = safeHex(override.glowColor, glow);
     const localSweep = safeHex(override.sweepColor, sweep);
-    const localWidth = Math.max(1, Math.min(4, Number(override.borderWidth ?? value.borderWidth) || 1));
+    const baseWidth = Math.max(0, Math.min(8, Number(override.borderWidth ?? value.borderWidth) || 0));
+    const sideWidth = (side: 'Top' | 'Right' | 'Bottom' | 'Left') => {
+      const raw = override[`border${side}Width` as keyof typeof override];
+      const parsed = Number(raw ?? baseWidth);
+      return Math.max(0, Math.min(8, Number.isFinite(parsed) ? parsed : baseWidth));
+    };
+    const topWidth = sideWidth('Top');
+    const rightWidth = sideWidth('Right');
+    const bottomWidth = sideWidth('Bottom');
+    const leftWidth = sideWidth('Left');
     const localSpeed = Math.max(1800, Math.min(12000, Number(override.speedMs ?? value.speedMs) || speed));
     const localDirection = (override.direction ?? value.direction) === 'rtl' ? 'reverse' : 'normal';
     const borderEnabled = override.borderEnabled !== false;
@@ -79,7 +88,7 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
       ${selector} {
         position: relative;
         isolation: isolate;
-        border: ${borderEnabled ? localWidth : 0}px solid ${borderEnabled ? rgba(localBorder, localAlpha * .72) : 'transparent'} !important;
+        border-style: solid !important;\n        border-width: ${borderEnabled ? `${topWidth}px ${rightWidth}px ${bottomWidth}px ${leftWidth}px` : '0'} !important;\n        border-color: ${borderEnabled ? rgba(localBorder, localAlpha * .72) : 'transparent'} !important;
         ${borderEnabled && localBorderStyle === 'gradient' ? `border-image: linear-gradient(125deg, ${localBorder}, ${localSweep}, ${localGlow}) 1 !important;` : ''}
         animation: ${borderEnabled && value.borderGlowEnabled ? borderMotion : 'none'} !important;
         box-shadow: ${borderEnabled ? `0 0 0 1px ${rgba(localBorder, localAlpha * .12)}, 0 0 ${Math.round(8 + localAlpha * 22)}px ${rgba(localGlow, localAlpha * .18)}` : 'none'} !important;
