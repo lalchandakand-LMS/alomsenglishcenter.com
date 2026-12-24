@@ -34,7 +34,7 @@ studentFeeLedgerRouter.get('/student/:studentId', requireAdminPin, async (req: A
     const periodType = String(req.query.periodType || 'month');
     const period = String(req.query.period || '');
     if (!studentId || studentId.length > 96 || !['month', 'year'].includes(periodType)
-      || (periodType === 'month' ? !/^\\d{4}-\\d{2}$/.test(period) : !/^\\d{4}$/.test(period))) {
+      || (periodType === 'month' ? !/^\d{4}-\\d{2}$/.test(period) : !/^\d{4}$/.test(period))) {
       res.status(400).json({ error: 'Choose a valid student and monthly/yearly period.' });
       return;
     }
@@ -101,11 +101,11 @@ studentFeeLedgerRouter.post('/collect', requireAdminPin, async (req: Authenticat
     const periodType = String(body.periodType || '');
     const period = String(body.period || '');
     const paymentMethod = String(body.paymentMethod || '').trim().toLowerCase();
-    const methods = ['cash', 'bank', 'bkash', 'nagad', 'rocket', 'online'];
+    const methods = ['cash', 'bank', 'bkash', 'nagad', 'rocket'];
     if (!studentId || studentId.length > 96 || !courseId || courseId.length > 96
       || !Number.isSafeInteger(amountBdt) || amountBdt <= 0 || amountBdt > 100000000
       || !['month', 'year'].includes(periodType)
-      || (periodType === 'month' ? !/^\\d{4}-\\d{2}$/.test(period) : !/^\\d{4}$/.test(period))
+      || (periodType === 'month' ? !/^\d{4}-\\d{2}$/.test(period) : !/^\d{4}$/.test(period))
       || !methods.includes(paymentMethod)) {
       res.status(400).json({ error: 'Student, course, valid amount, billing period and payment method are required.' });
       return;
