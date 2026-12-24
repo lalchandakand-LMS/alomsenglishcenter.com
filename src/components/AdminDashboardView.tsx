@@ -17,6 +17,7 @@ import { AdminCourseCategoriesTab } from './AdminCourseCategoriesTab';
 import { PortalWorkspaceShell, usePortalTheme, type PortalNavGroup } from './PortalWorkspaceShell';
 import type { AdminTab } from '../types/adminDashboard';
 import { AdminOperationsPanels } from './AdminOperationsPanels';
+import { AdminCommunicationsTab } from './AdminCommunicationsTab';
 
 interface AdminDashboardViewProps {
   onChangeLang: (next: AppLanguage) => void;
@@ -536,7 +537,9 @@ export function AdminDashboardView({
         </div>
       )}
 
-      {activeTab === 'addons' ? (
+      {activeTab === 'communications' ? (
+        <AdminCommunicationsTab lang={lang} isDark={isDark} />
+      ) : activeTab === 'addons' ? (
         <AdminAddonManagerTab lang={lang} />
       ) : activeTab === 'visitor-analytics' ? (
         <AdminVisitorAnalyticsPanel lang={lang} panelCls={panelCls} mutedText={mutedText} isDark={isDark} />
