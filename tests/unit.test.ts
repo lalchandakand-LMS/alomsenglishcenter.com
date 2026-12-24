@@ -1085,7 +1085,7 @@ test('Admin SMS and Email workspace only creates drafts until delivery providers
   );
   assert.match(campaignTab, /getAdminCommunicationCampaigns/);
   assert.match(campaignTab, /createAdminCommunicationCampaign/);
-  assert.match(campaignTab, /sending remains disabled until a provider is configured/i);
+  assert.match(campaignTab, /Sending remains disabled until an approved delivery provider is connected/i);
   assert.match(campaignTab, /Content preview only; recipient eligibility is not yet evaluated/);
   assert.match(campaignRoute, /requireRole\('admin'\), requireAdminPin/);
   assert.match(campaignRoute, /sendingEnabled: false/);
