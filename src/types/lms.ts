@@ -884,6 +884,8 @@ export interface NavigationMenuItem {
   view: AppView;
   labelBn: string;
   labelEn: string;
+  /** Optional Lucide icon name selected in Admin → Menu Settings. */
+  icon?: string;
   active: boolean;
   order: number;
   destinationType?: 'internal' | 'external';
