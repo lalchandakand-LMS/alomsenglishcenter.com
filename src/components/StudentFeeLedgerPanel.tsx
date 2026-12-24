@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Printer, RefreshCw, Search, Wallet } from 'lucide-react';
-import { apiClient } from '../lib/apiClient';
+import { apiClient, ApiError } from '../lib/apiClient';
 import type { AppLanguage } from '../i18n/translations';
 import type { PaymentTransaction } from '../types/lms';
 import { printPaymentReceipt } from '../utils/paymentReceipt';
