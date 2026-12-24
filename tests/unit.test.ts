@@ -1092,7 +1092,7 @@ test('Admin SMS and Email workspace only creates drafts until delivery providers
   assert.doesNotMatch(campaignRoute, /sendMail|sendSms|provider\.send|\.send\(/i);
   assert.match(dashboard, /activeTab === 'communications'/);
   assert.match(tabTypes, /\\| 'communications'/);
-  assert.match(campaignRoute, /consents\\/summary/);
+  assert.match(campaignRoute, /consents\/summary/);
   assert.match(campaignRoute, /consentStatus !== 'granted' && consentStatus !== 'revoked'/);
   assert.match(campaignRoute, /ON CONFLICT\\(user_uid, channel\\) DO UPDATE/);
   assert.match(campaignRoute, /ON DUPLICATE KEY UPDATE/);
