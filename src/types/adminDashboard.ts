@@ -23,6 +23,7 @@ export type AdminTab =
   | 'assignments'
   | 'attendance'
   | 'payments'
+  | 'student-fee-ledger'
   | 'refunds'
   | 'finance'
   | 'enrollments'

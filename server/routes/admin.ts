@@ -1721,6 +1721,17 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
       );
 
       if (body.status === 'verified') {
+        if (Number(txRow.amount_bdt || 0) > 0) {
+          const paymentCreatedAt = String(txRow.created_at || now);
+          const paymentPeriod = paymentCreatedAt.slice(0, 7);
+          const ledgerInsert = db.client === 'mysql' ? 'INSERT IGNORE INTO' : 'INSERT OR IGNORE INTO';
+          await tx.run(
+            ledgerInsert + ' student_fee_ledger (id, payment_id, user_id, course_id, billing_period_type, billing_period, amount_bdt, payment_method, receipt_number, collected_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            ['fee-' + crypto.randomUUID(), paymentId, String(txRow.user_id), String(txRow.course_id), 'month',
+              paymentPeriod, Number(txRow.amount_bdt), String(txRow.gateway || 'online'),
+              'AEC-' + paymentId.slice(-12).toUpperCase(), req.user!.email, now]
+          );
+        }
         const enr = await tx.get<{ id: string; status: string }>(
           'SELECT id, status FROM enrollments WHERE user_id = ? AND course_id = ?',
           [String(txRow.user_id), String(txRow.course_id)]

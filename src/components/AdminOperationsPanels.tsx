@@ -12,6 +12,7 @@ import { downloadPaymentReceipt, getPaymentReceiptBranding, printPaymentReceipt 
 import { ImagePickerField } from './ImagePickerField';
 import { AdminStoreInventoryPanel } from './AdminStoreInventoryPanel';
 import { AdminRefundLedgerTab } from './AdminRefundLedgerTab';
+import { StudentFeeLedgerPanel } from './StudentFeeLedgerPanel';
 import { AdminCertificatesPanel } from './AdminCertificatesPanel';
 import { MarketingWorkspace } from './MarketingWorkspace';
 import { AdminModuleDashboard } from './AdminModuleDashboard';
@@ -2509,6 +2510,8 @@ export function AdminOperationsPanels({
   }
 
   if (tab === 'refunds') return <AdminRefundLedgerTab lang={lang} />;
+
+  if (tab === 'student-fee-ledger') return <StudentFeeLedgerPanel lang={lang} api={adminApi} />;
 
   if (tab === 'payments') {
     const visible = paymentHistory;

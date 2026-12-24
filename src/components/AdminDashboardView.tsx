@@ -99,7 +99,7 @@ export function AdminDashboardView({
       'reorderTeacherLessons', 'updateTeacherCourseModule', 'recordAttendance', 'updateAttendance',
       'updateAssignment', 'createAssignment', 'gradeSubmission', 'updateExamQuestion',
       'addExamQuestion', 'createExam', 'toggleExamActive', 'updateExam', 'updateLiveClass',
-      'createLiveClass', 'createCourseBatch', 'updateCourseBatch', 'deleteCourseBatch', 'deleteAdminCourse', 'deleteBranchManager', 'deleteExamQuestion', 'deleteTeacherLesson', 'deleteLiveClass', 'deleteCoupon', 'deleteGuardianReport', 'toggleLiveClass', 'endLiveClassroom', 'verifyPayment',
+      'createLiveClass', 'createCourseBatch', 'updateCourseBatch', 'deleteCourseBatch', 'deleteAdminCourse', 'deleteBranchManager', 'deleteExamQuestion', 'deleteTeacherLesson', 'deleteLiveClass', 'deleteCoupon', 'deleteGuardianReport', 'toggleLiveClass', 'endLiveClassroom', 'verifyPayment', 'collectStudentFee',
       'createAdmissionApplication', 'updateAdmissionApplication', 'deleteAdmissionApplication', 'reviewAdmissionApplication', 'grantEnrollment',
       'updateEnrollment', 'updateEnrollmentStatus', 'saveCoupon', 'reviewTeacherVerification',
       'createAdminStudent', 'updateUserRole', 'revokeUserSessions', 'revokeUserSession', 'saveBranchManager', 'updateGuardianReport',
@@ -387,6 +387,7 @@ export function AdminDashboardView({
       items: [
         { id: 'enrollments', label: lang === 'bn' ? 'ভর্তি (এনরোলমেন্ট)' : 'Enrollments', icon: <UserPlus className="w-4 h-4" /> },
         { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট' : 'Payments', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
+        { id: 'student-fee-ledger', label: lang === 'bn' ? 'শিক্ষার্থী ফি ও উপস্থিতি লেজার' : 'Student Fee & Attendance Ledger', icon: <Wallet className="w-4 h-4" /> },
         { id: 'refunds', label: lang === 'bn' ? 'রিফান্ড ব্যবস্থাপনা' : 'Refund Management', icon: <RefreshCw className="w-4 h-4" /> },
         { id: 'coupons', label: lang === 'bn' ? 'কুপন ও ছাড়' : 'Coupons & Discounts', icon: <TicketPercent className="w-4 h-4" /> },
         { id: 'finance', label: lang === 'bn' ? 'রিপোর্ট ও আয়' : 'Reports & Income', icon: <Wallet className="w-4 h-4" /> },

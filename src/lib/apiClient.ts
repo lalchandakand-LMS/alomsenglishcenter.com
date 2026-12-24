@@ -1181,6 +1181,24 @@ export const apiClient = {
     }>(`/api/admin/payments?${params.toString()}`);
   },
 
+  getStudentFeeLedgerStudents: (search = '') => {
+    const params = new URLSearchParams({ search });
+    return request<{ students: Array<{ uid: string; displayName: string; email: string; phone: string; branchId: string; branchName: string }> }>(`/api/admin/fee-ledger/students?${params.toString()}`);
+  },
+  getStudentFeeLedger: (studentId: string, periodType: 'month' | 'year', period: string) => {
+    const params = new URLSearchParams({ periodType, period });
+    return request<{
+      student: { uid: string; displayName: string; email: string; phone: string; branchName: string };
+      periodType: 'month' | 'year'; period: string;
+      payments: Array<{ id: string; txId: string; receiptNumber: string; courseId: string; courseTitle: string; paymentMethod: string; amountBdt: number; status: string; createdAt: string; verifiedAt: string; note: string }>;
+      attendance: Array<{ id: string; courseTitle: string; sessionDate: string; mode: string; status: string; teacherName: string; notes: string }>;
+      enrollments: Array<{ courseId: string; courseTitle: string; status: string }>;
+      totals: { verifiedBdt: number; pendingBdt: number; verifiedCount: number; pendingCount: number; attendance: { total: number; present: number; late: number; absent: number; excused: number } };
+    }>(`/api/admin/fee-ledger/student/${encodeURIComponent(studentId)}?${params.toString()}`);
+  },
+  collectStudentFee: (payload: { studentId: string; courseId: string; amountBdt: number; periodType: 'month' | 'year'; period: string; paymentMethod: 'cash' | 'bank' | 'bkash' | 'nagad' | 'rocket' | 'online'; reference?: string; note?: string }) =>
+    request<{ paymentId: string; receiptNumber: string; txId: string; studentName: string; courseTitle: string; amountBdt: number; paymentMethod: string; periodType: 'month' | 'year'; period: string; status: 'verified'; createdAt: string }>('/api/admin/fee-ledger/collect', { method: 'POST', body: JSON.stringify(payload) }),
+
   getAdminRefunds: (filters: { page: number; limit?: number; status?: 'all' | 'requested' | 'approved' | 'rejected' | 'paid'; search?: string }) => {
     const params = new URLSearchParams({ page: String(filters.page), limit: String(filters.limit || 25), status: filters.status || 'all', search: filters.search || '' });
     return request<{ refunds: Array<{ id: string; paymentId: string; txId: string; userId: string; amountBdt: number; reason: string; status: 'requested' | 'approved' | 'rejected' | 'paid'; requestedBy: string; reviewedBy: string; reviewNote: string; requestedAt: string; reviewedAt: string; paidAt: string }>; page: number; limit: number; total: number; totalPages: number }>(`/api/admin/refunds?${params.toString()}`);
