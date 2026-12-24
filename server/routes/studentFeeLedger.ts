@@ -39,8 +39,10 @@ studentFeeLedgerRouter.get('/student/:studentId', requireAdminPin, async (req: A
     const studentId = String(req.params.studentId || '').trim();
     const periodType = String(req.query.periodType || 'month');
     const period = String(req.query.period || '');
-    if (!studentId || studentId.length > 96 || !['month', 'year'].includes(periodType)
     if (!studentId || studentId.length > 96 || !isValidBillingPeriod(periodType, period)) {
+      res.status(400).json({ error: 'Choose a valid student and monthly/yearly period.' });
+      return;
+    }
       res.status(400).json({ error: 'Choose a valid student and monthly/yearly period.' });
       return;
     }
@@ -110,9 +112,10 @@ studentFeeLedgerRouter.post('/collect', requireAdminPin, async (req: Authenticat
     const methods = ['cash', 'bank', 'bkash', 'nagad', 'rocket'];
     if (!studentId || studentId.length > 96 || !courseId || courseId.length > 96
       || !Number.isSafeInteger(amountBdt) || amountBdt <= 0 || amountBdt > 100000000
-      || !['month', 'year'].includes(periodType)
-    if (!studentId || studentId.length > 96 || !isValidBillingPeriod(periodType, period)) {
-      || !methods.includes(paymentMethod)) {
+      || !isValidBillingPeriod(periodType, period) || !methods.includes(paymentMethod)) {
+      res.status(400).json({ error: 'Student, course, valid amount, billing period and payment method are required.' });
+      return;
+    }
       res.status(400).json({ error: 'Student, course, valid amount, billing period and payment method are required.' });
       return;
     }
