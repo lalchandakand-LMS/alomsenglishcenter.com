@@ -43,9 +43,6 @@ studentFeeLedgerRouter.get('/student/:studentId', requireAdminPin, async (req: A
       res.status(400).json({ error: 'Choose a valid student and monthly/yearly period.' });
       return;
     }
-      res.status(400).json({ error: 'Choose a valid student and monthly/yearly period.' });
-      return;
-    }
     const db = getDb();
     const student = await db.get<Record<string, unknown>>(
       'SELECT u.uid, u.display_name, u.email, u.phone, b.name_en AS branch_name FROM users u LEFT JOIN branches b ON b.id = u.branch_id WHERE u.uid = ? AND u.role = \'student\' LIMIT 1',
@@ -113,9 +110,6 @@ studentFeeLedgerRouter.post('/collect', requireAdminPin, async (req: Authenticat
     if (!studentId || studentId.length > 96 || !courseId || courseId.length > 96
       || !Number.isSafeInteger(amountBdt) || amountBdt <= 0 || amountBdt > 100000000
       || !isValidBillingPeriod(periodType, period) || !methods.includes(paymentMethod)) {
-      res.status(400).json({ error: 'Student, course, valid amount, billing period and payment method are required.' });
-      return;
-    }
       res.status(400).json({ error: 'Student, course, valid amount, billing period and payment method are required.' });
       return;
     }
