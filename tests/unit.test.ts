@@ -1,4 +1,5 @@
 import { getPasswordStrength, isValidBangladeshMobile, isValidEmail, isValidLoginIdentifier } from '../src/utils/authValidation.js';
+import { isValidBillingPeriod } from '../server/routes/studentFeeLedger.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -1047,4 +1048,18 @@ test('Admin student fee ledger exposes monthly/yearly records, offline collectio
   assert.match(panel, /value="rocket"/);
   assert.doesNotMatch(panel, /value="online"/);
   assert.match(serverIndex, /studentFeeLedgerRouter/);
+});
+
+
+test('student fee ledger accepts valid month/year periods and rejects malformed or out-of-range values', () => {
+  assert.equal(isValidBillingPeriod('month', '2026-01'), true);
+  assert.equal(isValidBillingPeriod('month', '2026-12'), true);
+  assert.equal(isValidBillingPeriod('month', '2026-00'), false);
+  assert.equal(isValidBillingPeriod('month', '2026-13'), false);
+  assert.equal(isValidBillingPeriod('month', '2026-1'), false);
+  assert.equal(isValidBillingPeriod('year', '2000'), true);
+  assert.equal(isValidBillingPeriod('year', '2100'), true);
+  assert.equal(isValidBillingPeriod('year', '1999'), false);
+  assert.equal(isValidBillingPeriod('year', '2101'), false);
+  assert.equal(isValidBillingPeriod('week', '2026-W01'), false);
 });
