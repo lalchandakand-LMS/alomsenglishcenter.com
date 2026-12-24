@@ -1023,7 +1023,7 @@ test('public HeroSection uses the shared date-window scheduler for active slider
 
 test('Admin student fee ledger exposes monthly/yearly records, offline collection and printable statements', () => {
   const ledgerRoutes = fs.readFileSync(path.resolve(process.cwd(), 'server/routes/studentFeeLedger.ts'), 'utf8');
-  const migration = fs.readFileSync(path.resolve(process.cwd(), 'server/migrations/sqlite/026_student_fee_ledger.sql'), 'utf8');
+  const migration = fs.readFileSync(path.resolve(process.cwd(), 'server/migrations/sqlite/037_student_fee_ledger.sql'), 'utf8');
   const apiClient = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/apiClient.ts'), 'utf8');
   const panel = fs.readFileSync(path.resolve(process.cwd(), 'src/components/StudentFeeLedgerPanel.tsx'), 'utf8');
   const serverIndex = fs.readFileSync(path.resolve(process.cwd(), 'server/index.ts'), 'utf8');
@@ -1032,6 +1032,8 @@ test('Admin student fee ledger exposes monthly/yearly records, offline collectio
   assert.match(ledgerRoutes, /payment_transactions/);
   assert.match(ledgerRoutes, /attendance_records/);
   assert.match(ledgerRoutes, /already been recorded/);
+  assert.match(ledgerRoutes, /const methods = \['cash', 'bank', 'bkash', 'nagad', 'rocket'\]/);
+  assert.doesNotMatch(ledgerRoutes, /'online'\]/);
   assert.match(migration, /payment_id TEXT NOT NULL UNIQUE/);
   assert.match(migration, /idx_student_fee_student_period/);
   assert.match(apiClient, /getStudentFeeLedgerStudents/);
@@ -1043,5 +1045,6 @@ test('Admin student fee ledger exposes monthly/yearly records, offline collectio
   assert.match(panel, /value="bkash"/);
   assert.match(panel, /value="nagad"/);
   assert.match(panel, /value="rocket"/);
+  assert.doesNotMatch(panel, /value="online"/);
   assert.match(serverIndex, /studentFeeLedgerRouter/);
 });
