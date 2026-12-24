@@ -34,6 +34,7 @@ export type AdminTab =
   | 'users'
   | 'employees'
   | 'marketing'
+  | 'communications'
   | 'branches'
   | 'certificates'
   | 'cms'

@@ -1064,3 +1064,32 @@ test('student fee ledger accepts valid month/year periods and rejects malformed 
   assert.equal(isValidBillingPeriod('year', '2101'), false);
   assert.equal(isValidBillingPeriod('week', '2026-W01'), false);
 });
+
+
+test('Admin SMS and Email workspace only creates drafts until delivery providers are configured', () => {
+  const campaignTab = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/AdminCommunicationsTab.tsx'),
+    'utf8'
+  );
+  const campaignRoute = fs.readFileSync(
+    path.resolve(process.cwd(), 'server/routes/communications.ts'),
+    'utf8'
+  );
+  const dashboard = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'),
+    'utf8'
+  );
+  const tabTypes = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/types/adminDashboard.ts'),
+    'utf8'
+  );
+  assert.match(campaignTab, /getAdminCommunicationCampaigns/);
+  assert.match(campaignTab, /createAdminCommunicationCampaign/);
+  assert.match(campaignTab, /Sending remains disabled until a provider is configured/i);
+  assert.match(campaignTab, /Content preview only; recipient eligibility is not yet evaluated/);
+  assert.match(campaignRoute, /requireRole\('admin'\), requireAdminPin/);
+  assert.match(campaignRoute, /sendingEnabled: false/);
+  assert.doesNotMatch(campaignRoute, /sendMail|sendSms|provider\.send|\.send\(/i);
+  assert.match(dashboard, /activeTab === 'communications'/);
+  assert.match(tabTypes, /\| 'communications'/);
+});
