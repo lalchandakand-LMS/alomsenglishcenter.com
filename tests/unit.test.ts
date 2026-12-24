@@ -1029,6 +1029,7 @@ test('Admin student fee ledger exposes monthly/yearly records, offline collectio
   const panel = fs.readFileSync(path.resolve(process.cwd(), 'src/components/StudentFeeLedgerPanel.tsx'), 'utf8');
   const serverIndex = fs.readFileSync(path.resolve(process.cwd(), 'server/index.ts'), 'utf8');
   assert.match(ledgerRoutes, /requireAdminPin/);
+  assert.match(ledgerRoutes, /studentFeeLedgerRouter\.use\(requireRole\('admin'\)\)/, 'fee ledger routes must enforce Admin role independently of PIN settings');
   assert.match(ledgerRoutes, /billing_period_type/);
   assert.match(ledgerRoutes, /payment_transactions/);
   assert.match(ledgerRoutes, /attendance_records/);
