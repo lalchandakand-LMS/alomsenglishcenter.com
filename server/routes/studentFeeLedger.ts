@@ -6,6 +6,12 @@ import type { AuthenticatedRequest } from '../middleware/auth.js';
 
 export const studentFeeLedgerRouter = Router();
 
+export function isValidBillingPeriod(periodType: string, period: string): boolean {
+  if (periodType === 'month') return /^\d{4}-(0[1-9]|1[0-2])$/.test(period);
+  if (periodType === 'year') return /^(20\d{2}|2100)$/.test(period);
+  return false;
+}
+
 studentFeeLedgerRouter.get('/students', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 120) : '';
@@ -34,7 +40,7 @@ studentFeeLedgerRouter.get('/student/:studentId', requireAdminPin, async (req: A
     const periodType = String(req.query.periodType || 'month');
     const period = String(req.query.period || '');
     if (!studentId || studentId.length > 96 || !['month', 'year'].includes(periodType)
-      || (periodType === 'month' ? !/^\d{4}-\\d{2}$/.test(period) : !/^\d{4}$/.test(period))) {
+    if (!studentId || studentId.length > 96 || !isValidBillingPeriod(periodType, period)) {
       res.status(400).json({ error: 'Choose a valid student and monthly/yearly period.' });
       return;
     }
@@ -105,14 +111,14 @@ studentFeeLedgerRouter.post('/collect', requireAdminPin, async (req: Authenticat
     if (!studentId || studentId.length > 96 || !courseId || courseId.length > 96
       || !Number.isSafeInteger(amountBdt) || amountBdt <= 0 || amountBdt > 100000000
       || !['month', 'year'].includes(periodType)
-      || (periodType === 'month' ? !/^\d{4}-\\d{2}$/.test(period) : !/^\d{4}$/.test(period))
+    if (!studentId || studentId.length > 96 || !isValidBillingPeriod(periodType, period)) {
       || !methods.includes(paymentMethod)) {
       res.status(400).json({ error: 'Student, course, valid amount, billing period and payment method are required.' });
       return;
     }
-    const validMonth = periodType !== 'month' || Number(period.slice(5, 7)) >= 1 && Number(period.slice(5, 7)) <= 12;
-    const validYear = Number(period.slice(0, 4)) >= 2000 && Number(period.slice(0, 4)) <= 2100;
-    if (!validMonth || !validYear) { res.status(400).json({ error: 'Billing period is outside the supported date range.' }); return; }
+
+
+
     const reference = String(body.reference || '').trim().slice(0, 120);
     const note = String(body.note || '').trim().slice(0, 500);
     const db = getDb();
