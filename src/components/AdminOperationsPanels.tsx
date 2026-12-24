@@ -564,8 +564,8 @@ export function AdminOperationsPanels({
 
   const admissionDirectorySearchRef = useRef(q);
   useEffect(() => {
-    if (tab !== 'enrollments') return;
-    if (admissionDirectoryPage !== 1 && q !== admissionDirectorySearchRef.current) {
+    if (!['enrollments', 'marketing-dashboard', 'admissions-dashboard'].includes(tab)) return;
+    if (tab === 'enrollments' && admissionDirectoryPage !== 1 && q !== admissionDirectorySearchRef.current) {
       setAdmissionDirectoryPage(1);
       admissionDirectorySearchRef.current = q;
       return;
@@ -573,7 +573,7 @@ export function AdminOperationsPanels({
     admissionDirectorySearchRef.current = q;
     let active = true;
     setAdmissionDirectoryLoading(true);
-    void adminApi.getAdminAdmissionApplications({ page: admissionDirectoryPage, limit: 25, search: q })
+    void adminApi.getAdminAdmissionApplications({ page: tab === 'enrollments' ? admissionDirectoryPage : 1, limit: tab === 'enrollments' ? 25 : 5, search: q, ...(tab === 'admissions-dashboard' ? { status: 'pending' as const } : {}) })
       .then((result) => {
         if (!active) return;
         const lastPage = Math.max(1, result.totalPages);
@@ -1909,7 +1909,7 @@ export function AdminOperationsPanels({
         { label: lang === 'bn' ? 'পেমেন্ট' : 'Payments', onClick: () => onSelectTab('payments') },
       ]}
       >
-        <section className={`rounded-2xl border p-4 ${panelCls}`}><div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-black">{lang === 'bn'?'সর্বশেষ অপেক্ষমাণ আবেদন':'Latest pending applications'}</h3><button type="button" onClick={()=>onSelectTab('enrollments')} className="text-xs font-bold text-orange-500">{lang==='bn'?'সব দেখুন':'View all'} →</button></div>{admissionApplications.filter(x=>x.status==='pending').sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,5).map((item)=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.applicantName}</p><p className={`text-[10px] ${mutedText}`}>{item.phone} · {new Date(item.createdAt).toLocaleDateString(lang==='bn'?'bn-BD':'en-US')}</p></div><span className="rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-600">{lang==='bn'?'অপেক্ষমাণ':'Pending'}</span></div>)}{admissionApplications.filter(x=>x.status==='pending').length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'অপেক্ষমাণ আবেদন নেই।':'No pending applications.'}</p>}</section>
+        <section className={`rounded-2xl border p-4 ${panelCls}`}><div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-black">{lang === 'bn'?'সর্বশেষ অপেক্ষমাণ আবেদন':'Latest pending applications'}</h3><button type="button" onClick={()=>onSelectTab('enrollments')} className="text-xs font-bold text-orange-500">{lang==='bn'?'সব দেখুন':'View all'} →</button></div>{admissionDirectory.map((item)=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.applicantName}</p><p className={`text-[10px] ${mutedText}`}>{item.phone} · {new Date(item.createdAt).toLocaleDateString(lang==='bn'?'bn-BD':'en-US')}</p></div><span className="rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-600">{lang==='bn'?'অপেক্ষমাণ':'Pending'}</span></div>)}{admissionDirectoryLoading ? <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'লোড হচ্ছে…':'Loading pending applications…'}</p> : admissionDirectory.length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'অপেক্ষমাণ আবেদন নেই।':'No pending applications.'}</p>}</section>
         <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang==='bn'?'ভর্তি দ্রুত কাজ':'Admission actions'}</h3><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>onSelectTab('student-id-cards')} className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs font-bold">{lang==='bn'?'আইডি কার্ড':'ID Cards'}</button><button type="button" onClick={()=>onSelectTab('enrollments')} className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs font-bold">{lang==='bn'?'আবেদন পর্যালোচনা':'Review applications'}</button></div></section>
       </AdminModuleDashboard>;
   }
