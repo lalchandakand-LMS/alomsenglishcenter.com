@@ -12,7 +12,7 @@ function money(value: number, lang: AppLanguage) {
   return new Intl.NumberFormat(lang === 'bn' ? 'bn-BD' : 'en-BD', { style: 'currency', currency: 'BDT', maximumFractionDigits: 0 }).format(value);
 }
 
-export function StudentFeeLedgerPanel({ lang }: { lang: AppLanguage }) {
+export function StudentFeeLedgerPanel({ lang, api = apiClient }: { lang: AppLanguage; api?: typeof apiClient }) {
   const bn = lang === 'bn';
   const now = new Date();
   const [search, setSearch] = useState('');
@@ -33,7 +33,7 @@ export function StudentFeeLedgerPanel({ lang }: { lang: AppLanguage }) {
 
   useEffect(() => {
     let active = true;
-    apiClient.getStudentFeeLedgerStudents(search).then((result) => {
+    api.getStudentFeeLedgerStudents(search).then((result) => {
       if (!active) return;
       setStudents(result.students);
       setStudentId((current) => current || result.students[0]?.uid || '');
@@ -48,7 +48,7 @@ export function StudentFeeLedgerPanel({ lang }: { lang: AppLanguage }) {
     setLoading(true);
     setError('');
     try {
-      const result = await apiClient.getStudentFeeLedger(studentId, periodType, period);
+      const result = await api.getStudentFeeLedger(studentId, periodType, period);
       setLedger(result);
       setCourseId((current) => result.enrollments.some((item) => item.courseId === current) ? current : (result.enrollments[0]?.courseId || ''));
     } catch (err) {
@@ -70,7 +70,7 @@ export function StudentFeeLedgerPanel({ lang }: { lang: AppLanguage }) {
     setError('');
     setNotice('');
     try {
-      const receipt = await apiClient.collectStudentFee({
+      const receipt = await api.collectStudentFee({
         studentId, courseId, amountBdt: Number(amount), periodType, period, paymentMethod,
         reference: reference.trim() || undefined, note: note.trim() || undefined,
       });
