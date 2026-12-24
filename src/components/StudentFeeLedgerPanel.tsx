@@ -25,7 +25,7 @@ export function StudentFeeLedgerPanel({ lang }: { lang: AppLanguage }) {
   const [error, setError] = useState('');
   const [amount, setAmount] = useState('');
   const [courseId, setCourseId] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'bank' | 'bkash' | 'nagad' | 'rocket' | 'online'>('cash');
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'bank' | 'bkash' | 'nagad' | 'rocket'>('cash');
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
@@ -139,7 +139,7 @@ export function StudentFeeLedgerPanel({ lang }: { lang: AppLanguage }) {
           <form onSubmit={collect} className="grid gap-3 md:grid-cols-3">
             <label className="text-xs font-bold">{bn ? 'কোর্স' : 'Enrolled course'}<select required value={courseId} onChange={(e) => setCourseId(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-500/20 bg-transparent p-2.5 text-sm"><option value="">{bn ? 'কোর্স নির্বাচন' : 'Select course'}</option>{ledger.enrollments.map((item) => <option key={item.courseId} value={item.courseId}>{item.courseTitle}</option>)}</select></label>
             <label className="text-xs font-bold">{bn ? 'টাকার পরিমাণ (৳)' : 'Amount (BDT)'}<input required type="number" min="1" step="1" value={amount} onChange={(e) => setAmount(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-500/20 bg-transparent p-2.5 text-sm" placeholder="1500"/></label>
-            <label className="text-xs font-bold">{bn ? 'পেমেন্ট মাধ্যম' : 'Payment method'}<select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as typeof paymentMethod)} className="mt-1 w-full rounded-xl border border-slate-500/20 bg-transparent p-2.5 text-sm"><option value="cash">Cash</option><option value="bank">Bank</option><option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="rocket">Rocket</option><option value="online">Online</option></select></label>
+            <label className="text-xs font-bold">{bn ? 'পেমেন্ট মাধ্যম' : 'Payment method'}<select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as typeof paymentMethod)} className="mt-1 w-full rounded-xl border border-slate-500/20 bg-transparent p-2.5 text-sm"><option value="cash">Cash</option><option value="bank">Bank</option><option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="rocket">Rocket</option></select></label>
             <label className="text-xs font-bold">{bn ? 'ট্রানজেকশন রেফারেন্স (ঐচ্ছিক)' : 'Transaction reference (optional)'}<input value={reference} onChange={(e) => setReference(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-500/20 bg-transparent p-2.5 text-sm"/></label>
             <label className="text-xs font-bold md:col-span-2">{bn ? 'নোট (ঐচ্ছিক)' : 'Note (optional)'}<input value={note} onChange={(e) => setNote(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-500/20 bg-transparent p-2.5 text-sm"/></label>
             <button disabled={saving || !studentId || !courseId || !amount} className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{saving ? <RefreshCw className="h-4 w-4 animate-spin"/> : <Wallet size={16}/>} {bn ? 'পেমেন্ট সংরক্ষণ ও রসিদ তৈরি' : 'Save payment & create receipt'}</button>
