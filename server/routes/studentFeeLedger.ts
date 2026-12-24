@@ -2,9 +2,13 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { getDb } from '../db/adapter.js';
 import { requireAdminPin } from '../middleware/adminPin.js';
-import type { AuthenticatedRequest } from '../middleware/auth.js';
+import { requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
 
 export const studentFeeLedgerRouter = Router();
+
+// This router is mounted separately from adminRouter, so it must enforce the
+// Admin role itself before any PIN-protected student or payment data is exposed.
+studentFeeLedgerRouter.use(requireRole('admin'));
 
 export function isValidBillingPeriod(periodType: string, period: string): boolean {
   if (periodType === 'month') return /^\d{4}-(0[1-9]|1[0-2])$/.test(period);
