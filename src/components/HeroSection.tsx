@@ -208,6 +208,7 @@ export function HeroSection({
 
   return (
     <section
+      data-aec-home-section="hero-slider"
       style={pageBackgroundStyle}
       className="relative overflow-hidden text-white"
       onPointerMove={(event) => {

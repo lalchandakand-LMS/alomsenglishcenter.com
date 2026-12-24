@@ -139,3 +139,53 @@ test('homepage sweep runtime preserves the dedicated Theme Settings color, brigh
   assert.ok(rule.includes('animation-delay: calc(var(--aec-home-card-index, 0) * 840ms)'), 'homepage cards retain per-card stagger');
   assert.ok(rule.includes('animation-direction: reverse'), 'homepage card sweep direction remains configurable');
 });
+
+
+test('homepage section overrides apply independent borders, colors, light sweeps and direction', () => {
+  const markup = renderToStaticMarkup(createElement(VisualEffectsRuntime, {
+    settings: {
+      enabled: true,
+      homepageEnabled: true,
+      lightSweepEnabled: true,
+      borderGlowEnabled: true,
+      homepageSectionOverrides: {
+        branches: {
+          borderEnabled: true,
+          borderStyle: 'gradient',
+          borderColor: '#123456',
+          glowColor: '#654321',
+          borderWidth: 3,
+          lightSweepEnabled: true,
+          sweepStyle: 'line',
+          sweepColor: '#abcdef',
+          speedMs: 4800,
+          intensity: 45,
+          direction: 'rtl',
+        },
+        faq: { enabled: false },
+      },
+    },
+  }));
+  assert.match(markup, /data-aec-home-section="branches"/);
+  assert.match(markup, /border: 3px solid rgba\(18,52,86,/);
+  assert.match(markup, /linear-gradient\(125deg, #123456, #ABCDEF, #654321\)/i);
+  assert.match(markup, /aec-ve-section-sweep 4800ms ease-in-out infinite reverse/);
+  assert.match(markup, /data-aec-home-section="faq"/);
+  assert.match(markup, /content: none !important/);
+  assert.match(markup, /@media \(prefers-reduced-motion: reduce\)/);
+});
+
+test('homepage section overrides reject unsafe section IDs and unsafe colors', () => {
+  const markup = renderToStaticMarkup(createElement(VisualEffectsRuntime, {
+    settings: {
+      homepageSectionOverrides: {
+        'bad"] body{display:none}': { borderColor: 'red; display:none' as unknown as string },
+        branches: { borderColor: '#fff; display:none' as unknown as string },
+      },
+    },
+  }));
+  assert.doesNotMatch(markup, /bad\\"\] body\{/);
+  assert.doesNotMatch(markup, /display:none/);
+  assert.match(markup, /data-aec-home-section="branches"/);
+  assert.match(markup, /rgba\(251,146,60,/);
+});

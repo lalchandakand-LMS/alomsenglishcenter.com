@@ -43,7 +43,79 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
     : value.borderStyle === 'gradient' || !value.pulseEnabled ? `aec-ve-border-flow ${Math.max(2800, speed)}ms ease-in-out infinite`
       : `aec-ve-border-glow ${Math.max(2600, speed)}ms ease-in-out infinite`;
 
+  const sectionOverridesCss = Object.entries(value.homepageSectionOverrides || {}).map(([sectionId, rawOverride]) => {
+    if (!/^[a-zA-Z0-9:_-]{1,120}$/.test(sectionId)) return '';
+    const override = rawOverride || {};
+    const selector = `[data-aec-ve-home="true"] [data-aec-home-section="${sectionId}"]`;
+    if (override.enabled === false) {
+      return `
+        ${selector} { border-color: transparent !important; box-shadow: none !important; animation: none !important; }
+        ${selector}::after { content: none !important; animation: none !important; }
+      `;
+    }
+    const localIntensity = Math.max(0, Math.min(100, Number(override.intensity ?? value.intensity) || 0));
+    const localAlpha = localIntensity / 100;
+    const localBorder = safeHex(override.borderColor, border);
+    const localGlow = safeHex(override.glowColor, glow);
+    const localSweep = safeHex(override.sweepColor, sweep);
+    const localWidth = Math.max(1, Math.min(4, Number(override.borderWidth ?? value.borderWidth) || 1));
+    const localSpeed = Math.max(1800, Math.min(12000, Number(override.speedMs ?? value.speedMs) || speed));
+    const localDirection = (override.direction ?? value.direction) === 'rtl' ? 'reverse' : 'normal';
+    const borderEnabled = override.borderEnabled !== false;
+    const sweepEnabled = override.lightSweepEnabled !== false && value.lightSweepEnabled;
+    const hoverEnabled = override.hoverGlowEnabled !== false && value.hoverGlowEnabled;
+    const localBorderStyle = override.borderStyle ?? value.borderStyle;
+    const localSweepStyle = override.sweepStyle ?? value.sweepStyle;
+    const borderMotion = localBorderStyle === 'solid' ? 'none'
+      : override.pulseEnabled ?? value.pulseEnabled
+        ? `aec-ve-border-glow ${localSpeed}ms ease-in-out infinite`
+        : `aec-ve-border-flow ${localSpeed}ms ease-in-out infinite`;
+    const sweepGradient = localSweepStyle === 'line'
+      ? `linear-gradient(90deg, transparent, ${rgba(localSweep, localAlpha * .85)}, transparent)`
+      : localSweepStyle === 'soft'
+        ? `linear-gradient(90deg, transparent, ${rgba(localSweep, localAlpha * .28)}, transparent)`
+        : `linear-gradient(90deg, transparent, ${rgba(localSweep, localAlpha * .62)}, transparent)`;
+    return `
+      ${selector} {
+        position: relative;
+        isolation: isolate;
+        border: ${borderEnabled ? localWidth : 0}px solid ${borderEnabled ? rgba(localBorder, localAlpha * .72) : 'transparent'} !important;
+        ${borderEnabled && localBorderStyle === 'gradient' ? `border-image: linear-gradient(125deg, ${localBorder}, ${localSweep}, ${localGlow}) 1 !important;` : ''}
+        animation: ${borderEnabled && value.borderGlowEnabled ? borderMotion : 'none'} !important;
+        box-shadow: ${borderEnabled ? `0 0 0 1px ${rgba(localBorder, localAlpha * .12)}, 0 0 ${Math.round(8 + localAlpha * 22)}px ${rgba(localGlow, localAlpha * .18)}` : 'none'} !important;
+        --aec-ve-section-sweep-gradient: ${sweepGradient};
+      }
+      ${selector}::after {
+        content: ${sweepEnabled ? '""' : 'none'} !important;
+        position: absolute !important;
+        z-index: 4 !important;
+        top: 0 !important;
+        bottom: 0 !important;
+        left: -38% !important;
+        width: ${localSweepStyle === 'line' ? '16%' : localSweepStyle === 'soft' ? '42%' : '28%'} !important;
+        pointer-events: none !important;
+        background: var(--aec-ve-section-sweep-gradient) !important;
+        filter: blur(${localSweepStyle === 'line' ? 1 : localSweepStyle === 'soft' ? 8 : 4}px) !important;
+        opacity: ${(localAlpha * (localSweepStyle === 'soft' ? .55 : .78)).toFixed(2)} !important;
+        transform: skewX(-18deg) !important;
+        animation: ${sweepEnabled ? `aec-ve-section-sweep ${localSpeed}ms ease-in-out infinite ${localDirection}` : 'none'} !important;
+      }
+      ${hoverEnabled ? `${selector}:hover { box-shadow: 0 0 0 1px ${rgba(localBorder, localAlpha * .5)}, 0 0 ${Math.round(12 + localAlpha * 28)}px ${rgba(localGlow, localAlpha * .28)} !important; }` : ''}
+      @media (max-width: 767px) {
+        [data-aec-ve-mobile="false"] ${selector}::after { animation: none !important; opacity: 0 !important; }
+      }
+      @media (min-width: 768px) {
+        [data-aec-ve-desktop="false"] ${selector}::after { animation: none !important; opacity: 0 !important; }
+      }
+    `;
+  }).join('\n');
+
   const css = `
+    @keyframes aec-ve-section-sweep {
+      0%, 12% { transform: translate3d(-150%,0,0) skewX(-18deg); opacity: 0; }
+      24% { opacity: .9; }
+      68%, 100% { transform: translate3d(520%,0,0) skewX(-18deg); opacity: 0; }
+    }
     @keyframes aec-ve-border-glow {
       0%,100% { box-shadow: inset 0 0 0 1px ${rgba(border, alpha * .42)}, 0 0 ${Math.round(10 + alpha * 18)}px ${rgba(glow, alpha * .16)}; }
       50% { box-shadow: inset 0 0 0 1px ${rgba(border, alpha)}, 0 0 ${Math.round(18 + alpha * 30)}px ${rgba(glow, alpha * .34)}; }
@@ -272,6 +344,7 @@ export function VisualEffectsRuntime({ settings }: { settings?: Partial<VisualEf
       [data-aec-ve-home="true"] .aec-home-effects *,
       [data-aec-ve-admin="true"] .aec-admin-reference-theme * { animation: none !important; transition: none !important; }
     }
+    ${sectionOverridesCss}
   `;
 
   return <style id="aec-visual-effects-runtime">{css}</style>;

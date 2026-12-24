@@ -88,3 +88,23 @@ test('homepage light sweep phases target cards, not the entire custom section wr
   const sweepEnd = home.indexOf('{', sweepStart);
   assert.doesNotMatch(home.slice(sweepStart, sweepEnd), /aec-custom-home-section/);
 });
+
+
+test('every public homepage area exposes a stable section ID for independent visual effects', async () => {
+  const home = await read('../src/components/HomeShowcaseSections.tsx');
+  const hero = await read('../src/components/HeroSection.tsx');
+  const footer = await read('../src/components/PublicFooter.tsx');
+  const admin = await read('../src/components/AdminWebsiteCmsTab.tsx');
+  const api = await read('../server/routes/admin.ts');
+
+  assert.match(hero, /data-aec-home-section="hero-slider"/);
+  assert.match(footer, /data-aec-home-section="footer"/);
+  for (const section of ['branches', 'catalog', 'online', 'offline', 'resources', 'teachers', 'stats', 'testimonials', 'notices', 'admission', 'faq', 'app-showcase', 'photoStoryCarousel', 'store']) {
+    assert.match(home, new RegExp('data-aec-home-section="' + section + '"'));
+  }
+  assert.match(home, /data-aec-home-section=/);
+  assert.match(home, /custom:\$\{section\.id\}/);
+  assert.match(admin, /sectionOptions=\{\(draft\.customHomepageSections \|\| \[\]\)\.map/);
+  assert.match(api, /safeSectionOverrides/);
+  assert.match(api, /homepageSectionOverrides: safeSectionOverrides/);
+});

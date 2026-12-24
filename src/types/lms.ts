@@ -996,6 +996,24 @@ export interface LegalPage {
   order: number;
 }
 
+export interface HomepageSectionVisualEffectSettings {
+  /** Disable all section-specific effects while preserving the global defaults for other sections. */
+  enabled?: boolean;
+  borderEnabled?: boolean;
+  borderStyle?: 'glow' | 'gradient' | 'solid';
+  borderColor?: string;
+  glowColor?: string;
+  borderWidth?: number;
+  lightSweepEnabled?: boolean;
+  sweepStyle?: 'beam' | 'soft' | 'line';
+  sweepColor?: string;
+  speedMs?: number;
+  intensity?: number;
+  direction?: 'ltr' | 'rtl';
+  hoverGlowEnabled?: boolean;
+  pulseEnabled?: boolean;
+}
+
 export interface VisualEffectsSettings {
   enabled: boolean;
   homepageEnabled: boolean;
@@ -1025,6 +1043,8 @@ export interface VisualEffectsSettings {
   crudFieldsEnabled?: boolean;
   sweepStyle?: 'beam' | 'soft' | 'line';
   borderStyle?: 'glow' | 'gradient' | 'solid';
+  /** Optional independent visual-effect overrides keyed by homepage section ID. */
+  homepageSectionOverrides?: Record<string, HomepageSectionVisualEffectSettings>;
 }
 
 export interface SiteSettings {
