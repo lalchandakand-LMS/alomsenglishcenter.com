@@ -1006,6 +1006,11 @@ export interface HomepageSectionVisualEffectSettings {
   borderColor?: string;
   glowColor?: string;
   borderWidth?: number;
+  /** Independent border thickness in CSS pixels; zero hides that edge. */
+  borderTopWidth?: number;
+  borderRightWidth?: number;
+  borderBottomWidth?: number;
+  borderLeftWidth?: number;
   lightSweepEnabled?: boolean;
   sweepStyle?: 'beam' | 'soft' | 'line';
   sweepColor?: string;
