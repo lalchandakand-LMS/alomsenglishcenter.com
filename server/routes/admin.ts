@@ -1750,23 +1750,23 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
     const now = new Date().toISOString();
     let alreadyInRequestedState = false;
     await db.transaction(async (tx) => {
-      // Only pending payments may transition. Repeating the same decision is an
-      // idempotent no-op; reversing a final decision requires a separate workflow.
-      const transition = await tx.run(
-        "UPDATE payment_transactions SET status = ?, verification_note = ?, verified_at = ? WHERE id = ? AND status = 'pending'",
-        [body.status!, note, now, paymentId]
+      // Read and transition the current status in one transaction. Admin may
+      // deliberately reverse a prior decision, but repeating the same decision
+      // is an idempotent no-op and cannot repeat ledger/enrollment side effects.
+      const current = await tx.get<{ status: string }>(
+        'SELECT status FROM payment_transactions WHERE id = ?',
+        [paymentId]
       );
-      if (transition.changes !== 1) {
-        const current = await tx.get<{ status: string }>(
-          'SELECT status FROM payment_transactions WHERE id = ?',
-          [paymentId]
-        );
-        if (current?.status === body.status) {
-          alreadyInRequestedState = true;
-          return;
-        }
-        throw new Error('PAYMENT_STATUS_CONFLICT');
+      if (!current) throw new Error('PAYMENT_NOT_FOUND');
+      if (current.status === body.status) {
+        alreadyInRequestedState = true;
+        return;
       }
+      const transition = await tx.run(
+        'UPDATE payment_transactions SET status = ?, verification_note = ?, verified_at = ? WHERE id = ? AND status = ?',
+        [body.status!, note, now, paymentId, current.status]
+      );
+      if (transition.changes !== 1) throw new Error('PAYMENT_STATUS_CONFLICT');
 
       if (body.status === 'verified') {
         if (Number(txRow.amount_bdt || 0) > 0) {
