@@ -3,8 +3,8 @@ import { MessageCircle, Send, X, RefreshCw } from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
 import type { AppLanguage } from '../i18n/translations';
 
-type ChatMessage = { id: string; authorRole: 'visitor' | 'admin'; body: string; createdAt: string };
-type ChatConversation = { id: string; visitorName?: string; visitorEmail?: string; status: 'open' | 'in_progress' | 'closed'; createdAt: string; updatedAt: string };
+type ChatMessage = { id: string; authorRole: 'visitor' | 'admin' | 'ai'; body: string; createdAt: string };
+type ChatConversation = { id: string; visitorName?: string; visitorEmail?: string; status: 'open' | 'in_progress' | 'closed'; aiPaused?: boolean | number; createdAt: string; updatedAt: string };
 type ChatSession = { conversationId: string; visitorToken: string };
 
 const SESSION_KEY = 'aec_public_website_chat_v1';
@@ -92,7 +92,7 @@ export function WebsiteLiveChatWidget({ lang }: { lang: AppLanguage }) {
         {!session && <p className="rounded-2xl bg-white/5 p-3 text-sm text-slate-200">{bnText(lang, 'আপনার প্রশ্ন লিখে পাঠান। আমাদের টিম উত্তর দেবে।', 'Send your question and our team will reply here.')}</p>}
         {messages.map(message => <div key={message.id} className={message.authorRole === 'visitor' ? 'flex justify-end' : 'flex justify-start'}>
           <div className={message.authorRole === 'visitor' ? 'max-w-[88%] rounded-2xl rounded-br-sm bg-orange-500 px-3 py-2 text-sm' : 'max-w-[88%] rounded-2xl rounded-bl-sm bg-white/10 px-3 py-2 text-sm'}>
-            <p className="mb-1 text-[10px] font-bold uppercase opacity-65">{message.authorRole === 'visitor' ? bnText(lang, 'আপনি', 'You') : bnText(lang, 'সাপোর্ট টিম', 'Support team')}</p>
+            <p className="mb-1 text-[10px] font-bold uppercase opacity-65">{message.authorRole === 'visitor' ? bnText(lang, 'আপনি', 'You') : message.authorRole === 'ai' ? bnText(lang, 'AI সহকারী', 'AI assistant') : bnText(lang, 'সাপোর্ট টিম', 'Support team')}</p>
             <p className="whitespace-pre-wrap break-words">{message.body}</p>
             <time className="mt-1 block text-[10px] opacity-60">{new Date(message.createdAt).toLocaleTimeString(lang === 'bn' ? 'bn-BD' : 'en-US', { hour: 'numeric', minute: '2-digit' })}</time>
           </div>
@@ -121,6 +121,13 @@ export function WebsiteLiveChatInboxPanel({ lang }: { lang: AppLanguage }) {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [aiSettings, setAiSettings] = useState<{ enabled: boolean; providerConfigured: boolean } | null>(null);
+  const [aiSettingsBusy, setAiSettingsBusy] = useState(false);
+
+  const loadAiSettings = useCallback(async () => {
+    try { setAiSettings(await apiClient.getAdminWebsiteChatAiSettings()); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Unable to load AI support settings.'); }
+  }, []);
 
   const loadInbox = useCallback(async () => {
     setLoading(true);
@@ -142,6 +149,7 @@ export function WebsiteLiveChatInboxPanel({ lang }: { lang: AppLanguage }) {
   }, [selectedId]);
 
   useEffect(() => { void loadInbox(); const timer=window.setInterval(()=>void loadInbox(),12000); return ()=>window.clearInterval(timer); }, [loadInbox]);
+  useEffect(() => { void loadAiSettings(); }, [loadAiSettings]);
   useEffect(() => { void loadSelected(); const timer=window.setInterval(()=>void loadSelected(),8000); return ()=>window.clearInterval(timer); }, [loadSelected]);
 
   const reply = async (event: FormEvent) => {
@@ -159,18 +167,42 @@ export function WebsiteLiveChatInboxPanel({ lang }: { lang: AppLanguage }) {
     catch(err) { setError(err instanceof Error ? err.message : 'Unable to update conversation.'); }
     finally { setBusy(false); }
   };
+  const toggleGlobalAi = async () => {
+    if (!aiSettings || !aiSettings.providerConfigured || aiSettingsBusy) return;
+    setAiSettingsBusy(true);
+    try { setAiSettings(await apiClient.updateAdminWebsiteChatAiSettings(!aiSettings.enabled)); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Unable to update AI support settings.'); }
+    finally { setAiSettingsBusy(false); }
+  };
+  const toggleConversationAi = async () => {
+    if (!active || !aiSettings?.providerConfigured || busy) return;
+    setBusy(true);
+    try {
+      await apiClient.updateAdminWebsiteChatConversationAi(active.id, !(active.aiPaused === true || Number(active.aiPaused) === 1));
+      await loadInbox();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to update conversation AI settings.'); }
+    finally { setBusy(false); }
+  };
   const active = conversations.find(item=>item.id===selectedId);
+  const activeAiPaused = active?.aiPaused === true || Number(active?.aiPaused) === 1;
 
   return <section className="space-y-4 rounded-2xl border border-orange-400/20 bg-slate-950/40 p-4 text-sm text-inherit">
     <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-black">{bnText(lang,'ওয়েবসাইট লাইভ চ্যাট ইনবক্স','Website live chat inbox')}</h2><p className="text-xs opacity-65">{bnText(lang,'ভিজিটরের বার্তা দেখুন এবং সরাসরি উত্তর দিন। ৮–১২ সেকেন্ড পরপর আপডেট হয়।','Read visitor messages and reply. Updates every 8–12 seconds.')}</p></div><button type="button" onClick={()=>void loadInbox()} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-xs font-bold disabled:opacity-50"><RefreshCw size={14}/>{bnText(lang,'রিফ্রেশ','Refresh')}</button></header>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-400/20 bg-violet-500/5 p-3">
+      <div>
+        <b>{bnText(lang,'AI কাস্টমার রিপ্লাই','AI customer replies')}</b>
+        <p className="mt-1 text-xs opacity-70">{!aiSettings ? bnText(lang,'AI সেটিংস লোড হচ্ছে…','Loading AI settings…') : !aiSettings.providerConfigured ? bnText(lang,'AI provider কনফিগার করা নেই। বিদ্যমান Study Coach external AI provider সেট করতে হবে।','AI provider is not configured. Configure the existing Study Coach external AI provider first.') : aiSettings.enabled ? bnText(lang,'স্বয়ংক্রিয় উত্তর চালু আছে। Admin উত্তর দিলে ওই চ্যাটে AI নিজে থেকে pause হবে।','Automatic replies are on. An Admin reply pauses AI for that conversation.') : bnText(lang,'Provider প্রস্তুত, তবে স্বয়ংক্রিয় উত্তর বন্ধ।','Provider is ready, but automatic replies are off.')}</p>
+      </div>
+      {aiSettings?.providerConfigured && <button type="button" onClick={()=>void toggleGlobalAi()} disabled={aiSettingsBusy} className="rounded-lg bg-violet-500 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{aiSettingsBusy ? bnText(lang,'অপেক্ষা করুন…','Please wait…') : aiSettings.enabled ? bnText(lang,'AI বন্ধ করুন','Turn AI off') : bnText(lang,'AI চালু করুন','Turn AI on')}</button>}
+    </div>
     {error&&<p role="alert" className="rounded-xl bg-rose-500/10 p-3 text-rose-500">{error}</p>}
     <div className="flex flex-wrap gap-2">{(['all','open','in_progress','closed'] as const).map(value=><button type="button" key={value} onClick={()=>setStatus(value)} className={status===value?'rounded-full bg-orange-500 px-3 py-1.5 text-xs font-bold text-white':'rounded-full border border-white/15 px-3 py-1.5 text-xs'}>{value==='all'?bnText(lang,'সব','All'):value==='open'?bnText(lang,'নতুন','Open'):value==='in_progress'?bnText(lang,'চলমান','In progress'):bnText(lang,'বন্ধ','Closed')}</button>)}</div>
     <div className="grid min-h-[360px] gap-3 lg:grid-cols-[minmax(220px,0.8fr)_minmax(0,1.5fr)]">
       <div className="max-h-[520px] space-y-2 overflow-y-auto">{conversations.map(item=><button type="button" key={item.id} onClick={()=>setSelectedId(item.id)} className={selectedId===item.id?'w-full rounded-xl border border-orange-400/60 bg-orange-500/10 p-3 text-left':'w-full rounded-xl border border-white/10 p-3 text-left hover:bg-white/5'}><div className="flex items-center justify-between gap-2"><b className="truncate">{item.visitorName||bnText(lang,'নামহীন ভিজিটর','Website visitor')}</b><span className="text-[10px] opacity-65">{item.status}</span></div><p className="mt-1 truncate text-xs opacity-65">{item.visitorEmail||item.id}</p><time className="mt-1 block text-[10px] opacity-50">{new Date(item.updatedAt).toLocaleString(lang==='bn'?'bn-BD':'en-US')}</time></button>)}
       {!conversations.length&&<p className="rounded-xl border border-dashed border-white/15 p-5 text-center opacity-60">{loading?bnText(lang,'লোড হচ্ছে…','Loading…'):bnText(lang,'এখনো কোনো চ্যাট নেই।','No website chats yet.')}</p>}</div>
       <div className="flex min-h-[340px] flex-col rounded-xl border border-white/10 p-3">
-        {active?<><div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3"><div><b>{active.visitorName||bnText(lang,'নামহীন ভিজিটর','Website visitor')}</b><p className="text-xs opacity-60">{active.visitorEmail||active.id}</p></div><select aria-label="Conversation status" disabled={busy} value={active.status} onChange={e=>void changeStatus(e.target.value as 'open'|'in_progress'|'closed')} className="rounded-lg border border-white/15 bg-slate-900 px-2 py-2 text-xs"><option value="open">Open</option><option value="in_progress">In progress</option><option value="closed">Closed</option></select></div>
-          <div className="flex-1 space-y-2 overflow-y-auto py-3">{messages.map(message=><div key={message.id} className={message.authorRole==='admin'?'ml-auto max-w-[85%] rounded-xl bg-sky-500/15 p-3':'mr-auto max-w-[85%] rounded-xl bg-white/5 p-3'}><p className="mb-1 text-[10px] font-bold uppercase opacity-60">{message.authorRole}</p><p className="whitespace-pre-wrap break-words">{message.body}</p><time className="mt-1 block text-[10px] opacity-50">{new Date(message.createdAt).toLocaleString(lang==='bn'?'bn-BD':'en-US')}</time></div>)}</div>
+        {active?<><div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3"><div><b>{active.visitorName||bnText(lang,'নামহীন ভিজিটর','Website visitor')}</b><p className="text-xs opacity-60">{active.visitorEmail||active.id}</p></div><select aria-label="Conversation status" disabled={busy} value={active.status} onChange={e=>void changeStatus(e.target.value as 'open'|'in_progress'|'closed')} className="rounded-lg border border-white/15 bg-slate-900 px-2 py-2 text-xs"><option value="open">Open</option><option value="in_progress">In progress</option><option value="closed">Closed</option></select>{aiSettings?.providerConfigured&&<button type="button" onClick={()=>void toggleConversationAi()} disabled={busy} className="rounded-lg border border-violet-400/30 px-2 py-2 text-xs font-bold text-violet-200 disabled:opacity-50">{activeAiPaused?bnText(lang,'AI চালু করুন','Resume AI'):bnText(lang,'AI pause করুন','Pause AI')}</button>}</div>
+          <div className="flex-1 space-y-2 overflow-y-auto py-3">{messages.map(message=><div key={message.id} className={message.authorRole==='admin'?'ml-auto max-w-[85%] rounded-xl bg-sky-500/15 p-3':message.authorRole==='ai'?'mr-auto max-w-[85%] rounded-xl border border-violet-400/20 bg-violet-500/10 p-3':'mr-auto max-w-[85%] rounded-xl bg-white/5 p-3'}><p className="mb-1 text-[10px] font-bold uppercase opacity-60">{message.authorRole==='ai'?bnText(lang,'AI সহকারী','AI assistant'):message.authorRole==='admin'?bnText(lang,'Admin','Admin'):bnText(lang,'ভিজিটর','Visitor')}</p><p className="whitespace-pre-wrap break-words">{message.body}</p><time className="mt-1 block text-[10px] opacity-50">{new Date(message.createdAt).toLocaleString(lang==='bn'?'bn-BD':'en-US')}</time></div>)}</div>
           {active.status!=='closed'&&<form onSubmit={reply} className="flex gap-2 border-t border-white/10 pt-3"><textarea value={draft} onChange={e=>setDraft(e.target.value)} maxLength={2000} minLength={2} rows={2} placeholder={bnText(lang,'উত্তর লিখুন…','Write a reply…')} className="min-w-0 flex-1 resize-y rounded-xl border border-white/10 bg-transparent p-3 outline-none"/><button type="submit" disabled={busy||draft.trim().length<2} className="self-end rounded-xl bg-orange-500 p-3 text-white disabled:opacity-40"><Send size={16}/></button></form>}
           {active.status==='closed'&&<p className="pt-3 text-xs opacity-65">{bnText(lang,'এই চ্যাট বন্ধ। উত্তর দিতে Open করুন।','This chat is closed. Reopen it to reply.')}</p>}
         </>:<div className="flex flex-1 items-center justify-center text-center text-xs opacity-50">{bnText(lang,'একটি কথোপকথন নির্বাচন করুন।','Select a conversation.')}</div>}
