@@ -167,6 +167,8 @@ export function WebsiteLiveChatInboxPanel({ lang }: { lang: AppLanguage }) {
     catch(err) { setError(err instanceof Error ? err.message : 'Unable to update conversation.'); }
     finally { setBusy(false); }
   };
+  const active = conversations.find(item=>item.id===selectedId);
+  const activeAiPaused = active?.aiPaused === true || Number(active?.aiPaused) === 1;
   const toggleGlobalAi = async () => {
     if (!aiSettings || !aiSettings.providerConfigured || aiSettingsBusy) return;
     setAiSettingsBusy(true);
@@ -178,13 +180,11 @@ export function WebsiteLiveChatInboxPanel({ lang }: { lang: AppLanguage }) {
     if (!active || !aiSettings?.providerConfigured || busy) return;
     setBusy(true);
     try {
-      await apiClient.updateAdminWebsiteChatConversationAi(active.id, !(active.aiPaused === true || Number(active.aiPaused) === 1));
+      await apiClient.updateAdminWebsiteChatConversationAi(active.id, !activeAiPaused);
       await loadInbox();
     } catch (err) { setError(err instanceof Error ? err.message : 'Unable to update conversation AI settings.'); }
     finally { setBusy(false); }
   };
-  const active = conversations.find(item=>item.id===selectedId);
-  const activeAiPaused = active?.aiPaused === true || Number(active?.aiPaused) === 1;
 
   return <section className="space-y-4 rounded-2xl border border-orange-400/20 bg-slate-950/40 p-4 text-sm text-inherit">
     <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-black">{bnText(lang,'ওয়েবসাইট লাইভ চ্যাট ইনবক্স','Website live chat inbox')}</h2><p className="text-xs opacity-65">{bnText(lang,'ভিজিটরের বার্তা দেখুন এবং সরাসরি উত্তর দিন। ৮–১২ সেকেন্ড পরপর আপডেট হয়।','Read visitor messages and reply. Updates every 8–12 seconds.')}</p></div><button type="button" onClick={()=>void loadInbox()} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-xs font-bold disabled:opacity-50"><RefreshCw size={14}/>{bnText(lang,'রিফ্রেশ','Refresh')}</button></header>
