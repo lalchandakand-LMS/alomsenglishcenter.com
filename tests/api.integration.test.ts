@@ -7808,3 +7808,121 @@ test('backend audit: Study Coach external adapter uses a 10-second timeout and f
     ENV.studyCoachApiKey = originalApiKey;
   }
 });
+
+
+test('student and admission management: create, search, edit, validate, protect and delete records end-to-end', async () => {
+  const marker = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+  const email = `qa.student.${marker}@integration.test`;
+  const phone = `017${marker.slice(0, 8)}`;
+  const uidHolder: { uid?: string } = {};
+  let applicationId = '';
+  const noPinCreate = await apiJson<{ error: string }>('/api/admin/users', {
+    method: 'POST', token: adminToken, skipPinToken: true,
+    body: { displayName: 'PIN Required Student', email: `no-pin.${marker}@integration.test`, password: 'StudentPass!2026' },
+  });
+  assert.equal(noPinCreate.status, 403, 'student account creation must require the Admin PIN');
+
+  try {
+    const created = await apiJson<{ user: { uid: string; email: string; displayName: string; phone: string; role: string } }>('/api/admin/users', {
+      method: 'POST', token: adminToken,
+      body: { displayName: 'QA Student Record', email, phone, password: 'StudentPass!2026', role: 'student' },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.data.user.email, email);
+    assert.equal(created.data.user.displayName, 'QA Student Record');
+    assert.equal(created.data.user.phone, phone);
+    assert.equal(created.data.user.role, 'student');
+    uidHolder.uid = created.data.user.uid;
+
+    const duplicateEmail = await apiJson<{ error: string }>('/api/admin/users', {
+      method: 'POST', token: adminToken,
+      body: { displayName: 'Duplicate Email Student', email, phone: '', password: 'StudentPass!2026', role: 'student' },
+    });
+    assert.equal(duplicateEmail.status, 409, 'duplicate email must not create a second account');
+
+    const duplicatePhone = await apiJson<{ error: string }>('/api/admin/users', {
+      method: 'POST', token: adminToken,
+      body: { displayName: 'Duplicate Phone Student', email: `other.${marker}@integration.test`, phone, password: 'StudentPass!2026', role: 'student' },
+    });
+    assert.equal(duplicatePhone.status, 409, 'duplicate mobile number must not be linked to another account');
+
+    const found = await apiJson<{ users: Array<{ uid: string; email: string }>; total: number }>(
+      `/api/admin/users?page=1&limit=10&role=student&search=${encodeURIComponent(email)}`, { token: adminToken },
+    );
+    assert.equal(found.status, 200);
+    assert.equal(found.data.total, 1);
+    assert.equal(found.data.users[0]?.uid, uidHolder.uid);
+
+    const invalidProfile = await apiJson<{ error: string }>(`/api/admin/users/${uidHolder.uid}/role`, {
+      method: 'PATCH', token: adminToken, body: { displayName: '   ' },
+    });
+    assert.equal(invalidProfile.status, 400, 'blank student names must be rejected');
+
+    const updated = await apiJson<{ user: { uid: string; displayName: string; phone: string } }>(
+      `/api/admin/users/${uidHolder.uid}/role`,
+      { method: 'PATCH', token: adminToken, body: { displayName: 'QA Student Updated', phone: '01812345678' } },
+    );
+    assert.equal(updated.status, 200);
+    assert.equal(updated.data.user.displayName, 'QA Student Updated');
+    assert.equal(updated.data.user.phone, '01812345678');
+    const persisted = await db.get<{ display_name: string; phone: string }>(
+      'SELECT display_name, phone FROM users WHERE uid = ?', [uidHolder.uid],
+    );
+    assert.equal(persisted?.display_name, 'QA Student Updated');
+    assert.equal(persisted?.phone, '01812345678');
+
+    const application = await apiJson<{ id: string; status: string }>('/api/admin/admission-applications', {
+      method: 'POST', token: adminToken,
+      body: { applicantName: 'QA Admission Applicant', phone: '01711112222', email: `admission.${marker}@integration.test`, schoolName: 'QA School', className: '8', guardianName: 'QA Guardian' },
+    });
+    assert.equal(application.status, 201);
+    assert.equal(application.data.status, 'pending');
+    applicationId = application.data.id;
+
+    const listed = await apiJson<{ applications: Array<{ id: string; applicantName: string; schoolName: string }> }>(
+      `/api/admin/admission-applications?page=1&limit=10&search=${encodeURIComponent(marker)}`, { token: adminToken },
+    );
+    assert.equal(listed.status, 200);
+    assert.ok(listed.data.applications.some((item) => item.id === applicationId && item.schoolName === 'QA School'));
+
+    const edited = await apiJson<{ id: string; updatedAt: string }>(`/api/admin/admission-applications/${applicationId}`, {
+      method: 'PUT', token: adminToken,
+      body: { applicantName: 'QA Admission Edited', phone: '01733334444', email: `admission.${marker}@integration.test`, schoolName: 'Updated QA School', className: '9', guardianName: 'Updated Guardian', guardianPhone: '01755556666', guardianRelation: 'Parent', address: 'QA Address', quota: 'Merit', branchId: '', courseId: '' },
+    });
+    assert.equal(edited.status, 200);
+    assert.ok(edited.data.updatedAt);
+    const savedApplication = await db.get<{ applicant_name: string; phone: string; school_name: string; class_name: string; guardian_name: string; guardian_phone: string; address: string; quota: string }>(
+      'SELECT applicant_name, phone, school_name, class_name, guardian_name, guardian_phone, address, quota FROM admission_applications WHERE id = ?',
+      [applicationId],
+    );
+    assert.equal(savedApplication?.applicant_name, 'QA Admission Edited');
+    assert.equal(savedApplication?.phone, '01733334444');
+    assert.equal(savedApplication?.school_name, 'Updated QA School');
+    assert.equal(savedApplication?.class_name, '9');
+    assert.equal(savedApplication?.guardian_name, 'Updated Guardian');
+    assert.equal(savedApplication?.guardian_phone, '01755556666');
+    assert.equal(savedApplication?.address, 'QA Address');
+    assert.equal(savedApplication?.quota, 'Merit');
+
+    const invalidPhoto = await apiJson<{ error: string }>(`/api/admin/admission-applications/${applicationId}`, {
+      method: 'PUT', token: adminToken,
+      body: { applicantName: 'QA Admission Edited', phone: '01733334444', photoUrl: 'javascript:alert(1)' },
+    });
+    assert.equal(invalidPhoto.status, 400, 'unsafe student photo URLs must be rejected');
+
+    const deleted = await apiJson<{ deleted: string }>(`/api/admin/admission-applications/${applicationId}`, {
+      method: 'DELETE', token: adminToken,
+    });
+    assert.equal(deleted.status, 200);
+    assert.equal(deleted.data.deleted, applicationId);
+    applicationId = '';
+    const missing = await apiJson<{ error: string }>(`/api/admin/admission-applications/${deleted.data.deleted}`, { token: adminToken });
+    assert.equal(missing.status, 200);
+    assert.equal((missing.data as unknown as { applications: unknown[] }).applications.length, 0);
+  } finally {
+    if (applicationId) await db.run('DELETE FROM admission_applications WHERE id = ?', [applicationId]);
+    if (uidHolder.uid) await db.run('DELETE FROM users WHERE uid = ?', [uidHolder.uid]);
+    await db.run('DELETE FROM users WHERE email = ?', [`other.${marker}@integration.test`]);
+    await db.run('DELETE FROM users WHERE email = ?', [`no-pin.${marker}@integration.test`]);
+  }
+});
