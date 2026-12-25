@@ -254,7 +254,7 @@ publicChatAdminRouter.patch('/conversations/:conversationId', async (req, res) =
   const status = cleanText(req.body?.status, 20);
   if (!['open', 'in_progress', 'closed'].includes(status)) { res.status(400).json({ error: 'Choose open, in_progress or closed.' }); return; }
   try {
-    const result = await getDb().run('UPDATE website_chat_conversations SET status = ?, updated_at = ? WHERE id = ?', [status, nowIso(), req.params.conversationId]);
+    const result = await getDb().run('UPDATE website_chat_conversations SET status = ?, ai_paused = CASE WHEN ? IN (\'in_progress\', \'closed\') THEN 1 ELSE ai_paused END, updated_at = ? WHERE id = ?', [status, status, nowIso(), req.params.conversationId]);
     if (!result.changes) { res.status(404).json({ error: 'Conversation not found.' }); return; }
     res.json({ updated: true, status });
   } catch {
