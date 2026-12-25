@@ -31,6 +31,7 @@ export default defineConfig({
       NODE_ENV: 'production',
       DB_CLIENT: 'sqlite',
       SQLITE_PATH: sqlitePath,
+      SESSION_SECRET: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
       PORT: '4173',
     },
   },
