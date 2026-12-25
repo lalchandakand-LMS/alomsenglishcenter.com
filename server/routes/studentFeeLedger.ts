@@ -143,6 +143,15 @@ studentFeeLedgerRouter.post('/collect', requireAdminPin, async (req: Authenticat
       if (duplicate) { res.status(409).json({ error: 'This transaction reference has already been recorded for this student.' }); return; }
     }
     await db.transaction(async (tx) => {
+      // Manual bank/e-wallet references must be globally unique per payment method.
+      // The claim shares this transaction with the payment and ledger writes, so
+      // concurrent collections cannot race past a preflight SELECT.
+      if (reference && paymentMethod !== 'cash') {
+        await tx.run(
+          'INSERT INTO payment_reference_claims (gateway_key, reference_key, payment_id, claimed_at) VALUES (?, ?, ?, ?)',
+          ['manual-' + paymentMethod, reference.toUpperCase(), paymentId, now]
+        );
+      }
       await tx.run(
         "INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, student_phone, course_id, course_title, gateway, amount_bdt, original_price_bdt, coupon_code, discount_percent, status, verification_note, branch_id, created_at, verified_at) " +
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, 'verified', ?, ?, ?, ?)",
