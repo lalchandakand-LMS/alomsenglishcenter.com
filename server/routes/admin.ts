@@ -617,6 +617,35 @@ adminRouter.get('/activity-logs', requireAdminPin, async (req: AuthenticatedRequ
   }
 });
 
+adminRouter.delete('/activity-logs', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const confirmation = String((req.body as { confirmation?: unknown } | undefined)?.confirmation || '');
+    if (confirmation !== 'CLEAR') {
+      res.status(400).json({ error: 'Type CLEAR to confirm removal of activity log history.' });
+      return;
+    }
+
+    const db = getDb();
+    const now = new Date().toISOString();
+    const deletedCount = await db.transaction(async (tx) => {
+      const count = await tx.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM activity_logs');
+      const total = Number(count?.total || 0);
+      await tx.run('DELETE FROM activity_logs');
+      // Keep a durable record that the history was cleared, including who requested it.
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'admin', 'activity_logs_cleared', `Cleared ${total} activity log record(s); this security event is retained.`, now]
+      );
+      return total;
+    });
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ success: true, deletedCount, retainedSecurityEvent: true });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to clear activity logs.' });
+  }
+});
+
 adminRouter.get('/live-classes', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
