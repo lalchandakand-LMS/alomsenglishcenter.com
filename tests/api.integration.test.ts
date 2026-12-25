@@ -1305,6 +1305,52 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
     await db.run('DELETE FROM attendance_records WHERE id IN (?, ?)', [correctionId, 'admin-attendance-conflict-regression']);
   }
 
+  // Admin attendance period filters are inclusive, PIN-protected and reject invalid ranges.
+  const periodRecordIds = ['attendance-period-start-' + crypto.randomUUID(), 'attendance-period-end-' + crypto.randomUUID()];
+  const periodDates = ['2099-01-10', '2099-01-11'];
+  for (let index = 0; index < periodRecordIds.length; index += 1) {
+    await db.run(
+      'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [periodRecordIds[index], studentUid, 'Attendance Period Test', 'attendance-period@example.com', 'camp-uttara', 'Uttara', 'ielts-band-8-mastery', 'IELTS Band 8 Mastery', periodDates[index], 'offline', index === 0 ? 'present' : 'late', 'test-fixture', new Date().toISOString()]
+    );
+  }
+  try {
+    const periodWithoutPin = await apiJson('/api/admin/attendance?fromDate=2099-01-10&toDate=2099-01-11', {
+      token: adminToken, skipPinToken: true,
+    });
+    assert.equal(periodWithoutPin.status, 403, 'attendance period reports must retain the Admin PIN requirement');
+
+    const inclusivePeriod = await apiJson<{
+      attendance: Array<{ id: string; sessionDate: string }>;
+      total: number;
+      summary: { total: number; present: number; late: number };
+    }>('/api/admin/attendance?fromDate=2099-01-10&toDate=2099-01-11&page=1&limit=100', { token: adminToken });
+    assert.equal(inclusivePeriod.status, 200);
+    assert.equal(inclusivePeriod.data.total, 2, 'both range endpoints must be included');
+    assert.equal(inclusivePeriod.data.summary.total, 2, 'summary totals must use the same date range');
+    assert.deepEqual(new Set(inclusivePeriod.data.attendance.map((item) => item.id)), new Set(periodRecordIds));
+
+    const endDateOnly = await apiJson<{ attendance: Array<{ id: string }>; total: number; summary: { total: number; late: number } }>(
+      '/api/admin/attendance?fromDate=2099-01-11&toDate=2099-01-11&page=1&limit=100', { token: adminToken }
+    );
+    assert.equal(endDateOnly.status, 200);
+    assert.equal(endDateOnly.data.total, 1);
+    assert.equal(endDateOnly.data.attendance[0]?.id, periodRecordIds[1]);
+    assert.equal(endDateOnly.data.summary.late, 1);
+
+    const impossiblePeriodDate = await apiJson<{ error: string }>(
+      '/api/admin/attendance?fromDate=2099-02-30', { token: adminToken }
+    );
+    assert.equal(impossiblePeriodDate.status, 400, 'impossible calendar dates must be rejected');
+
+    const reversedPeriod = await apiJson<{ error: string }>(
+      '/api/admin/attendance?fromDate=2099-01-11&toDate=2099-01-10', { token: adminToken }
+    );
+    assert.equal(reversedPeriod.status, 400, 'a start date after the end date must be rejected');
+  } finally {
+    await db.run('DELETE FROM attendance_records WHERE id IN (?, ?)', periodRecordIds);
+  }
+
   // Payment verification notes reject non-text values and oversized payloads before persistence.
   const invalidVerificationNoteType = await apiJson<{ error: string }>(
     `/api/admin/payments/${createdPaymentId}/verify`,
