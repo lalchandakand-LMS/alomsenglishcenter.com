@@ -97,6 +97,35 @@ test('customer support AI hands off unverified prices instead of inventing fees'
   }
 });
 
+test('customer support AI rejects unverified prices written with Bangla numerals', async () => {
+  const db = await createKnowledgeDb();
+  try {
+    const result = await generateCustomerSupportReply(
+      'কোর্সের ফি কত?',
+      'bn',
+      db,
+      {
+        provider,
+        transport: async () => ({
+          choices: [{
+            message: {
+              content: JSON.stringify({
+                reply: 'এই কোর্সের ফি ৳৯৯,৯৯৯।',
+                needsHuman: false,
+                confidence: 0.99,
+              }),
+            },
+          }],
+        }),
+      },
+    );
+    assert.equal(result.status, 'handoff');
+    assert.match(result.reply || '', /টিম/);
+  } finally {
+    await db.close();
+  }
+});
+
 test('customer support AI hands off when the model is uncertain or the facts are insufficient', async () => {
   const db = await createKnowledgeDb();
   try {
