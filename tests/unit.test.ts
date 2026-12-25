@@ -1118,4 +1118,7 @@ test('Admin communication consent directory is searchable, channel-specific and 
   assert.match(tab, /updateAdminCommunicationConsent/);
   assert.match(tab, /No message was sent/);
   assert.match(api, /getAdminCommunicationConsents/);
+  assert.match(tab, /Load more/);
+  assert.match(tab, /consentOffset < consentTotal/);
+  assert.match(api, /&offset=\$\{offset\}/);
 });
