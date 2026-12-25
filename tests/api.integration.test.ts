@@ -7986,6 +7986,20 @@ test('website live chat AI replies use published course facts and pause for huma
     assert.equal(Number(history.conversation.aiConsent), 1);
     assert.ok(history.conversation.aiConsentAt);
 
+    const revokedMessage = await fetch(`${baseUrl}/api/public-chat/conversations/${started.data.conversationId}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-chat-visitor-token': started.data.visitorToken },
+      body: JSON.stringify({ message: 'Please do not use AI for this message.', aiConsent: false }),
+    });
+    assert.equal(revokedMessage.status, 201);
+    const revokedResult = await revokedMessage.json() as { aiReplied: boolean };
+    assert.equal(revokedResult.aiReplied, false, 'withdrawing consent must stop AI replies immediately');
+    const consentAfterRevoke = await apiJson<{ conversation: { aiConsent: number | boolean; aiConsentAt: string | null } }>(
+      `/api/admin/public-chat/conversations/${started.data.conversationId}`, { token: adminToken },
+    );
+    assert.equal(Number(consentAfterRevoke.data.conversation.aiConsent), 0);
+    assert.equal(consentAfterRevoke.data.conversation.aiConsentAt, null);
+
     const humanReply = await apiJson<{ sent: boolean }>(
       `/api/admin/public-chat/conversations/${started.data.conversationId}/messages`,
       { method: 'POST', token: adminToken, body: { message: 'A team member can help you choose a class.' } },
