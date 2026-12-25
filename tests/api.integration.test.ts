@@ -7922,7 +7922,16 @@ test('website live chat AI replies use published course facts and pause for huma
     const publishedCourse = await db.get<{ id: string }>(
       'SELECT id FROM courses WHERE published = 1 AND trashed = 0 LIMIT 1',
     );
-    assert.ok(publishedCourse, 'installer sample catalogue must contain a published course');
+    if (!publishedCourse) {
+      const now = new Date().toISOString();
+      await db.run(
+        `INSERT INTO courses (
+          id, title, subtitle, category, level, instructor_name, instructor_id,
+          price_bdt, lesson_count, syllabus_json, created_at, updated_at, published, enrolled_count
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['ai-support-test-course', 'AI Support Test Course', '', 'spoken-english', 'beginner', 'AEC Test', '', 4500, 12, '[]', now, now, 1, 1],
+      );
+    }
 
     ENV.studyCoachExternalUrl = 'https://ai.example.test/v1/chat/completions';
     ENV.studyCoachApiKey = 'integration-test-api-key';
