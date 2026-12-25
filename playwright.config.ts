@@ -32,6 +32,7 @@ export default defineConfig({
       DB_CLIENT: 'sqlite',
       SQLITE_PATH: sqlitePath,
       SESSION_SECRET: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+      UPDATE_SIGNING_SECRET: 'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210',
       PORT: '4173',
     },
   },
