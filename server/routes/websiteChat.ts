@@ -151,14 +151,15 @@ publicChatRouter.post('/conversations/:conversationId/messages', requireVisitorT
     const visitorMessageId = crypto.randomUUID();
     const aiConsent = req.body?.aiConsent === true;
     const result = await getDb().transaction(async tx => {
-      const conversation = await tx.get<{ id: string; status: string }>(
-        'SELECT id, status FROM website_chat_conversations WHERE id = ? AND visitor_token_hash = ?',
+      const conversation = await tx.get<{ id: string; status: string; ai_consent: number; ai_consent_at: string | null }>(
+        'SELECT id, status, ai_consent, ai_consent_at FROM website_chat_conversations WHERE id = ? AND visitor_token_hash = ?',
         [req.params.conversationId, tokenHash],
       );
       if (!conversation) return 'missing';
       if (conversation.status === 'closed') return 'closed';
       await tx.run('INSERT INTO website_chat_messages (id, conversation_id, author_role, body, created_at) VALUES (?, ?, ?, ?, ?)', [visitorMessageId, conversation.id, 'visitor', body, now]);
-      await tx.run('UPDATE website_chat_conversations SET updated_at = ?, last_visitor_message_at = ?, ai_consent = ?, ai_consent_at = ? WHERE id = ?', [now, now, aiConsent ? 1 : 0, aiConsent ? now : null, conversation.id]);
+      const aiConsentAt = aiConsent ? (Number(conversation.ai_consent) === 1 ? conversation.ai_consent_at || now : now) : null;
+      await tx.run('UPDATE website_chat_conversations SET updated_at = ?, last_visitor_message_at = ?, ai_consent = ?, ai_consent_at = ? WHERE id = ?', [now, now, aiConsent ? 1 : 0, aiConsentAt, conversation.id]);
       return 'sent';
     });
     if (result === 'missing') { res.status(404).json({ error: 'Chat conversation not found.' }); return; }
