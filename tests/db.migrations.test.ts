@@ -295,6 +295,8 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     await db.exec('ALTER TABLE attendance_records DROP COLUMN notes');
     await db.exec('DROP INDEX IF EXISTS idx_website_chat_messages_reply_to_unique');
     await db.exec('ALTER TABLE website_chat_messages DROP COLUMN reply_to_message_id');
+    await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_consent_at');
+    await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_consent');
     await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_paused');
     await db.exec('DROP TABLE website_chat_ai_settings');
     await db.exec('DELETE FROM schema_migrations');
@@ -310,6 +312,8 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     await db.exec('ALTER TABLE lessons DROP COLUMN is_published');
     await db.exec('DROP INDEX IF EXISTS idx_website_chat_messages_reply_to_unique');
     await db.exec('ALTER TABLE website_chat_messages DROP COLUMN reply_to_message_id');
+    await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_consent_at');
+    await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_consent');
     await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_paused');
     await db.exec('DROP TABLE website_chat_ai_settings');
 
@@ -454,6 +458,8 @@ test('legacy Admin databases receive teacher verification columns through idempo
     await db.exec('ALTER TABLE attendance_records DROP COLUMN notes');
     await db.exec('DROP INDEX IF EXISTS idx_website_chat_messages_reply_to_unique');
     await db.exec('ALTER TABLE website_chat_messages DROP COLUMN reply_to_message_id');
+    await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_consent_at');
+    await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_consent');
     await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_paused');
     await db.exec('DROP TABLE website_chat_ai_settings');
     await db.exec('DELETE FROM schema_migrations');
