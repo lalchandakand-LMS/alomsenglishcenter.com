@@ -264,8 +264,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 40);
-    assert.equal(Number(b?.count), 40);
+    assert.equal(Number(a?.count), 41);
+    assert.equal(Number(b?.count), 41);
   } finally {
     await first.close();
     await second.close();
@@ -335,7 +335,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 40);
+    assert.equal(migrations.length, 41);
   } finally {
     await db.close();
   }
@@ -465,7 +465,7 @@ test('legacy Admin databases receive teacher verification columns through idempo
     );
     assert.deepEqual(new Set(classroomTables.map((row) => row.name)), new Set(['live_classroom_members', 'live_classroom_signals']));
     const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
-    assert.equal(Number(total?.count), 40, 'the legacy repair should apply every migration, including attendance workflow fields, trial bookings, support tickets, employee management, public page visitor analytics, weekly branch routines, live-class reminder deliveries, user notifications, branch room inventory, the payment refund ledger, and communication campaigns');
+    assert.equal(Number(total?.count), 41, 'the legacy repair should apply every migration, including attendance workflow fields, trial bookings, support tickets, employee management, public page visitor analytics, weekly branch routines, live-class reminder deliveries, user notifications, branch room inventory, the payment refund ledger, and communication campaigns');
     await runMigrations(legacyDb);
     const repeatedTotal = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
     assert.equal(Number(repeatedTotal?.count), Number(total?.count), 're-running migrations must remain idempotent');
