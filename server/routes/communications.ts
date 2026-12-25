@@ -92,6 +92,40 @@ communicationsAdminRouter.get('/consents/summary', async (_req, res) => {
   }
 });
 
+
+communicationsAdminRouter.get('/consents', async (req, res) => {
+  const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 120) : '';
+  const limitValue = Number(req.query.limit || 50);
+  const offsetValue = Number(req.query.offset || 0);
+  const limit = Number.isFinite(limitValue) ? Math.min(100, Math.max(1, Math.floor(limitValue))) : 50;
+  const offset = Number.isFinite(offsetValue) ? Math.min(10000, Math.max(0, Math.floor(offsetValue))) : 0;
+  const pattern = '%' + search.toLowerCase() + '%';
+  const where = "u.role = 'student' AND u.active = 1" + (search ? " AND (LOWER(COALESCE(u.display_name, '')) LIKE ? OR LOWER(COALESCE(u.email, '')) LIKE ? OR LOWER(u.uid) LIKE ?)" : '');
+  const params = search ? [pattern, pattern, pattern] : [];
+  try {
+    const db = getDb();
+    const totalRow = await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM users u WHERE ' + where, params);
+    const students = await db.all<{
+      uid: string; displayName: string; email: string;
+      smsStatus: string | null; smsNote: string | null; smsUpdatedAt: string | null;
+      emailStatus: string | null; emailNote: string | null; emailUpdatedAt: string | null;
+    }>(
+      'SELECT u.uid, u.display_name AS displayName, u.email, ' +
+      'sms.consent_status AS smsStatus, sms.evidence_note AS smsNote, sms.updated_at AS smsUpdatedAt, ' +
+      'em.consent_status AS emailStatus, em.evidence_note AS emailNote, em.updated_at AS emailUpdatedAt ' +
+      'FROM users u ' +
+      "LEFT JOIN communication_consents sms ON sms.user_uid = u.uid AND sms.channel = 'sms' " +
+      "LEFT JOIN communication_consents em ON em.user_uid = u.uid AND em.channel = 'email' " +
+      'WHERE ' + where + ' ORDER BY LOWER(COALESCE(u.display_name, \'\')), LOWER(COALESCE(u.email, \'\')) LIMIT ? OFFSET ?',
+      [...params, limit, offset]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ students, total: Number(totalRow?.total) || 0, limit, offset, sendingEnabled: false });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Student consent directory could not be loaded.' });
+  }
+});
+
 communicationsAdminRouter.put('/consents', async (req: AuthenticatedRequest, res) => {
   const body = (req.body || {}) as Record<string, unknown>;
   const identifier = typeof body.userIdentifier === 'string' ? body.userIdentifier.trim() : '';
