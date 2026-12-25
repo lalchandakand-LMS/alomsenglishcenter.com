@@ -7808,3 +7808,70 @@ test('backend audit: Study Coach external adapter uses a 10-second timeout and f
     ENV.studyCoachApiKey = originalApiKey;
   }
 });
+
+
+test('website live chat supports secure visitor-to-Admin round trips and closed-conversation protection', async () => {
+  const started = await apiJson<{ conversationId: string; visitorToken: string; status: string }>(
+    '/api/public-chat/conversations',
+    { method: 'POST', body: { name: 'Website visitor', email: 'visitor@example.test', message: 'I want to know about your English courses.' } },
+  );
+  assert.equal(started.status, 201);
+  assert.equal(started.data.status, 'open');
+  assert.ok(started.data.conversationId);
+  assert.ok(started.data.visitorToken);
+  const conversationId = started.data.conversationId;
+  const visitorToken = started.data.visitorToken;
+
+  const missingToken = await apiJsonRaw<{ error: string }>(`/api/public-chat/conversations/${conversationId}`);
+  assert.equal(missingToken.status, 401);
+  const wrongTokenResponse = await fetch(`${baseUrl}/api/public-chat/conversations/${conversationId}`, {
+    headers: { 'x-chat-visitor-token': 'x'.repeat(48) },
+  });
+  assert.equal(wrongTokenResponse.status, 404);
+
+  const noPin = await apiJsonRaw<{ error: string }>('/api/admin/public-chat/conversations', { token: adminToken });
+  assert.equal(noPin.status, 403);
+  const inbox = await apiJson<{ conversations: Array<{ id: string; visitorName: string; lastMessage: string }> }>(
+    '/api/admin/public-chat/conversations', { token: adminToken },
+  );
+  assert.equal(inbox.status, 200);
+  assert.ok(inbox.data.conversations.some((item) => item.id === conversationId && item.visitorName === 'Website visitor'));
+
+  const adminReply = await apiJson<{ sent: boolean }>(`/api/admin/public-chat/conversations/${conversationId}/messages`, {
+    method: 'POST', token: adminToken, body: { message: 'Thank you. Which course level are you interested in?' },
+  });
+  assert.equal(adminReply.status, 201);
+  assert.equal(adminReply.data.sent, true);
+
+  const withVisitorToken = await fetch(`${baseUrl}/api/public-chat/conversations/${conversationId}`, {
+    headers: { 'x-chat-visitor-token': visitorToken },
+  });
+  assert.equal(withVisitorToken.status, 200);
+  const history = await withVisitorToken.json() as { conversation: { status: string }; messages: Array<{ authorRole: string; body: string }> };
+  assert.equal(history.conversation.status, 'in_progress');
+  assert.deepEqual(history.messages.map((message) => message.authorRole), ['visitor', 'admin']);
+
+  const visitorReply = await fetch(`${baseUrl}/api/public-chat/conversations/${conversationId}/messages`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-chat-visitor-token': visitorToken },
+    body: JSON.stringify({ message: 'I am interested in beginner English.' }),
+  });
+  assert.equal(visitorReply.status, 201);
+
+  const closed = await apiJson<{ updated: boolean }>('/api/admin/public-chat/conversations/' + conversationId, {
+    method: 'PATCH', token: adminToken, body: { status: 'closed' },
+  });
+  assert.equal(closed.status, 200);
+  const rejectedAfterClose = await fetch(`${baseUrl}/api/public-chat/conversations/${conversationId}/messages`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-chat-visitor-token': visitorToken },
+    body: JSON.stringify({ message: 'A message after closure' }),
+  });
+  assert.equal(rejectedAfterClose.status, 409);
+
+  const stored = await db.get<{ visitor_token_hash: string }>(
+    'SELECT visitor_token_hash FROM website_chat_conversations WHERE id = ?', [conversationId],
+  );
+  assert.ok(stored);
+  assert.notEqual(stored.visitor_token_hash, visitorToken, 'only a one-way visitor token hash may be persisted');
+});

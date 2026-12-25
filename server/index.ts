@@ -23,6 +23,7 @@ import { mediaRouter } from './routes/media.js';
 import { marketingAdminRouter, marketingEmployeeRouter } from './routes/marketing.js';
 import { studyCoachRouter } from './routes/studyCoach.js';
 import { supportRouter, supportAdminRouter } from './routes/support.js';
+import { publicChatRouter, publicChatAdminRouter } from './routes/websiteChat.js';
 import { portalsRouter } from './routes/teacherAndPortals.js';
 import { updatesRouter } from './routes/updates.js';
 import type { CategoryDefinition, LegalPage } from '../src/types/lms.js';
@@ -290,6 +291,8 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
   app.use('/api/admin/updates', updatesRouter);
   app.use('/api/study-coach', studyCoachRouter);
   app.use('/api/admin/support', supportAdminRouter);
+  app.use('/api/admin/public-chat', publicChatAdminRouter);
+  app.use('/api/public-chat', publicChatRouter);
   app.use('/api', supportRouter);
 
   // Public SPA page-view beacon. Private portal paths are intentionally rejected.
