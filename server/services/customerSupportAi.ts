@@ -27,6 +27,10 @@ function configuredProvider(): CustomerSupportAiProvider | null {
   const endpoint = ENV.studyCoachExternalUrl.trim();
   const apiKey = ENV.studyCoachApiKey.trim();
   if (!endpoint || !apiKey) return null;
+  try {
+    const parsed = new URL(endpoint);
+    if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password || parsed.search || parsed.hash) return null;
+  } catch { return null; }
   return { endpoint, apiKey, model: ENV.studyCoachModel.trim() || 'gpt-4o-mini' };
 }
 
@@ -188,7 +192,7 @@ export async function generateCustomerSupportReply(
     let parsed: unknown;
     try { parsed = JSON.parse(content); } catch { return handoffReply(isBn); }
     const decision = parseModelDecision(parsed);
-    if (!decision || decision.needsHuman || decision.confidence < 0.75) return handoffReply(isBn);
+    if (!decision || decision.needsHuman || decision.confidence < 0.75 || decision.confidence > 1) return handoffReply(isBn);
     if (!hasOnlyPublishedCoursePrices(decision.reply, allowedPrices)) return handoffReply(isBn);
     return { status: 'replied', reply: decision.reply };
   } catch {
