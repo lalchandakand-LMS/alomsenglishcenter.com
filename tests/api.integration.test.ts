@@ -7916,9 +7916,9 @@ test('student and admission management: create, search, edit, validate, protect 
     assert.equal(deleted.status, 200);
     assert.equal(deleted.data.deleted, applicationId);
     applicationId = '';
-    const missing = await apiJson<{ error: string }>(`/api/admin/admission-applications/${deleted.data.deleted}`, { token: adminToken });
+    const missing = await apiJson<{ applications: Array<{ id: string }> }>(`/api/admin/admission-applications?page=1&limit=10&search=${encodeURIComponent(marker)}`, { token: adminToken });
     assert.equal(missing.status, 200);
-    assert.equal((missing.data as unknown as { applications: unknown[] }).applications.length, 0);
+    assert.equal(missing.data.applications.some((item) => item.id === deleted.data.deleted), false, 'deleted applications must disappear from subsequent searches');
   } finally {
     if (applicationId) await db.run('DELETE FROM admission_applications WHERE id = ?', [applicationId]);
     if (uidHolder.uid) await db.run('DELETE FROM users WHERE uid = ?', [uidHolder.uid]);
