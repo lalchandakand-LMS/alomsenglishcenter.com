@@ -7992,6 +7992,11 @@ test('website live chat AI replies use published course facts and pause for huma
     assert.equal(disabled.status, 200);
     assert.equal(disabled.data.enabled, false);
   } finally {
+    try {
+      await apiJson('/api/admin/public-chat/ai-settings', {
+        method: 'PUT', token: adminToken, body: { enabled: false },
+      });
+    } catch { /* Preserve the original test failure if cleanup cannot reach the API. */ }
     setCustomerSupportAiTransportOverrideForTests();
     ENV.studyCoachExternalUrl = originalUrl;
     ENV.studyCoachApiKey = originalApiKey;
