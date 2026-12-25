@@ -20,6 +20,12 @@ type CustomerSupportAiTransport = (
   payload: Record<string, unknown>,
 ) => Promise<unknown>;
 
+let transportOverrideForTests: CustomerSupportAiTransport | undefined;
+
+export function setCustomerSupportAiTransportOverrideForTests(transport?: CustomerSupportAiTransport): void {
+  transportOverrideForTests = transport;
+}
+
 const HUMAN_HANDOFF_BN = 'ধন্যবাদ। সঠিক তথ্য নিশ্চিত করতে আমাদের টিমকে যুক্ত করছি। অনুগ্রহ করে এই চ্যাটে অপেক্ষা করুন—টিম উত্তর দেবে।';
 const HUMAN_HANDOFF_EN = 'Thanks for your message. I’m handing this to our team so they can confirm the details accurately.';
 
@@ -187,7 +193,7 @@ export async function generateCustomerSupportReply(
         { role: 'user', content: cleanPrompt },
       ],
     };
-    const raw = await (options.transport || postProviderJson)(provider, payload);
+    const raw = await (options.transport || transportOverrideForTests || postProviderJson)(provider, payload);
     const response = raw as { choices?: Array<{ message?: { content?: string } }> };
     const content = response?.choices?.[0]?.message?.content;
     if (typeof content !== 'string') return handoffReply(isBn);
