@@ -31,7 +31,7 @@ import type { AdmissionApplication, AppNotification, AppView, AttendanceRecord, 
 export interface SupportTicket { id: string; studentUid: string; studentName: string; branchId: string; subject: string; category: string; priority: string; status: string; assignedEmployeeUid: string | null; createdAt: string; updatedAt: string; messages: Array<{ id: string; authorUid: string; authorRole: string; body: string; createdAt: string }> }
 
 export interface WebsiteChatMessage { id: string; authorRole: 'visitor' | 'admin' | 'ai'; body: string; createdAt: string }
-export interface WebsiteChatConversation { id: string; visitorName?: string; visitorEmail?: string; status: 'open' | 'in_progress' | 'closed'; aiPaused?: boolean | number; createdAt: string; updatedAt: string }
+export interface WebsiteChatConversation { id: string; visitorName?: string; visitorEmail?: string; status: 'open' | 'in_progress' | 'closed'; aiPaused?: boolean | number; aiConsent?: boolean | number; aiConsentAt?: string | null; createdAt: string; updatedAt: string }
 export interface WebsiteChatAiSettings { enabled: boolean; providerConfigured: boolean }
 
 const TOKEN_STORAGE_KEY = 'aec_auth_token';
@@ -1371,12 +1371,14 @@ export const apiClient = {
   replyAdminSupportTicket: (id: string, body: string) =>
     request<{ sent: boolean }>(`/api/admin/support/tickets/${encodeURIComponent(id)}/messages`, { method: 'POST', body: JSON.stringify({ body }) }),
 
-  startPublicWebsiteChat: (payload: { message: string; name?: string; email?: string }) =>
-    request<{ conversationId: string; visitorToken: string; status: string; createdAt: string }>('/api/public-chat/conversations', { method: 'POST', body: JSON.stringify(payload) }),
+  getPublicWebsiteChatSettings: () =>
+    request<{ aiProcessingEnabled: boolean }>('/api/public-chat/settings'),
+  startPublicWebsiteChat: (payload: { message: string; name?: string; email?: string; aiConsent?: boolean }) =>
+    request<{ conversationId: string; visitorToken: string; status: string; createdAt: string; aiConsent: boolean; aiReplied: boolean }>('/api/public-chat/conversations', { method: 'POST', body: JSON.stringify(payload) }),
   getPublicWebsiteChat: (conversationId: string, visitorToken: string) =>
     request<{ conversation: WebsiteChatConversation; messages: WebsiteChatMessage[] }>(`/api/public-chat/conversations/${encodeURIComponent(conversationId)}`, { headers: { 'x-chat-visitor-token': visitorToken } }),
-  sendPublicWebsiteChatMessage: (conversationId: string, visitorToken: string, message: string) =>
-    request<{ sent: boolean; createdAt: string }>(`/api/public-chat/conversations/${encodeURIComponent(conversationId)}/messages`, { method: 'POST', headers: { 'x-chat-visitor-token': visitorToken }, body: JSON.stringify({ message }) }),
+  sendPublicWebsiteChatMessage: (conversationId: string, visitorToken: string, message: string, aiConsent = false) =>
+    request<{ sent: boolean; createdAt: string; aiReplied: boolean }>(`/api/public-chat/conversations/${encodeURIComponent(conversationId)}/messages`, { method: 'POST', headers: { 'x-chat-visitor-token': visitorToken }, body: JSON.stringify({ message, aiConsent }) }),
   getAdminWebsiteChatConversations: (status: 'all' | 'open' | 'in_progress' | 'closed' = 'all') =>
     request<{ conversations: WebsiteChatConversation[] }>(`/api/admin/public-chat/conversations${status === 'all' ? '' : `?status=${status}`}`),
   getAdminWebsiteChatConversation: (conversationId: string) =>
