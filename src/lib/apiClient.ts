@@ -1039,10 +1039,11 @@ export const apiClient = {
     const params = new URLSearchParams({ courseId, page: String(filters.page || 1), limit: String(filters.limit || 100), search: filters.search || '' });
     return request<{ course: { id: string; title: string }; students: Array<{ uid: string; email: string; displayName: string; branchName: string }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean }>('/api/admin/attendance/roster?' + params.toString());
   },
-  getAdminAttendance: (filters: { page: number; limit?: number; search?: string; mode?: 'all' | 'online' | 'offline' | 'hybrid'; status?: 'all' | 'present' | 'late' | 'absent' | 'excused'; courseTitle?: string }) => {
+  getAdminAttendance: (filters: { page: number; limit?: number; search?: string; mode?: 'all' | 'online' | 'offline' | 'hybrid'; status?: 'all' | 'present' | 'late' | 'absent' | 'excused'; courseTitle?: string; fromDate?: string; toDate?: string }) => {
     const params = new URLSearchParams({
       page: String(filters.page), limit: String(filters.limit || 25), search: filters.search || '',
       mode: filters.mode || 'all', status: filters.status || 'all', courseTitle: filters.courseTitle || 'all',
+      fromDate: filters.fromDate || '', toDate: filters.toDate || '',
     });
     return request<{ attendance: AttendanceRecord[]; page: number; limit: number; total: number; totalPages: number; summary: { total: number; present: number; late: number; absent: number; excused: number; online: number; offline: number; hybrid: number } }>(
       '/api/admin/attendance?' + params.toString()
