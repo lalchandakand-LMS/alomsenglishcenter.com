@@ -7851,6 +7851,12 @@ test('website live chat supports secure visitor-to-Admin round trips and closed-
   assert.equal(aiSettings.status, 200);
   assert.equal(aiSettings.data.enabled, false);
   assert.equal(typeof aiSettings.data.providerConfigured, 'boolean');
+  if (!aiSettings.data.providerConfigured) {
+    const deniedEnable = await apiJsonRaw<{ error: string }>('/api/admin/public-chat/ai-settings', {
+      method: 'PUT', token: adminToken, body: { enabled: true },
+    });
+    assert.equal(deniedEnable.status, 409, 'AI cannot be enabled without a configured provider');
+  }
 
   const adminConversation = await apiJson<{ conversation: { aiPaused: number | boolean } }>(
     `/api/admin/public-chat/conversations/${conversationId}`, { token: adminToken },
