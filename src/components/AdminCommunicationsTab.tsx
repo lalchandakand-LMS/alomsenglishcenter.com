@@ -43,7 +43,7 @@ export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 
       setError(err instanceof Error ? err.message : 'Unable to load campaigns.');
     } finally { setLoading(false); }
   }, []);
-  const reloadConsents = async (search = consentSearch) => {
+  const reloadConsents = useCallback(async (search = '') => {
     setConsentLoading(true); setConsentError('');
     try {
       const [summary, directory] = await Promise.all([apiClient.getAdminCommunicationConsentSummary(), apiClient.getAdminCommunicationConsents(search)]);
@@ -52,7 +52,7 @@ export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 
     } catch (err) {
       setConsentError(err instanceof Error ? err.message : 'Unable to load student consent records.');
     } finally { setConsentLoading(false); }
-  };
+  }, []);
   const updateConsent = async (student: ConsentStudent, channel: 'sms' | 'email', consentStatus: 'granted' | 'revoked') => {
     const key = student.uid + ':' + channel;
     setConsentBusy(key); setConsentError('');
@@ -64,7 +64,7 @@ export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 
       setConsentError(err instanceof Error ? err.message : 'Consent preference could not be saved.');
     } finally { setConsentBusy(''); }
   };
-  useEffect(() => { void reload(); void reloadConsents(''); }, [reload]);
+  useEffect(() => { void reload(); void reloadConsents(''); }, [reload, reloadConsents]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setSaving(true); setError(''); setNotice('');
