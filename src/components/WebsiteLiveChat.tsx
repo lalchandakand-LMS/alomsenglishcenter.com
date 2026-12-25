@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { MessageCircle, Send, X, RefreshCw, CheckCircle2 } from 'lucide-react';
+import { MessageCircle, Send, X, RefreshCw } from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
 import type { AppLanguage } from '../i18n/translations';
 
