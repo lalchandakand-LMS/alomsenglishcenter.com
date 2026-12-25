@@ -147,10 +147,15 @@ export async function createBackupSnapshot(options: {
 }): Promise<{ id: string; version: string; checksumSha256: string; createdAt: string }> {
   const db = options.db ?? getDb();
   const version = await getCurrentPlatformVersion(db);
-  const tables: Record<string, Record<string, unknown>[]> = {};
-  for (const table of BACKUP_TABLES) {
-    tables[table] = await db.all<Record<string, unknown>>(`SELECT * FROM ${table}`);
-  }
+  // Read every table from one database transaction so concurrent writes cannot
+  // produce a snapshot assembled from different points in time.
+  const tables = await db.transaction(async (tx) => {
+    const snapshotTables: Record<string, Record<string, unknown>[]> = {};
+    for (const table of BACKUP_TABLES) {
+      snapshotTables[table] = await tx.all<Record<string, unknown>>(`SELECT * FROM ${table}`);
+    }
+    return snapshotTables;
+  });
   const payloadJson = JSON.stringify({ version, exportedAt: new Date().toISOString(), tables });
   const checksumSha256 = crypto.createHash('sha256').update(payloadJson).digest('hex');
   const id = `bkp-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
