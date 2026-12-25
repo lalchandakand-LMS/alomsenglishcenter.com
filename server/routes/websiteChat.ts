@@ -53,6 +53,8 @@ async function maybeSendAiReply(conversationId: string, visitorMessageId: string
     if ((generated.status !== 'replied' && generated.status !== 'handoff') || !generated.reply) return false;
     const now = nowIso();
     return await db.transaction(async tx => {
+      const latestSettings = await tx.get<{ enabled: number }>('SELECT enabled FROM website_chat_ai_settings WHERE id = 1');
+      if (Number(latestSettings?.enabled) !== 1) return false;
       const current = await tx.get<{ status: string; ai_paused: number }>(
         'SELECT status, ai_paused FROM website_chat_conversations WHERE id = ?',
         [conversationId],
