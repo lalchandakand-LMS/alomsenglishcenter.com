@@ -218,6 +218,15 @@ learningRouter.post('/checkout/submit', requireAuth, async (req: AuthenticatedRe
       : `enr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
 
     await db.transaction(async (tx) => {
+      // A provider reference is scoped to its gateway and permanently claimed.
+      // This is atomic with payment creation, so concurrent submissions cannot reuse it.
+      if (!isFree && !isOfflineGateway) {
+        await tx.run(
+          'INSERT INTO payment_reference_claims (gateway_key, reference_key, payment_id, claimed_at) VALUES (?, ?, ?, ?)',
+          [gateway.toLowerCase(), finalTxId.toUpperCase(), paymentId, now]
+        );
+      }
+
       // Release reservations from older pending attempts before starting this checkout.
       const superseded = await tx.all<{ id: string }>(
         "SELECT id FROM payment_transactions WHERE user_id = ? AND course_id = ? AND status = 'pending'",
@@ -352,6 +361,11 @@ learningRouter.post('/checkout/submit', requireAuth, async (req: AuthenticatedRe
       enrollment: savedEnrollment ? mapEnrollmentRow(savedEnrollment) : undefined,
     });
   } catch (err) {
+    const dbError = err as { code?: string; errno?: number };
+    if (dbError?.code === 'ER_DUP_ENTRY' || dbError?.code === 'SQLITE_CONSTRAINT_PRIMARYKEY' || dbError?.code === 'SQLITE_CONSTRAINT_UNIQUE' || dbError?.errno === 1062) {
+      res.status(409).json({ error: 'This gateway transaction reference has already been used.' });
+      return;
+    }
     res.status(400).json({
       error: err instanceof Error ? err.message : 'Checkout failed.',
     });
