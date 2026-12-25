@@ -325,6 +325,12 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       if (await tableExists(db, 'website_chat_conversations') && !(await hasColumn(db, 'website_chat_conversations', 'ai_paused'))) {
         await db.exec('ALTER TABLE website_chat_conversations ADD COLUMN ai_paused TINYINT(1) NOT NULL DEFAULT 0');
       }
+      if (await tableExists(db, 'website_chat_conversations') && !(await hasColumn(db, 'website_chat_conversations', 'ai_consent'))) {
+        await db.exec('ALTER TABLE website_chat_conversations ADD COLUMN ai_consent TINYINT(1) NOT NULL DEFAULT 0');
+      }
+      if (await tableExists(db, 'website_chat_conversations') && !(await hasColumn(db, 'website_chat_conversations', 'ai_consent_at'))) {
+        await db.exec('ALTER TABLE website_chat_conversations ADD COLUMN ai_consent_at VARCHAR(64) NULL');
+      }
       if (await tableExists(db, 'website_chat_messages') && !(await hasColumn(db, 'website_chat_messages', 'reply_to_message_id'))) {
         await db.exec('ALTER TABLE website_chat_messages ADD COLUMN reply_to_message_id VARCHAR(64) NULL');
       }
@@ -348,6 +354,12 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       );
       if (await tableExists(db, 'website_chat_conversations') && !(await hasColumn(db, 'website_chat_conversations', 'ai_paused'))) {
         await db.exec('ALTER TABLE website_chat_conversations ADD COLUMN ai_paused INTEGER NOT NULL DEFAULT 0 CHECK (ai_paused IN (0, 1))');
+      }
+      if (await tableExists(db, 'website_chat_conversations') && !(await hasColumn(db, 'website_chat_conversations', 'ai_consent'))) {
+        await db.exec('ALTER TABLE website_chat_conversations ADD COLUMN ai_consent INTEGER NOT NULL DEFAULT 0 CHECK (ai_consent IN (0, 1))');
+      }
+      if (await tableExists(db, 'website_chat_conversations') && !(await hasColumn(db, 'website_chat_conversations', 'ai_consent_at'))) {
+        await db.exec('ALTER TABLE website_chat_conversations ADD COLUMN ai_consent_at TEXT NULL');
       }
       if (await tableExists(db, 'website_chat_messages') && !(await hasColumn(db, 'website_chat_messages', 'reply_to_message_id'))) {
         await db.exec('ALTER TABLE website_chat_messages ADD COLUMN reply_to_message_id TEXT NULL');
