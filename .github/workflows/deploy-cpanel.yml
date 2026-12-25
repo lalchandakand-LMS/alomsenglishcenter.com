@@ -93,6 +93,13 @@ on:
       - 'src/types/lms.ts'
       - 'server/migrations/mysql/**'
       - 'server/migrations/sqlite/**'
+      - 'src/components/AdminOperationsPanels.tsx'
+      - 'src/components/AdminEmployeeManagementPanel.tsx'
+      - 'src/components/AdminCommunicationsTab.tsx'
+      - 'src/components/CommunicationsWorkspace.tsx'
+      - 'src/components/StudentFeeLedgerPanel.tsx'
+      - 'server/routes/communications.ts'
+      - 'server/routes/studentFeeLedger.ts'
 permissions:
   actions: read
   contents: read
