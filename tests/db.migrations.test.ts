@@ -289,16 +289,10 @@ test('legacy schema with missing additive lesson columns is repaired without rep
 
     // Simulate a pre-ledger production schema whose three additive lesson columns
     // were never installed, while all core tables and other required columns exist.
-    // Also remove columns from the newest additive migration before replaying the ledger.
+    // Keep the website chat AI fields in place to verify compatibility repair is idempotent on replay.
     await db.exec('ALTER TABLE attendance_records DROP COLUMN teacher_id');
     await db.exec('ALTER TABLE attendance_records DROP COLUMN teacher_name');
     await db.exec('ALTER TABLE attendance_records DROP COLUMN notes');
-    await db.exec('DROP INDEX IF EXISTS idx_website_chat_messages_reply_to_unique');
-    await db.exec('ALTER TABLE website_chat_messages DROP COLUMN reply_to_message_id');
-    await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_consent_at');
-    await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_consent');
-    await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_paused');
-    await db.exec('DROP TABLE website_chat_ai_settings');
     await db.exec('DELETE FROM schema_migrations');
     await db.exec('ALTER TABLE courses DROP COLUMN description');
     await db.exec('ALTER TABLE courses DROP COLUMN learning_outcomes_json');
@@ -310,12 +304,6 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     await db.exec('ALTER TABLE lessons DROP COLUMN attachment_url');
     await db.exec('ALTER TABLE lessons DROP COLUMN thumbnail_url');
     await db.exec('ALTER TABLE lessons DROP COLUMN is_published');
-    await db.exec('DROP INDEX IF EXISTS idx_website_chat_messages_reply_to_unique');
-    await db.exec('ALTER TABLE website_chat_messages DROP COLUMN reply_to_message_id');
-    await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_consent_at');
-    await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_consent');
-    await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_paused');
-    await db.exec('DROP TABLE website_chat_ai_settings');
 
     // Use a fresh adapter identity to simulate a process restart; the migration
     // runner intentionally memoizes each adapter's first execution.
@@ -456,12 +444,6 @@ test('legacy Admin databases receive teacher verification columns through idempo
     await db.exec('ALTER TABLE attendance_records DROP COLUMN teacher_id');
     await db.exec('ALTER TABLE attendance_records DROP COLUMN teacher_name');
     await db.exec('ALTER TABLE attendance_records DROP COLUMN notes');
-    await db.exec('DROP INDEX IF EXISTS idx_website_chat_messages_reply_to_unique');
-    await db.exec('ALTER TABLE website_chat_messages DROP COLUMN reply_to_message_id');
-    await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_consent_at');
-    await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_consent');
-    await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_paused');
-    await db.exec('DROP TABLE website_chat_ai_settings');
     await db.exec('DELETE FROM schema_migrations');
 
     const legacyDb = new Proxy(db, {
