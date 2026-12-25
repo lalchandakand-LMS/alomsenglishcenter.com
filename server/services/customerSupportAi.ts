@@ -123,7 +123,7 @@ async function postProviderJson(
 function parseCurrencyAmounts(value: string): number[] {
   const banglaDigits = '০১২৩৪৫৬৭৮৯';
   const normalized = value.replace(/[০-৯]/g, (digit) => String(banglaDigits.indexOf(digit)));
-  const matches = normalized.matchAll(/(?:৳|BDT|Tk\\.?|taka|টাকা)\\s*([\\d,]+)|([\\d,]+)\\s*(?:BDT|Tk\\.?|taka|টাকা)/gi);
+  const matches = normalized.matchAll(/(?:৳|BDT|Tk\.?|taka|টাকা)\s*([\d,]+)|([\d,]+)\s*(?:BDT|Tk\.?|taka|টাকা)/gi);
   return [...matches].map((match) => Number((match[1] || match[2] || '').replace(/,/g, ''))).filter(Number.isFinite);
 }
 
