@@ -1894,6 +1894,7 @@ export function AdminOperationsPanels({
           ))}</div> : <p className={`py-4 text-xs ${mutedText}`}>{lang === 'bn' ? 'এখনো কোনো ট্রায়াল বুকিং নেই।' : 'No free trial bookings yet.'}</p>}
         </section>
         <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang === 'bn' ? 'মার্কেটিং শর্টকাট' : 'Marketing shortcuts'}</h3><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>onSelectTab('coupons')} className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs font-bold">{lang === 'bn'?'কুপন পরিচালনা':'Manage coupons'}</button><button type="button" onClick={()=>onSelectTab('visitor-analytics')} className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs font-bold">{lang === 'bn'?'ভিজিটর অ্যানালিটিক্স':'Visitors & Analytics'}</button></div></section>
+        <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang === 'bn' ? 'SEO ও ক্যাম্পেইন সরাসরি পরিচালনা' : 'Direct SEO & campaign management'}</h3><MarketingWorkspace mode="admin" lang={lang} /></section>
       </AdminModuleDashboard>;
   }
   if (tab === 'admissions-dashboard') {
