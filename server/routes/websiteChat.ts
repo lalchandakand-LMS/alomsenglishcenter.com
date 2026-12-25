@@ -43,11 +43,11 @@ async function maybeSendAiReply(conversationId: string, visitorMessageId: string
     const db = getDb();
     const settings = await db.get<{ enabled: number }>('SELECT enabled FROM website_chat_ai_settings WHERE id = 1');
     if (Number(settings?.enabled) !== 1 || !isCustomerSupportAiConfigured()) return false;
-    const conversation = await db.get<{ status: string; ai_paused: number }>(
-      'SELECT status, ai_paused FROM website_chat_conversations WHERE id = ?',
+    const conversation = await db.get<{ status: string; ai_paused: number; ai_consent: number }>(
+      'SELECT status, ai_paused, ai_consent FROM website_chat_conversations WHERE id = ?',
       [conversationId],
     );
-    if (!conversation || conversation.status === 'closed' || Number(conversation.ai_paused) === 1) return false;
+    if (!conversation || conversation.status === 'closed' || Number(conversation.ai_paused) === 1 || Number(conversation.ai_consent) !== 1) return false;
 
     const generated = await generateCustomerSupportReply(message, 'en', db);
     if ((generated.status !== 'replied' && generated.status !== 'handoff') || !generated.reply) return false;
@@ -55,11 +55,11 @@ async function maybeSendAiReply(conversationId: string, visitorMessageId: string
     return await db.transaction(async tx => {
       const latestSettings = await tx.get<{ enabled: number }>('SELECT enabled FROM website_chat_ai_settings WHERE id = 1');
       if (Number(latestSettings?.enabled) !== 1) return false;
-      const current = await tx.get<{ status: string; ai_paused: number }>(
-        'SELECT status, ai_paused FROM website_chat_conversations WHERE id = ?',
+      const current = await tx.get<{ status: string; ai_paused: number; ai_consent: number }>(
+        'SELECT status, ai_paused, ai_consent FROM website_chat_conversations WHERE id = ?',
         [conversationId],
       );
-      if (!current || current.status === 'closed' || Number(current.ai_paused) === 1) return false;
+      if (!current || current.status === 'closed' || Number(current.ai_paused) === 1 || Number(current.ai_consent) !== 1) return false;
       const alreadyReplied = await tx.get<{ id: string }>(
         'SELECT id FROM website_chat_messages WHERE reply_to_message_id = ?',
         [visitorMessageId],
@@ -84,6 +84,16 @@ async function loadMessages(conversationId: string) {
   );
 }
 
+publicChatRouter.get('/settings', async (_req, res) => {
+  try {
+    const settings = await getDb().get<{ enabled: number }>('SELECT enabled FROM website_chat_ai_settings WHERE id = 1');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ aiProcessingEnabled: Number(settings?.enabled) === 1 && isCustomerSupportAiConfigured() });
+  } catch {
+    res.json({ aiProcessingEnabled: false });
+  }
+});
+
 publicChatRouter.post('/conversations', (req, res, next) => { void rateLimit(req as AuthenticatedRequest, res, next, 'start'); }, async (req, res) => {
   const body = cleanText(req.body?.message, 2000);
   const name = cleanText(req.body?.name, 100);
@@ -98,10 +108,11 @@ publicChatRouter.post('/conversations', (req, res, next) => { void rateLimit(req
     const visitorToken = crypto.randomBytes(32).toString('base64url');
     const now = nowIso();
     const visitorMessageId = crypto.randomUUID();
+    const aiConsent = req.body?.aiConsent === true;
     await db.transaction(async tx => {
       await tx.run(
-        'INSERT INTO website_chat_conversations (id, visitor_token_hash, visitor_name, visitor_email, status, assigned_employee_uid, created_at, updated_at, last_visitor_message_at) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)',
-        [id, hashToken(visitorToken), name, email, 'open', now, now, now],
+        'INSERT INTO website_chat_conversations (id, visitor_token_hash, visitor_name, visitor_email, status, assigned_employee_uid, created_at, updated_at, last_visitor_message_at, ai_consent, ai_consent_at) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)',
+        [id, hashToken(visitorToken), name, email, 'open', now, now, now, aiConsent ? 1 : 0, aiConsent ? now : null],
       );
       await tx.run(
         'INSERT INTO website_chat_messages (id, conversation_id, author_role, body, created_at) VALUES (?, ?, ?, ?, ?)',
@@ -110,7 +121,7 @@ publicChatRouter.post('/conversations', (req, res, next) => { void rateLimit(req
     });
     const aiReplied = await maybeSendAiReply(id, visitorMessageId, body);
     res.setHeader('Cache-Control', 'no-store');
-    res.status(201).json({ conversationId: id, visitorToken, status: 'open', createdAt: now, aiReplied });
+    res.status(201).json({ conversationId: id, visitorToken, status: 'open', createdAt: now, aiConsent, aiReplied });
   } catch {
     res.status(500).json({ error: 'Unable to start a chat. Please retry.' });
   }
@@ -120,7 +131,7 @@ publicChatRouter.get('/conversations/:conversationId', requireVisitorToken, asyn
   try {
     const tokenHash = (req as AuthenticatedRequest & { chatVisitorTokenHash?: string }).chatVisitorTokenHash!;
     const conversation = await getDb().get(
-      'SELECT id, visitor_name AS visitorName, status, created_at AS createdAt, updated_at AS updatedAt FROM website_chat_conversations WHERE id = ? AND visitor_token_hash = ?',
+      'SELECT id, visitor_name AS visitorName, status, ai_consent AS aiConsent, ai_consent_at AS aiConsentAt, created_at AS createdAt, updated_at AS updatedAt FROM website_chat_conversations WHERE id = ? AND visitor_token_hash = ?',
       [req.params.conversationId, tokenHash],
     );
     if (!conversation) { res.status(404).json({ error: 'Chat conversation not found.' }); return; }
@@ -138,6 +149,7 @@ publicChatRouter.post('/conversations/:conversationId/messages', requireVisitorT
   try {
     const now = nowIso();
     const visitorMessageId = crypto.randomUUID();
+    const aiConsent = req.body?.aiConsent === true;
     const result = await getDb().transaction(async tx => {
       const conversation = await tx.get<{ id: string; status: string }>(
         'SELECT id, status FROM website_chat_conversations WHERE id = ? AND visitor_token_hash = ?',
@@ -146,7 +158,7 @@ publicChatRouter.post('/conversations/:conversationId/messages', requireVisitorT
       if (!conversation) return 'missing';
       if (conversation.status === 'closed') return 'closed';
       await tx.run('INSERT INTO website_chat_messages (id, conversation_id, author_role, body, created_at) VALUES (?, ?, ?, ?, ?)', [visitorMessageId, conversation.id, 'visitor', body, now]);
-      await tx.run('UPDATE website_chat_conversations SET updated_at = ?, last_visitor_message_at = ? WHERE id = ?', [now, now, conversation.id]);
+      await tx.run('UPDATE website_chat_conversations SET updated_at = ?, last_visitor_message_at = ?, ai_consent = ?, ai_consent_at = ? WHERE id = ?', [now, now, aiConsent ? 1 : 0, aiConsent ? now : null, conversation.id]);
       return 'sent';
     });
     if (result === 'missing') { res.status(404).json({ error: 'Chat conversation not found.' }); return; }
@@ -208,7 +220,7 @@ publicChatAdminRouter.get('/conversations', async (req, res) => {
   const params = where ? [status] : [];
   try {
     const rows = await getDb().all(
-      'SELECT c.id, c.visitor_name AS visitorName, c.visitor_email AS visitorEmail, c.status, c.ai_paused AS aiPaused, c.assigned_employee_uid AS assignedEmployeeUid, c.created_at AS createdAt, c.updated_at AS updatedAt, (SELECT body FROM website_chat_messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS lastMessage FROM website_chat_conversations c ' + where + ' ORDER BY c.updated_at DESC LIMIT 100',
+      'SELECT c.id, c.visitor_name AS visitorName, c.visitor_email AS visitorEmail, c.status, c.ai_paused AS aiPaused, c.ai_consent AS aiConsent, c.ai_consent_at AS aiConsentAt, c.assigned_employee_uid AS assignedEmployeeUid, c.created_at AS createdAt, c.updated_at AS updatedAt, (SELECT body FROM website_chat_messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS lastMessage FROM website_chat_conversations c ' + where + ' ORDER BY c.updated_at DESC LIMIT 100',
       params,
     );
     res.setHeader('Cache-Control', 'no-store');
@@ -221,7 +233,7 @@ publicChatAdminRouter.get('/conversations', async (req, res) => {
 publicChatAdminRouter.get('/conversations/:conversationId', async (req, res) => {
   try {
     const conversation = await getDb().get(
-      'SELECT id, visitor_name AS visitorName, visitor_email AS visitorEmail, status, ai_paused AS aiPaused, assigned_employee_uid AS assignedEmployeeUid, created_at AS createdAt, updated_at AS updatedAt FROM website_chat_conversations WHERE id = ?',
+      'SELECT id, visitor_name AS visitorName, visitor_email AS visitorEmail, status, ai_paused AS aiPaused, ai_consent AS aiConsent, ai_consent_at AS aiConsentAt, assigned_employee_uid AS assignedEmployeeUid, created_at AS createdAt, updated_at AS updatedAt FROM website_chat_conversations WHERE id = ?',
       [req.params.conversationId],
     );
     if (!conversation) { res.status(404).json({ error: 'Conversation not found.' }); return; }
