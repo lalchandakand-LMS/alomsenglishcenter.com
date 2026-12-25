@@ -7813,7 +7813,7 @@ test('backend audit: Study Coach external adapter uses a 10-second timeout and f
 test('student and admission management: create, search, edit, validate, protect and delete records end-to-end', async () => {
   const marker = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
   const email = `qa.student.${marker}@integration.test`;
-  const phone = `017${marker.slice(0, 8)}`;
+  const phone = `017${String(Date.now()).slice(-8)}`;
   const uidHolder: { uid?: string } = {};
   let applicationId = '';
   const noPinCreate = await apiJson<{ error: string }>('/api/admin/users', {
