@@ -314,6 +314,22 @@ test('1b. API rejects cross-origin cookie mutations and allows same-origin reque
   assert.equal(blocked.status, 403);
   assert.match(blocked.data.error, /cross-origin/i);
 
+  const opaqueOriginBlocked = await apiJson<{ error: string }>('/api/auth/logout', {
+    method: 'POST',
+    cookie,
+    origin: 'null',
+  });
+  assert.equal(opaqueOriginBlocked.status, 403);
+  assert.match(opaqueOriginBlocked.data.error, /invalid request origin/i);
+
+  const malformedOriginBlocked = await apiJson<{ error: string }>('/api/auth/logout', {
+    method: 'POST',
+    cookie,
+    origin: 'not-a-valid-origin',
+  });
+  assert.equal(malformedOriginBlocked.status, 403);
+  assert.match(malformedOriginBlocked.data.error, /invalid request origin/i);
+
   const fetchMetadataBlocked = await apiJson<{ error: string }>('/api/auth/logout', {
     method: 'POST',
     cookie,
