@@ -175,9 +175,10 @@ publicChatAdminRouter.put('/ai-settings', async (req, res) => {
     return;
   }
   try {
+    const actorUid = (req as AuthenticatedRequest).user?.uid || 'admin';
     await getDb().run(
       'UPDATE website_chat_ai_settings SET enabled = ?, updated_by = ?, updated_at = ? WHERE id = 1',
-      [req.body.enabled ? 1 : 0, 'admin', nowIso()],
+      [req.body.enabled ? 1 : 0, actorUid, nowIso()],
     );
     res.json({ updated: true, enabled: req.body.enabled, providerConfigured: isCustomerSupportAiConfigured() });
   } catch {
