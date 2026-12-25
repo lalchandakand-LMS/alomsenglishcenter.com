@@ -51,6 +51,7 @@ import { AdminDashboardView } from './components/AdminDashboardView';
 import { InstallerView } from './components/InstallerView';
 import { AuthModal } from './components/AuthModal';
 import { StudyCoachWidget } from './components/StudyCoachWidget';
+import { WebsiteLiveChatWidget } from './components/WebsiteLiveChat';
 import { SeoPixelManager } from './components/SeoPixelManager';
 import { AecLoadingOverlay } from './components/AecLoadingOverlay';
 import { LegalPagesManager } from './components/LegalPagesManager';
@@ -1273,6 +1274,9 @@ export default function App() {
           courses={courses}
           onOpenCourse={openCourseDetail}
         />
+      )}
+      {!isPortalWorkspace && ['home', 'course-detail', 'landing-category', 'landing-class', 'landing-ssc', 'landing-hsc', 'landing-english', 'landing-skills', 'landing-free', 'landing-store', 'activities', 'landing-teachers', 'legal-page'].includes(activeView) && (
+        <WebsiteLiveChatWidget lang={lang} />
       )}
       <VisualEffectsRuntime settings={siteSettings.visualEffects} />
     </div>
