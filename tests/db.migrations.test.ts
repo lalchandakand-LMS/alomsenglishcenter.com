@@ -269,8 +269,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 41);
-    assert.equal(Number(b?.count), 41);
+    assert.equal(Number(a?.count), 42);
+    assert.equal(Number(b?.count), 42);
   } finally {
     await first.close();
     await second.close();
@@ -293,6 +293,10 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     await db.exec('ALTER TABLE attendance_records DROP COLUMN teacher_id');
     await db.exec('ALTER TABLE attendance_records DROP COLUMN teacher_name');
     await db.exec('ALTER TABLE attendance_records DROP COLUMN notes');
+    await db.exec('DROP INDEX IF EXISTS idx_website_chat_messages_reply_to_unique');
+    await db.exec('ALTER TABLE website_chat_messages DROP COLUMN reply_to_message_id');
+    await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_paused');
+    await db.exec('DROP TABLE website_chat_ai_settings');
     await db.exec('DELETE FROM schema_migrations');
     await db.exec('ALTER TABLE courses DROP COLUMN description');
     await db.exec('ALTER TABLE courses DROP COLUMN learning_outcomes_json');
@@ -304,6 +308,10 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     await db.exec('ALTER TABLE lessons DROP COLUMN attachment_url');
     await db.exec('ALTER TABLE lessons DROP COLUMN thumbnail_url');
     await db.exec('ALTER TABLE lessons DROP COLUMN is_published');
+    await db.exec('DROP INDEX IF EXISTS idx_website_chat_messages_reply_to_unique');
+    await db.exec('ALTER TABLE website_chat_messages DROP COLUMN reply_to_message_id');
+    await db.exec('ALTER TABLE website_chat_conversations DROP COLUMN ai_paused');
+    await db.exec('DROP TABLE website_chat_ai_settings');
 
     // Use a fresh adapter identity to simulate a process restart; the migration
     // runner intentionally memoizes each adapter's first execution.
@@ -340,7 +348,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 41);
+    assert.equal(migrations.length, 42);
   } finally {
     await db.close();
   }
@@ -470,7 +478,7 @@ test('legacy Admin databases receive teacher verification columns through idempo
     );
     assert.deepEqual(new Set(classroomTables.map((row) => row.name)), new Set(['live_classroom_members', 'live_classroom_signals']));
     const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
-    assert.equal(Number(total?.count), 41, 'the legacy repair should apply every migration, including attendance workflow fields, trial bookings, support tickets, employee management, public page visitor analytics, weekly branch routines, live-class reminder deliveries, user notifications, branch room inventory, the payment refund ledger, and communication campaigns');
+    assert.equal(Number(total?.count), 42, 'the legacy repair should apply every migration, including attendance workflow fields, trial bookings, support tickets, employee management, public page visitor analytics, weekly branch routines, live-class reminder deliveries, user notifications, branch room inventory, the payment refund ledger, communication campaigns, and website chat AI response controls');
     await runMigrations(legacyDb);
     const repeatedTotal = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
     assert.equal(Number(repeatedTotal?.count), Number(total?.count), 're-running migrations must remain idempotent');
