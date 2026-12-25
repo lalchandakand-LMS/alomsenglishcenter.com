@@ -361,8 +361,23 @@ learningRouter.post('/checkout/submit', requireAuth, async (req: AuthenticatedRe
       enrollment: savedEnrollment ? mapEnrollmentRow(savedEnrollment) : undefined,
     });
   } catch (err) {
-    const dbError = err as { code?: string; errno?: number };
-    if (dbError?.code === 'ER_DUP_ENTRY' || dbError?.code === 'SQLITE_CONSTRAINT_PRIMARYKEY' || dbError?.code === 'SQLITE_CONSTRAINT_UNIQUE' || dbError?.errno === 1062) {
+    const dbError = err as { code?: string; errno?: number; message?: string; cause?: { code?: string; errno?: number; message?: string } };
+    const dbCause = dbError?.cause;
+    const duplicateReference =
+      dbError?.code === 'ER_DUP_ENTRY' ||
+      dbError?.code === 'SQLITE_CONSTRAINT' ||
+      dbError?.code === 'SQLITE_CONSTRAINT_PRIMARYKEY' ||
+      dbError?.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+      dbError?.errno === 1062 ||
+      dbCause?.code === 'ER_DUP_ENTRY' ||
+      dbCause?.code === 'SQLITE_CONSTRAINT' ||
+      dbCause?.code === 'SQLITE_CONSTRAINT_PRIMARYKEY' ||
+      dbCause?.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+      dbCause?.errno === 1062 ||
+      /unique constraint failed:\s*payment_reference_claims\.(gateway_key|reference_key)|duplicate entry.*payment_reference_claims/i.test(
+        `${dbError?.message || ''} ${dbCause?.message || ''}`
+      );
+    if (duplicateReference) {
       res.status(409).json({ error: 'This gateway transaction reference has already been used.' });
       return;
     }
