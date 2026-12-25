@@ -94,6 +94,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '039_payment_reference_claims.sql',
         '040_manual_fee_reference_claims.sql',
         '041_website_live_chat.sql',
+        '042_website_chat_ai_responder.sql',
       ]
     );
 
@@ -131,6 +132,10 @@ test('schema migrations are recorded once and do not replay legacy data updates'
     assert.equal(liveClass?.course_id, null);
     assert.equal(liveClass?.batch_id, null);
     assert.equal(liveClass?.class_mode, 'external');
+    const aiSettings = await db.get<{ enabled: number }>('SELECT enabled FROM website_chat_ai_settings WHERE id = 1');
+    assert.equal(aiSettings?.enabled, 0);
+    await db.get('SELECT ai_paused FROM website_chat_conversations LIMIT 1');
+    await db.get('SELECT reply_to_message_id FROM website_chat_messages LIMIT 1');
 
     const second = await db.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
