@@ -4,6 +4,7 @@ import { AdminModuleDashboard } from './AdminModuleDashboard';
 
 type Channel = 'sms' | 'email' | 'both';
 type Audience = 'all_students' | 'course' | 'batch' | 'branch' | 'selected';
+type ConsentStudent = { uid: string; displayName: string; email: string; smsStatus: string | null; smsNote: string | null; smsUpdatedAt: string | null; emailStatus: string | null; emailNote: string | null; emailUpdatedAt: string | null };
 type Campaign = {
   id: string; title: string; channel: Channel; audienceType: Audience; audienceFilter: string;
   subject: string; messageBody: string; status: string; scheduledAt: string;
@@ -18,6 +19,15 @@ export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [consentSummary, setConsentSummary] = useState({ sms: { granted: 0, revoked: 0 }, email: { granted: 0, revoked: 0 } });
+  const [consentStudents, setConsentStudents] = useState<ConsentStudent[]>([]);
+  const [consentTotal, setConsentTotal] = useState(0);
+  const [consentOffset, setConsentOffset] = useState(0);
+  const [consentSearch, setConsentSearch] = useState('');
+  const [consentLoading, setConsentLoading] = useState(true);
+  const [consentBusy, setConsentBusy] = useState('');
+  const [consentNote, setConsentNote] = useState('');
+  const [consentError, setConsentError] = useState('');
   const [form, setForm] = useState({
     title: '', channel: 'both' as Channel, audienceType: 'all_students' as Audience,
     audienceFilter: '', subject: '', messageBody: '', htmlBody: '', scheduledAt: '',
@@ -35,7 +45,30 @@ export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 
       setError(err instanceof Error ? err.message : 'Unable to load campaigns.');
     } finally { setLoading(false); }
   }, []);
-  useEffect(() => { void reload(); }, [reload]);
+  const reloadConsents = useCallback(async (search = '', offset = 0, append = false) => {
+    setConsentLoading(true); setConsentError('');
+    try {
+      const [summary, directory] = await Promise.all([apiClient.getAdminCommunicationConsentSummary(), apiClient.getAdminCommunicationConsents(search, offset)]);
+      setConsentSummary(summary.summary);
+      setConsentStudents(current => append ? [...current, ...directory.students] : directory.students);
+      setConsentTotal(directory.total);
+      setConsentOffset(offset + directory.students.length);
+    } catch (err) {
+      setConsentError(err instanceof Error ? err.message : 'Unable to load student consent records.');
+    } finally { setConsentLoading(false); }
+  }, []);
+  const updateConsent = async (student: ConsentStudent, channel: 'sms' | 'email', consentStatus: 'granted' | 'revoked') => {
+    const key = student.uid + ':' + channel;
+    setConsentBusy(key); setConsentError('');
+    try {
+      await apiClient.updateAdminCommunicationConsent({ userIdentifier: student.uid, channel, consentStatus, evidenceNote: consentNote.trim() });
+      await reloadConsents(consentSearch, 0, false);
+      setNotice(bn ? 'সম্মতির তথ্য সংরক্ষণ হয়েছে। কোনো বার্তা পাঠানো হয়নি।' : 'Consent preference saved. No message was sent.');
+    } catch (err) {
+      setConsentError(err instanceof Error ? err.message : 'Consent preference could not be saved.');
+    } finally { setConsentBusy(''); }
+  };
+  useEffect(() => { void reload(); void reloadConsents(''); }, [reload, reloadConsents]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setSaving(true); setError(''); setNotice('');
@@ -68,6 +101,16 @@ export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 
         isDark={isDark}
         lang={lang}
       />
+      <section className={`rounded-2xl border p-4 sm:p-5 ${surface}`}>
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-sm font-black">{bn ? 'শিক্ষার্থীর SMS ও Email সম্মতি' : 'Student SMS & Email consent'}</h3><p className={`mt-1 text-xs ${muted}`}>{bn ? 'প্রতিটি শিক্ষার্থীর জন্য আলাদা সম্মতি সংরক্ষণ করুন। এটি কোনো বার্তা পাঠায় না।' : 'Record permission separately for each student and channel. This never sends a message.'}</p></div><span className="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-[10px] font-bold text-amber-500">{bn ? 'প্রেরণ বন্ধ' : 'Sending disabled'}</span></div>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{([['SMS', consentSummary.sms.granted, bn ? 'অনুমোদিত' : 'Granted'], ['SMS', consentSummary.sms.revoked, bn ? 'প্রত্যাহার' : 'Revoked'], ['Email', consentSummary.email.granted, bn ? 'অনুমোদিত' : 'Granted'], ['Email', consentSummary.email.revoked, bn ? 'প্রত্যাহার' : 'Revoked']] as const).map(([channel, count, label], index) => <div key={index} className={`rounded-xl border p-3 ${surface}`}><p className={`text-[10px] font-bold ${muted}`}>{channel} · {label}</p><p className="mt-1 text-xl font-black tabular-nums">{count}</p></div>)}</div>
+        <label className="mt-4 block space-y-1 text-xs font-semibold"><span>{bn ? 'সম্মতির প্রমাণ / নোট (ঐচ্ছিক)' : 'Consent evidence / note (optional)'}</span><input maxLength={500} value={consentNote} onChange={e => setConsentNote(e.target.value)} className={`h-10 w-full rounded-lg border px-3 ${input}`} placeholder={bn ? 'যেমন: ফরমে সম্মতি, তারিখ বা রেফারেন্স' : 'e.g. form consent, date or reference'} /></label>
+        <form className="mt-3 flex flex-col gap-2 sm:flex-row" onSubmit={e => { e.preventDefault(); void reloadConsents(consentSearch, 0, false); }}><input value={consentSearch} onChange={e => setConsentSearch(e.target.value)} maxLength={120} className={`h-10 min-w-0 flex-1 rounded-lg border px-3 ${input}`} placeholder={bn ? 'নাম, UID অথবা Email দিয়ে শিক্ষার্থী খুঁজুন' : 'Find a student by name, UID or email'} /><button type="submit" className="h-10 rounded-lg border border-cyan-400/30 px-4 text-xs font-bold text-cyan-500">{bn ? 'খুঁজুন' : 'Search'}</button><button type="button" onClick={() => { setConsentSearch(''); void reloadConsents('', 0, false); }} className="h-10 rounded-lg border px-4 text-xs font-bold">{bn ? 'সব দেখুন' : 'Show all'}</button></form>
+        {consentError && <p role="alert" className="mt-3 text-xs text-rose-500">{consentError}</p>}
+        {consentLoading ? <p className={`py-6 text-center text-xs ${muted}`}>{bn ? 'লোড হচ্ছে…' : 'Loading consent records…'}</p> : consentStudents.length === 0 ? <p className={`py-6 text-center text-xs ${muted}`}>{bn ? 'কোনো সক্রিয় শিক্ষার্থী পাওয়া যায়নি।' : 'No active students found.'}</p> : <div className="mt-4 space-y-2">{consentStudents.map(student => <article key={student.uid} className={`rounded-xl border p-3 ${surface}`}><div className="min-w-0"><p className="truncate text-xs font-black">{student.displayName || student.email || student.uid}</p><p className={`mt-1 break-all text-[10px] ${muted}`}>{student.email} · {student.uid}</p></div><div className="mt-3 grid gap-3 sm:grid-cols-2">{(['sms', 'email'] as const).map(channel => { const status = channel === 'sms' ? student.smsStatus : student.emailStatus; const key = student.uid + ':' + channel; return <div key={channel} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-current/10 p-2"><div><p className="text-[11px] font-bold">{channel.toUpperCase()}</p><p className={`mt-0.5 text-[10px] ${muted}`}>{status === 'granted' ? (bn ? 'সম্মতি আছে' : 'Granted') : status === 'revoked' ? (bn ? 'সম্মতি প্রত্যাহার' : 'Revoked') : (bn ? 'রেকর্ড নেই' : 'Not recorded')}</p></div><div className="flex flex-wrap gap-1"><button type="button" disabled={!!consentBusy} onClick={() => void updateConsent(student, channel, 'granted')} className="rounded-md bg-emerald-600 px-2 py-1.5 text-[10px] font-bold text-white disabled:opacity-40">{consentBusy === key ? '…' : (bn ? 'অনুমতি দিন' : 'Grant')}</button><button type="button" disabled={!!consentBusy} onClick={() => void updateConsent(student, channel, 'revoked')} className="rounded-md bg-rose-600 px-2 py-1.5 text-[10px] font-bold text-white disabled:opacity-40">{consentBusy === key ? '…' : (bn ? 'প্রত্যাহার' : 'Revoke')}</button></div></div>; })}</div></article>)}</div>}
+        {consentStudents.length > 0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className={`text-[10px] ${muted}`}>{bn ? `${consentStudents.length} / ${consentTotal} জন শিক্ষার্থী` : `Showing ${consentStudents.length} of ${consentTotal} students`}</p>{consentOffset < consentTotal && <button type="button" disabled={consentLoading} onClick={() => void reloadConsents(consentSearch, consentOffset, true)} className="rounded-lg border border-cyan-400/30 px-4 py-2 text-xs font-bold text-cyan-500 disabled:opacity-40">{consentLoading ? (bn ? 'লোড হচ্ছে…' : 'Loading…') : (bn ? 'আরও দেখুন' : 'Load more')}</button>}</div>}
+      </section>
+
       <section className={`rounded-2xl border p-4 sm:p-5 ${surface}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h3 className="text-sm font-black">{bn ? 'Delivery Provider Status' : 'Delivery provider status'}</h3><p className={`mt-1 text-xs ${muted}`}>{bn ? 'বাস্তব SMS/Email পাঠানো আপাতত বন্ধ।' : 'Live delivery is intentionally disabled.'}</p></div>

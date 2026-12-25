@@ -66,3 +66,113 @@ communicationsAdminRouter.post('/campaigns', async (req: AuthenticatedRequest, r
     res.status(500).json({ error: error instanceof Error ? error.message : 'Campaign draft could not be saved.' });
   }
 });
+
+
+// Consent is stored per student and channel. Recording consent never triggers delivery.
+communicationsAdminRouter.get('/consents/summary', async (_req, res) => {
+  try {
+    const db = getDb();
+    const rows = await db.all<{ channel: string; consentStatus: string; total: number }>(
+      'SELECT channel, consent_status AS consentStatus, COUNT(*) AS total FROM communication_consents GROUP BY channel, consent_status'
+    );
+    const summary = {
+      sms: { granted: 0, revoked: 0 },
+      email: { granted: 0, revoked: 0 },
+    };
+    for (const row of rows) {
+      if ((row.channel === 'sms' || row.channel === 'email') &&
+          (row.consentStatus === 'granted' || row.consentStatus === 'revoked')) {
+        summary[row.channel][row.consentStatus] = Number(row.total) || 0;
+      }
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ summary, sendingEnabled: false });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Consent summary could not be loaded.' });
+  }
+});
+
+
+communicationsAdminRouter.get('/consents', async (req, res) => {
+  const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 120) : '';
+  const limitValue = Number(req.query.limit || 50);
+  const offsetValue = Number(req.query.offset || 0);
+  const limit = Number.isFinite(limitValue) ? Math.min(100, Math.max(1, Math.floor(limitValue))) : 50;
+  const offset = Number.isFinite(offsetValue) ? Math.min(10000, Math.max(0, Math.floor(offsetValue))) : 0;
+  const pattern = '%' + search.toLowerCase() + '%';
+  const where = "u.role = 'student' AND u.active = 1" + (search ? " AND (LOWER(COALESCE(u.display_name, '')) LIKE ? OR LOWER(COALESCE(u.email, '')) LIKE ? OR LOWER(u.uid) LIKE ?)" : '');
+  const params = search ? [pattern, pattern, pattern] : [];
+  try {
+    const db = getDb();
+    const totalRow = await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM users u WHERE ' + where, params);
+    const students = await db.all<{
+      uid: string; displayName: string; email: string;
+      smsStatus: string | null; smsNote: string | null; smsUpdatedAt: string | null;
+      emailStatus: string | null; emailNote: string | null; emailUpdatedAt: string | null;
+    }>(
+      'SELECT u.uid, u.display_name AS displayName, u.email, ' +
+      'sms.consent_status AS smsStatus, sms.evidence_note AS smsNote, sms.updated_at AS smsUpdatedAt, ' +
+      'em.consent_status AS emailStatus, em.evidence_note AS emailNote, em.updated_at AS emailUpdatedAt ' +
+      'FROM users u ' +
+      "LEFT JOIN communication_consents sms ON sms.user_uid = u.uid AND sms.channel = 'sms' " +
+      "LEFT JOIN communication_consents em ON em.user_uid = u.uid AND em.channel = 'email' " +
+      'WHERE ' + where + ' ORDER BY LOWER(COALESCE(u.display_name, \'\')), LOWER(COALESCE(u.email, \'\')) LIMIT ? OFFSET ?',
+      [...params, limit, offset]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ students, total: Number(totalRow?.total) || 0, limit, offset, sendingEnabled: false });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Student consent directory could not be loaded.' });
+  }
+});
+
+communicationsAdminRouter.put('/consents', async (req: AuthenticatedRequest, res) => {
+  const body = (req.body || {}) as Record<string, unknown>;
+  const identifier = typeof body.userIdentifier === 'string' ? body.userIdentifier.trim() : '';
+  const channel = body.channel;
+  const consentStatus = body.consentStatus;
+  const evidenceNote = typeof body.evidenceNote === 'string' ? body.evidenceNote.trim() : '';
+  if (!identifier || identifier.length > 191 ||
+      (channel !== 'sms' && channel !== 'email') ||
+      (consentStatus !== 'granted' && consentStatus !== 'revoked') ||
+      evidenceNote.length > 500) {
+    res.status(400).json({ error: 'Provide a student UID/email, SMS or email channel, consent status and a note up to 500 characters.' });
+    return;
+  }
+  try {
+    const db = getDb();
+    const student = await db.get<{ uid: string; email: string; display_name: string }>(
+      "SELECT uid, email, display_name FROM users WHERE role = 'student' AND active = 1 AND (uid = ? OR email = ?) LIMIT 1",
+      [identifier, identifier]
+    );
+    if (!student) {
+      res.status(404).json({ error: 'No active student matches that UID or email.' });
+      return;
+    }
+    const now = new Date().toISOString();
+    const id = 'consent-' + crypto.randomUUID();
+    const updatedBy = req.user?.email || 'admin';
+    if (db.client === 'mysql') {
+      await db.run(
+        'INSERT INTO communication_consents (id, user_uid, channel, consent_status, consent_source, evidence_note, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE consent_status = VALUES(consent_status), consent_source = VALUES(consent_source), evidence_note = VALUES(evidence_note), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)',
+        [id, student.uid, channel, consentStatus, 'admin_recorded', evidenceNote, updatedBy, now]
+      );
+    } else {
+      await db.run(
+        'INSERT INTO communication_consents (id, user_uid, channel, consent_status, consent_source, evidence_note, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_uid, channel) DO UPDATE SET consent_status = excluded.consent_status, consent_source = excluded.consent_source, evidence_note = excluded.evidence_note, updated_by = excluded.updated_by, updated_at = excluded.updated_at',
+        [id, student.uid, channel, consentStatus, 'admin_recorded', evidenceNote, updatedBy, now]
+      );
+    }
+    await db.run(
+      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [crypto.randomUUID(), updatedBy, req.user?.role || 'admin', 'communication_consent_updated', 'Updated ' + channel + ' consent for student ' + student.uid + ': ' + consentStatus, now]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      consent: { userUid: student.uid, studentName: student.display_name, channel, consentStatus, evidenceNote, updatedAt: now },
+      sendingEnabled: false,
+    });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Consent preference could not be saved.' });
+  }
+});

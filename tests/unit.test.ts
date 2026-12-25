@@ -1091,5 +1091,34 @@ test('Admin SMS and Email workspace only creates drafts until delivery providers
   assert.match(campaignRoute, /sendingEnabled: false/);
   assert.doesNotMatch(campaignRoute, /sendMail|sendSms|provider\.send|\.send\(/i);
   assert.match(dashboard, /activeTab === 'communications'/);
-  assert.match(tabTypes, /\| 'communications'/);
+  assert.ok(tabTypes.includes("| 'communications'"));
+  assert.match(campaignRoute, /consents\/summary/);
+  assert.match(campaignRoute, /consentStatus !== 'granted' && consentStatus !== 'revoked'/);
+  assert.match(campaignRoute, /ON CONFLICT\(user_uid, channel\) DO UPDATE/);
+  assert.match(campaignRoute, /ON DUPLICATE KEY UPDATE/);
+  assert.match(campaignRoute, /sendingEnabled: false/);
+  const sqliteConsentMigration = fs.readFileSync(path.resolve(process.cwd(), 'server/migrations/sqlite/038_communication_consents.sql'), 'utf8');
+  const mysqlConsentMigration = fs.readFileSync(path.resolve(process.cwd(), 'server/migrations/mysql/038_communication_consents.sql'), 'utf8');
+  assert.match(sqliteConsentMigration, /UNIQUE \(user_uid, channel\)/);
+  assert.match(mysqlConsentMigration, /UNIQUE KEY uq_communication_consents_user_channel/);
+});
+
+
+test('Admin communication consent directory is searchable, channel-specific and never sends messages', () => {
+  const route = fs.readFileSync(path.resolve(process.cwd(), 'server/routes/communications.ts'), 'utf8');
+  const tab = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminCommunicationsTab.tsx'), 'utf8');
+  const api = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/apiClient.ts'), 'utf8');
+  assert.match(route, /communicationsAdminRouter\.get\('\/consents'/);
+  assert.match(route, /LEFT JOIN communication_consents sms/);
+  assert.match(route, /LEFT JOIN communication_consents em/);
+  assert.match(route, /LOWER\(COALESCE\(u\.display_name/);
+  assert.match(route, /LIMIT \? OFFSET \?/);
+  assert.match(tab, /Student SMS & Email consent/);
+  assert.match(tab, /Find a student by name, UID or email/);
+  assert.match(tab, /updateAdminCommunicationConsent/);
+  assert.match(tab, /No message was sent/);
+  assert.match(api, /getAdminCommunicationConsents/);
+  assert.match(tab, /Load more/);
+  assert.match(tab, /consentOffset < consentTotal/);
+  assert.match(api, /&offset=\$\{offset\}/);
 });

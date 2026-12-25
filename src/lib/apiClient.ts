@@ -172,6 +172,9 @@ export interface BootstrapResponse {
 export const apiClient = {
   getAdminCommunicationCampaigns: () => request<{ campaigns: any[] }>('/api/admin/communications/campaigns'),
   createAdminCommunicationCampaign: (payload: unknown) => request<{ campaign: any; sendingEnabled: boolean }>('/api/admin/communications/campaigns', { method: 'POST', body: JSON.stringify(payload) }),
+  getAdminCommunicationConsentSummary: () => request<{ summary: { sms: { granted: number; revoked: number }; email: { granted: number; revoked: number } }; sendingEnabled: boolean }>('/api/admin/communications/consents/summary'),
+  getAdminCommunicationConsents: (search = '', offset = 0) => request<{ students: Array<{ uid: string; displayName: string; email: string; smsStatus: string | null; smsNote: string | null; smsUpdatedAt: string | null; emailStatus: string | null; emailNote: string | null; emailUpdatedAt: string | null }>; total: number; limit: number; offset: number; sendingEnabled: boolean }>(`/api/admin/communications/consents?search=${encodeURIComponent(search)}&offset=${offset}`),
+  updateAdminCommunicationConsent: (payload: { userIdentifier: string; channel: 'sms' | 'email'; consentStatus: 'granted' | 'revoked'; evidenceNote: string }) => request<{ consent: { userUid: string; studentName: string; channel: 'sms' | 'email'; consentStatus: 'granted' | 'revoked'; evidenceNote: string; updatedAt: string }; sendingEnabled: boolean }>('/api/admin/communications/consents', { method: 'PUT', body: JSON.stringify(payload) }),
   // Installer & Health
   getHealth: () =>
     request<{ ok: boolean; platform: string; version: string; dbClient: string }>('/api/health'),
