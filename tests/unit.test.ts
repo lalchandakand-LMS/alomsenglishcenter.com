@@ -1094,11 +1094,11 @@ test('Admin SMS and Email workspace only creates drafts until delivery providers
   assert.match(tabTypes, /\\| 'communications'/);
   assert.match(campaignRoute, /consents\/summary/);
   assert.match(campaignRoute, /consentStatus !== 'granted' && consentStatus !== 'revoked'/);
-  assert.match(campaignRoute, /ON CONFLICT\\(user_uid, channel\\) DO UPDATE/);
+  assert.match(campaignRoute, /ON CONFLICT\(user_uid, channel\) DO UPDATE/);
   assert.match(campaignRoute, /ON DUPLICATE KEY UPDATE/);
   assert.match(campaignRoute, /sendingEnabled: false/);
   const sqliteConsentMigration = fs.readFileSync(path.resolve(process.cwd(), 'server/migrations/sqlite/038_communication_consents.sql'), 'utf8');
   const mysqlConsentMigration = fs.readFileSync(path.resolve(process.cwd(), 'server/migrations/mysql/038_communication_consents.sql'), 'utf8');
-  assert.match(sqliteConsentMigration, /UNIQUE \\(user_uid, channel\\)/);
+  assert.match(sqliteConsentMigration, /UNIQUE \(user_uid, channel\)/);
   assert.match(mysqlConsentMigration, /UNIQUE KEY uq_communication_consents_user_channel/);
 });
