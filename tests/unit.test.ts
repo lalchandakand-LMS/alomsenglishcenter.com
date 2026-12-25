@@ -1102,3 +1102,20 @@ test('Admin SMS and Email workspace only creates drafts until delivery providers
   assert.match(sqliteConsentMigration, /UNIQUE \(user_uid, channel\)/);
   assert.match(mysqlConsentMigration, /UNIQUE KEY uq_communication_consents_user_channel/);
 });
+
+
+test('Admin communication consent directory is searchable, channel-specific and never sends messages', () => {
+  const route = fs.readFileSync(path.resolve(process.cwd(), 'server/routes/communications.ts'), 'utf8');
+  const tab = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminCommunicationsTab.tsx'), 'utf8');
+  const api = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/apiClient.ts'), 'utf8');
+  assert.match(route, /communicationsAdminRouter\.get\('\/consents'/);
+  assert.match(route, /LEFT JOIN communication_consents sms/);
+  assert.match(route, /LEFT JOIN communication_consents em/);
+  assert.match(route, /LOWER\(COALESCE\(u\.display_name/);
+  assert.match(route, /LIMIT \? OFFSET \?/);
+  assert.match(tab, /Student SMS & Email consent/);
+  assert.match(tab, /Find a student by name, UID or email/);
+  assert.match(tab, /updateAdminCommunicationConsent/);
+  assert.match(tab, /No message was sent/);
+  assert.match(api, /getAdminCommunicationConsents/);
+});
