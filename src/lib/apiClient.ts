@@ -30,8 +30,9 @@ import type { AdmissionApplication, AppNotification, AppView, AttendanceRecord, 
 
 export interface SupportTicket { id: string; studentUid: string; studentName: string; branchId: string; subject: string; category: string; priority: string; status: string; assignedEmployeeUid: string | null; createdAt: string; updatedAt: string; messages: Array<{ id: string; authorUid: string; authorRole: string; body: string; createdAt: string }> }
 
-export interface WebsiteChatMessage { id: string; authorRole: 'visitor' | 'admin'; body: string; createdAt: string }
-export interface WebsiteChatConversation { id: string; visitorName?: string; visitorEmail?: string; status: 'open' | 'in_progress' | 'closed'; createdAt: string; updatedAt: string }
+export interface WebsiteChatMessage { id: string; authorRole: 'visitor' | 'admin' | 'ai'; body: string; createdAt: string }
+export interface WebsiteChatConversation { id: string; visitorName?: string; visitorEmail?: string; status: 'open' | 'in_progress' | 'closed'; aiPaused?: boolean | number; createdAt: string; updatedAt: string }
+export interface WebsiteChatAiSettings { enabled: boolean; providerConfigured: boolean }
 
 const TOKEN_STORAGE_KEY = 'aec_auth_token';
 const PIN_TOKEN_STORAGE_KEY = 'aec_admin_pin_token';
@@ -1384,6 +1385,12 @@ export const apiClient = {
     request<{ sent: boolean; createdAt: string }>(`/api/admin/public-chat/conversations/${encodeURIComponent(conversationId)}/messages`, { method: 'POST', body: JSON.stringify({ message }) }),
   updateAdminWebsiteChatStatus: (conversationId: string, status: 'open' | 'in_progress' | 'closed') =>
     request<{ updated: boolean; status: string }>(`/api/admin/public-chat/conversations/${encodeURIComponent(conversationId)}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  getAdminWebsiteChatAiSettings: () =>
+    request<WebsiteChatAiSettings>('/api/admin/public-chat/ai-settings'),
+  updateAdminWebsiteChatAiSettings: (enabled: boolean) =>
+    request<WebsiteChatAiSettings & { updated: boolean }>('/api/admin/public-chat/ai-settings', { method: 'PUT', body: JSON.stringify({ enabled }) }),
+  updateAdminWebsiteChatConversationAi: (conversationId: string, paused: boolean) =>
+    request<{ updated: boolean; paused: boolean }>(`/api/admin/public-chat/conversations/${encodeURIComponent(conversationId)}/ai`, { method: 'PATCH', body: JSON.stringify({ paused }) }),
 
   getEmployeeSupportTickets: (page = 1, limit = 20) =>
     request<{ tickets: Array<{ id: string; studentName: string; subject: string; priority: string; status: string; assignedEmployeeUid: string | null; messages: Array<{ id: string; authorRole: string; body: string; createdAt: string }> }>; pagination: { page: number; limit: number; total: number; totalPages: number } }>(`/api/employee/support/tickets?page=${page}&limit=${limit}`),
