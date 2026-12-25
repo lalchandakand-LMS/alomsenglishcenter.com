@@ -7843,6 +7843,34 @@ test('website live chat supports secure visitor-to-Admin round trips and closed-
   assert.equal(adminReply.status, 201);
   assert.equal(adminReply.data.sent, true);
 
+  const aiSettingsNoPin = await apiJsonRaw<{ error: string }>('/api/admin/public-chat/ai-settings', { token: adminToken });
+  assert.equal(aiSettingsNoPin.status, 403);
+  const aiSettings = await apiJson<{ enabled: boolean; providerConfigured: boolean }>(
+    '/api/admin/public-chat/ai-settings', { token: adminToken },
+  );
+  assert.equal(aiSettings.status, 200);
+  assert.equal(aiSettings.data.enabled, false);
+  assert.equal(typeof aiSettings.data.providerConfigured, 'boolean');
+
+  const adminConversation = await apiJson<{ conversation: { aiPaused: number | boolean } }>(
+    `/api/admin/public-chat/conversations/${conversationId}`, { token: adminToken },
+  );
+  assert.equal(adminConversation.status, 200);
+  assert.equal(Number(adminConversation.data.conversation.aiPaused), 1, 'a human Admin reply must pause AI for this conversation');
+
+  const resumeAi = await apiJson<{ updated: boolean; paused: boolean }>(
+    `/api/admin/public-chat/conversations/${conversationId}/ai`,
+    { method: 'PATCH', token: adminToken, body: { paused: false } },
+  );
+  assert.equal(resumeAi.status, 200);
+  assert.equal(resumeAi.data.paused, false);
+  const pauseAi = await apiJson<{ updated: boolean; paused: boolean }>(
+    `/api/admin/public-chat/conversations/${conversationId}/ai`,
+    { method: 'PATCH', token: adminToken, body: { paused: true } },
+  );
+  assert.equal(pauseAi.status, 200);
+  assert.equal(pauseAi.data.paused, true);
+
   const withVisitorToken = await fetch(`${baseUrl}/api/public-chat/conversations/${conversationId}`, {
     headers: { 'x-chat-visitor-token': visitorToken },
   });
