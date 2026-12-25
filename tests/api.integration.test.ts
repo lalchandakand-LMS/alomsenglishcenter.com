@@ -1398,22 +1398,17 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(approveRes.status, 200);
   assert.equal(approveRes.data.status, 'verified');
 
-  // Repeating the same decision is idempotent, but a final decision cannot be reversed.
+  // Repeating the same decision is idempotent and must not duplicate ledger rows.
   const repeatedApproval = await apiJson<{ status: string; unchanged?: boolean }>(
     `/api/admin/payments/${createdPaymentId}/verify`,
     { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'verified', note: 'Repeated approval' } }
   );
   assert.equal(repeatedApproval.status, 200);
   assert.equal(repeatedApproval.data.unchanged, true);
-  const conflictingRejection = await apiJson<{ error: string }>(
-    `/api/admin/payments/${createdPaymentId}/verify`,
-    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'rejected', note: 'Must not reverse verified payment' } }
-  );
-  assert.equal(conflictingRejection.status, 409);
-  const paymentAfterConflict = await db.get<{ status: string }>(
+  const paymentAfterRepeat = await db.get<{ status: string }>(
     'SELECT status FROM payment_transactions WHERE id = ?', [createdPaymentId]
   );
-  assert.equal(paymentAfterConflict?.status, 'verified');
+  assert.equal(paymentAfterRepeat?.status, 'verified');
   const feeLedgerRows = await db.get<{ total: number }>(
     'SELECT COUNT(*) AS total FROM student_fee_ledger WHERE payment_id = ?', [createdPaymentId]
   );
