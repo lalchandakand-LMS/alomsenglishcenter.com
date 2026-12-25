@@ -4,7 +4,7 @@ import { apiClient } from '../lib/apiClient';
 import type { AppLanguage } from '../i18n/translations';
 
 type ChatMessage = { id: string; authorRole: 'visitor' | 'admin' | 'ai'; body: string; createdAt: string };
-type ChatConversation = { id: string; visitorName?: string; visitorEmail?: string; status: 'open' | 'in_progress' | 'closed'; aiPaused?: boolean | number; createdAt: string; updatedAt: string };
+type ChatConversation = { id: string; visitorName?: string; visitorEmail?: string; status: 'open' | 'in_progress' | 'closed'; aiPaused?: boolean | number; aiConsent?: boolean | number; aiConsentAt?: string | null; createdAt: string; updatedAt: string };
 type ChatSession = { conversationId: string; visitorToken: string };
 
 const SESSION_KEY = 'aec_public_website_chat_v1';
@@ -31,18 +31,21 @@ export function WebsiteLiveChatWidget({ lang }: { lang: AppLanguage }) {
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [aiProcessingEnabled, setAiProcessingEnabled] = useState(false);
+  const [aiConsent, setAiConsent] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!session) return;
     try {
       const result = await apiClient.getPublicWebsiteChat(session.conversationId, session.visitorToken);
+      if (!conversation) setAiConsent(Boolean(result.conversation.aiConsent));
       setConversation(result.conversation);
       setMessages(result.messages);
       setError('');
     } catch (err) {
       setError(err instanceof Error ? err.message : bnText(lang, 'চ্যাট লোড করা যাচ্ছে না।', 'Unable to load chat.'));
     }
-  }, [session, lang]);
+  }, [session, lang, conversation]);
 
   useEffect(() => {
     if (!open || !session) return;
@@ -58,14 +61,14 @@ export function WebsiteLiveChatWidget({ lang }: { lang: AppLanguage }) {
     setError('');
     try {
       if (!session) {
-        const created = await apiClient.startPublicWebsiteChat({ message: draft.trim(), name, email });
+        const created = await apiClient.startPublicWebsiteChat({ message: draft.trim(), name, email, aiConsent });
         const next = { conversationId: created.conversationId, visitorToken: created.visitorToken };
         sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
         setSession(next);
         setDraft('');
         await refreshAfterCreate(next);
       } else {
-        await apiClient.sendPublicWebsiteChatMessage(session.conversationId, session.visitorToken, draft.trim());
+        await apiClient.sendPublicWebsiteChatMessage(session.conversationId, session.visitorToken, draft.trim(), aiConsent);
         setDraft('');
         await refresh();
       }
@@ -78,8 +81,14 @@ export function WebsiteLiveChatWidget({ lang }: { lang: AppLanguage }) {
     try {
       const result = await apiClient.getPublicWebsiteChat(next.conversationId, next.visitorToken);
       setConversation(result.conversation);
+      setAiConsent(Boolean(result.conversation.aiConsent));
       setMessages(result.messages);
     } catch { /* The next poll can recover after a transient response failure. */ }
+  };
+
+  const toggleOpen = () => {
+    if (!open) void apiClient.getPublicWebsiteChatSettings().then((result) => setAiProcessingEnabled(result.aiProcessingEnabled)).catch(() => setAiProcessingEnabled(false));
+    setOpen(value => !value);
   };
 
   return <div className="fixed bottom-5 right-5 z-[90] flex flex-col items-end gap-3">
@@ -102,11 +111,12 @@ export function WebsiteLiveChatWidget({ lang }: { lang: AppLanguage }) {
       </div>
       <form onSubmit={submit} className="space-y-2 border-t border-white/10 p-3">
         {!session && <div className="grid grid-cols-2 gap-2"><input value={name} onChange={e=>setName(e.target.value)} maxLength={100} placeholder={bnText(lang,'নাম (ঐচ্ছিক)','Name (optional)')} className="min-w-0 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs outline-none"/><input value={email} onChange={e=>setEmail(e.target.value)} type="email" maxLength={191} placeholder={bnText(lang,'ইমেইল (ঐচ্ছিক)','Email (optional)')} className="min-w-0 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs outline-none"/></div>}
+        {aiProcessingEnabled && <label className="flex items-start gap-2 rounded-xl border border-violet-400/20 bg-violet-500/5 p-2 text-[10px] leading-relaxed text-violet-100"><input type="checkbox" checked={aiConsent} onChange={e=>setAiConsent(e.target.checked)} className="mt-0.5 accent-violet-400"/><span>{bnText(lang,'উত্তর তৈরির জন্য আমার বার্তা AI সেবায় প্রক্রিয়াকরণের সম্মতি দিচ্ছি। এটি প্রচারণামূলক বার্তার সম্মতি নয়। পাসওয়ার্ড, OTP বা কার্ডের তথ্য দেবেন না।','I consent to AI processing of my message for support replies. This is not marketing consent. Do not share passwords, OTPs or card details.')}</span></label>}
         <div className="flex items-end gap-2"><textarea value={draft} onChange={e=>setDraft(e.target.value)} maxLength={2000} minLength={2} rows={2} disabled={busy || conversation?.status === 'closed'} placeholder={bnText(lang,'আপনার বার্তা লিখুন…','Write your message…')} className="min-h-12 flex-1 resize-none rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm outline-none focus:border-orange-400 disabled:opacity-50"/><button type="submit" disabled={busy || draft.trim().length<2 || conversation?.status === 'closed'} aria-label={bnText(lang,'পাঠান','Send')} className="rounded-xl bg-orange-500 p-3 text-white disabled:opacity-40"><Send size={17}/></button></div>
         <p className="text-[10px] text-slate-400">{bnText(lang,'চ্যাট চালু রাখতে এই ব্রাউজার সেশনে একটি নিরাপদ টোকেন রাখা হয়।','A private session token keeps this chat available in this browser session.')}</p>
       </form>
     </section>}
-    <button type="button" onClick={()=>setOpen(value=>!value)} aria-expanded={open} aria-label={bnText(lang,'লাইভ চ্যাট খুলুন','Open live chat')} className="flex items-center gap-2 rounded-full bg-orange-500 px-5 py-3 font-bold text-white shadow-xl shadow-orange-950/30 transition hover:-translate-y-0.5">
+    <button type="button" onClick={toggleOpen} aria-expanded={open} aria-label={bnText(lang,'লাইভ চ্যাট খুলুন','Open live chat')} className="flex items-center gap-2 rounded-full bg-orange-500 px-5 py-3 font-bold text-white shadow-xl shadow-orange-950/30 transition hover:-translate-y-0.5">
       {open ? <X size={19}/> : <MessageCircle size={20}/>}<span>{bnText(lang,'লাইভ চ্যাট','Live chat')}</span>
     </button>
   </div>;
