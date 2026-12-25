@@ -1748,16 +1748,25 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
     }
 
     const now = new Date().toISOString();
+    let alreadyInRequestedState = false;
     await db.transaction(async (tx) => {
-      await tx.run(
-        'UPDATE payment_transactions SET status = ?, verification_note = ?, verified_at = ? WHERE id = ?',
-        [
-          body.status!,
-          note,
-          now,
-          paymentId,
-        ]
+      // Read and transition the current status in one transaction. Admin may
+      // deliberately reverse a prior decision, but repeating the same decision
+      // is an idempotent no-op and cannot repeat ledger/enrollment side effects.
+      const current = await tx.get<{ status: string }>(
+        'SELECT status FROM payment_transactions WHERE id = ?',
+        [paymentId]
       );
+      if (!current) throw new Error('PAYMENT_NOT_FOUND');
+      if (current.status === body.status) {
+        alreadyInRequestedState = true;
+        return;
+      }
+      const transition = await tx.run(
+        'UPDATE payment_transactions SET status = ?, verification_note = ?, verified_at = ? WHERE id = ? AND status = ?',
+        [body.status!, note, now, paymentId, current.status]
+      );
+      if (transition.changes !== 1) throw new Error('PAYMENT_STATUS_CONFLICT');
 
       if (body.status === 'verified') {
         if (Number(txRow.amount_bdt || 0) > 0) {
@@ -1840,8 +1849,12 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
       );
     });
 
-    res.json({ id: paymentId, status: body.status, verifiedAt: now });
+    res.json({ id: paymentId, status: body.status, verifiedAt: now, unchanged: alreadyInRequestedState });
   } catch (err) {
+    if (err instanceof Error && err.message === 'PAYMENT_STATUS_CONFLICT') {
+      res.status(409).json({ error: 'This payment has already received a different final decision. Create a new payment attempt or use the refund workflow.' });
+      return;
+    }
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update payment status.' });
   }
 });
