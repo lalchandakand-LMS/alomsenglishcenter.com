@@ -341,6 +341,7 @@ export function AdminOperationsPanels({
   const [auditLogPages, setAuditLogPages] = useState(1);
   const [auditLogLoading, setAuditLogLoading] = useState(false);
   const [auditLogError, setAuditLogError] = useState<string | null>(null);
+  const [auditLogClearBusy, setAuditLogClearBusy] = useState(false);
   const [attendanceRows, setAttendanceRows] = useState<AttendanceRecord[]>(attendance);
   const [attendanceSummary, setAttendanceSummary] = useState({ total: 0, present: 0, late: 0, absent: 0, excused: 0, online: 0, offline: 0, hybrid: 0 });
   const [attendancePage, setAttendancePage] = useState(1);
@@ -2454,7 +2455,34 @@ export function AdminOperationsPanels({
       <section className={`rounded-2xl border p-5 sm:p-6 ${panelCls}`} data-testid="admin-audit-logs">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div><h2 className="text-base font-extrabold">{lang === 'bn' ? 'অডিট লগ' : 'Audit Logs'}</h2><p className={`mt-1 text-xs ${mutedText}`}>{lang === 'bn' ? 'অ্যাডমিন কার্যক্রমের রেকর্ড' : 'Recorded administrator activity'}</p></div>
-          <span className="rounded-full border border-white/10 px-3 py-1 text-[10px] font-bold tabular-nums">{auditLogTotal} {lang === 'bn' ? 'রেকর্ড' : 'records'}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-white/10 px-3 py-1 text-[10px] font-bold tabular-nums">{auditLogTotal} {lang === 'bn' ? 'রেকর্ড' : 'records'}</span>
+            <button type="button" disabled={auditLogClearBusy || auditLogLoading || auditLogTotal === 0} onClick={async () => {
+              const confirmation = window.prompt(lang === 'bn'
+                ? 'সব অডিট লগ মুছতে CLEAR লিখুন। নিরাপত্তার জন্য মুছে ফেলার একটি রেকর্ড রাখা হবে।'
+                : 'Type CLEAR to remove the audit log history. A security record of this action will be retained.');
+              if (confirmation !== 'CLEAR') return;
+              setAuditLogClearBusy(true);
+              setAuditLogError(null);
+              try {
+                const result = await adminApi.clearAdminActivityLogs('CLEAR');
+                const refreshed = await adminApi.getAdminActivityLogs({ page: 1, limit: 25 });
+                setAuditLogPage(1);
+                setAuditLogs(refreshed.logs);
+                setAuditLogTotal(refreshed.total);
+                setAuditLogPages(Math.max(1, refreshed.totalPages));
+                onNotify(lang === 'bn'
+                  ? `${result.deletedCount}টি পুরোনো লগ মুছে ফেলা হয়েছে। নিরাপত্তা রেকর্ড রাখা হয়েছে।`
+                  : `${result.deletedCount} log record(s) cleared. A security record was retained.`);
+              } catch (error) {
+                setAuditLogError(error instanceof Error ? error.message : 'Unable to clear activity logs.');
+              } finally {
+                setAuditLogClearBusy(false);
+              }
+            }} className="inline-flex items-center gap-2 rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-[10px] font-extrabold text-rose-500 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40">
+              <Trash2 className="h-3.5 w-3.5" />{auditLogClearBusy ? (lang === 'bn' ? 'মুছছে…' : 'Clearing…') : (lang === 'bn' ? 'লগ পরিষ্কার করুন' : 'Clear logs')}
+            </button>
+          </div>
         </div>
         {auditLogError && <p role="alert" className="mb-3 rounded-lg border border-rose-300/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-500">{auditLogError}</p>}
         {auditLogLoading ? <p className={`rounded-xl border border-dashed border-white/15 p-8 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading audit records…'}</p> : auditLogs.length ? <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs"><thead><tr className="border-b border-white/10 text-[10px] uppercase tracking-wider text-slate-400"><th className="px-3 py-3">{lang === 'bn' ? 'কার্যক্রম' : 'Activity'}</th><th className="px-3 py-3">{lang === 'bn' ? 'অ্যাক্টর' : 'Actor'}</th><th className="px-3 py-3">{lang === 'bn' ? 'সময়' : 'Time'}</th></tr></thead><tbody>{auditLogs.map((log) => <tr key={log.id} className="border-b border-white/5 last:border-0"><td className="px-3 py-3 font-semibold">{log.summary}</td><td className={`px-3 py-3 ${mutedText}`}>{log.actorEmail || '—'}</td><td className={`px-3 py-3 tabular-nums ${mutedText}`}>{log.createdAt || '—'}</td></tr>)}</tbody></table></div> : <p className={`rounded-xl border border-dashed border-white/15 p-8 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'এখনো কোনো অডিট রেকর্ড নেই।' : 'No audit records yet.'}</p>}
