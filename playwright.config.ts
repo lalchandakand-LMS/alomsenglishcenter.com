@@ -33,6 +33,8 @@ export default defineConfig({
       SQLITE_PATH: sqlitePath,
       SESSION_SECRET: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
       UPDATE_SIGNING_SECRET: 'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210',
+      STUDY_COACH_EXTERNAL_URL: '',
+      STUDY_COACH_API_KEY: '',
       PORT: '4173',
     },
   },

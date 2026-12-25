@@ -309,6 +309,66 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       appliedSet.add(file);
     }
 
+    // Website chat AI columns are repaired idempotently for fresh and legacy schemas.
+    // Keeping these additive fields behind column checks makes migration replay safe.
+    if (db.client === 'mysql') {
+      await db.exec(`CREATE TABLE IF NOT EXISTS website_chat_ai_settings (
+        id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+        enabled TINYINT(1) NOT NULL DEFAULT 0,
+        updated_by VARCHAR(191) NOT NULL DEFAULT 'system',
+        updated_at VARCHAR(64) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+      await db.run(
+        'INSERT IGNORE INTO website_chat_ai_settings (id, enabled, updated_by, updated_at) VALUES (1, 0, ?, ?)',
+        ['system', new Date().toISOString()],
+      );
+      if (await tableExists(db, 'website_chat_conversations') && !(await hasColumn(db, 'website_chat_conversations', 'ai_paused'))) {
+        await db.exec('ALTER TABLE website_chat_conversations ADD COLUMN ai_paused TINYINT(1) NOT NULL DEFAULT 0');
+      }
+      if (await tableExists(db, 'website_chat_conversations') && !(await hasColumn(db, 'website_chat_conversations', 'ai_consent'))) {
+        await db.exec('ALTER TABLE website_chat_conversations ADD COLUMN ai_consent TINYINT(1) NOT NULL DEFAULT 0');
+      }
+      if (await tableExists(db, 'website_chat_conversations') && !(await hasColumn(db, 'website_chat_conversations', 'ai_consent_at'))) {
+        await db.exec('ALTER TABLE website_chat_conversations ADD COLUMN ai_consent_at VARCHAR(64) NULL');
+      }
+      if (await tableExists(db, 'website_chat_messages') && !(await hasColumn(db, 'website_chat_messages', 'reply_to_message_id'))) {
+        await db.exec('ALTER TABLE website_chat_messages ADD COLUMN reply_to_message_id VARCHAR(64) NULL');
+      }
+      if (await tableExists(db, 'website_chat_messages')) {
+        const index = await db.get<{ INDEX_NAME: string }>(
+          'SELECT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?',
+          ['website_chat_messages', 'idx_website_chat_messages_reply_to_unique'],
+        );
+        if (!index) await db.exec('CREATE UNIQUE INDEX idx_website_chat_messages_reply_to_unique ON website_chat_messages(reply_to_message_id)');
+      }
+    } else {
+      await db.exec(`CREATE TABLE IF NOT EXISTS website_chat_ai_settings (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
+        updated_by TEXT NOT NULL DEFAULT 'system',
+        updated_at TEXT NOT NULL
+      )`);
+      await db.run(
+        'INSERT OR IGNORE INTO website_chat_ai_settings (id, enabled, updated_by, updated_at) VALUES (1, 0, ?, ?)',
+        ['system', new Date().toISOString()],
+      );
+      if (await tableExists(db, 'website_chat_conversations') && !(await hasColumn(db, 'website_chat_conversations', 'ai_paused'))) {
+        await db.exec('ALTER TABLE website_chat_conversations ADD COLUMN ai_paused INTEGER NOT NULL DEFAULT 0 CHECK (ai_paused IN (0, 1))');
+      }
+      if (await tableExists(db, 'website_chat_conversations') && !(await hasColumn(db, 'website_chat_conversations', 'ai_consent'))) {
+        await db.exec('ALTER TABLE website_chat_conversations ADD COLUMN ai_consent INTEGER NOT NULL DEFAULT 0 CHECK (ai_consent IN (0, 1))');
+      }
+      if (await tableExists(db, 'website_chat_conversations') && !(await hasColumn(db, 'website_chat_conversations', 'ai_consent_at'))) {
+        await db.exec('ALTER TABLE website_chat_conversations ADD COLUMN ai_consent_at TEXT NULL');
+      }
+      if (await tableExists(db, 'website_chat_messages') && !(await hasColumn(db, 'website_chat_messages', 'reply_to_message_id'))) {
+        await db.exec('ALTER TABLE website_chat_messages ADD COLUMN reply_to_message_id TEXT NULL');
+      }
+      if (await tableExists(db, 'website_chat_messages')) {
+        await db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_website_chat_messages_reply_to_unique ON website_chat_messages(reply_to_message_id)');
+      }
+    }
+
     // Course batch compatibility for legacy databases baselined by the migration ledger.
     if (db.client === 'mysql') {
       await db.exec(`CREATE TABLE IF NOT EXISTS course_batches (
