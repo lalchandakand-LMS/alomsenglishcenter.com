@@ -983,6 +983,18 @@ test('3. Server-authoritative checkout rejects price/discount tampering and calc
     [createdPaymentId]
   );
   assert.equal(paymentBranch?.branch_id, 'camp-uttara', 'payment branch must come from the signed-in student profile');
+
+  const duplicateReference = await apiJson<{ error: string }>('/api/checkout/submit', {
+    method: 'POST',
+    token: studentToken,
+    body: {
+      courseId: 'ielts-band-8-mastery',
+      gateway: 'BKASH',
+      txId: 'bka99test77',
+    },
+  });
+  assert.equal(duplicateReference.status, 409, 'the same gateway reference must not be accepted twice, even with different letter casing');
+  assert.match(duplicateReference.data.error, /already been used/i);
 });
 
 test('4. Exam access control blocks unenrolled students and Admin payment verification unlocks active access with hidden correctIndex', async () => {
