@@ -7960,19 +7960,31 @@ test('website live chat AI replies use published course facts and pause for huma
 
     const started = await apiJson<{ conversationId: string; visitorToken: string; aiReplied: boolean }>(
       '/api/public-chat/conversations',
-      { method: 'POST', body: { name: 'AI test visitor', message: 'Tell me about your English courses.' } },
+      { method: 'POST', body: { name: 'AI test visitor', message: 'Tell me about your English courses.', aiConsent: false } },
     );
     assert.equal(started.status, 201);
-    assert.equal(started.data.aiReplied, true);
+    assert.equal(started.data.aiReplied, false, 'AI must not process a visitor message before explicit consent');
+    assert.equal(providerCalled, false);
+
+    const optedInMessage = await fetch(`${baseUrl}/api/public-chat/conversations/${started.data.conversationId}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-chat-visitor-token': started.data.visitorToken },
+      body: JSON.stringify({ message: 'I consent to AI support replies. Please explain the courses.', aiConsent: true }),
+    });
+    assert.equal(optedInMessage.status, 201);
+    const optedInResult = await optedInMessage.json() as { aiReplied: boolean };
+    assert.equal(optedInResult.aiReplied, true);
     assert.equal(providerCalled, true);
 
     const visitorHistory = await fetch(`${baseUrl}/api/public-chat/conversations/${started.data.conversationId}`, {
       headers: { 'x-chat-visitor-token': started.data.visitorToken },
     });
     assert.equal(visitorHistory.status, 200);
-    const history = await visitorHistory.json() as { messages: Array<{ authorRole: string; body: string }> };
-    assert.deepEqual(history.messages.map((message) => message.authorRole), ['visitor', 'ai']);
-    assert.equal(history.messages[1].body, assistantReply);
+    const history = await visitorHistory.json() as { conversation: { aiConsent: number | boolean; aiConsentAt: string | null }; messages: Array<{ authorRole: string; body: string }> };
+    assert.deepEqual(history.messages.map((message) => message.authorRole), ['visitor', 'visitor', 'ai']);
+    assert.equal(history.messages[2].body, assistantReply);
+    assert.equal(Number(history.conversation.aiConsent), 1);
+    assert.ok(history.conversation.aiConsentAt);
 
     const humanReply = await apiJson<{ sent: boolean }>(
       `/api/admin/public-chat/conversations/${started.data.conversationId}/messages`,
