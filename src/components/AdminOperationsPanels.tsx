@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, BarChart3, BookOpen, CheckCircle2, ClipboardList, Download, Globe, GraduationCap, History, LayoutGrid, List, MoreHorizontal, Plus, Printer, Search, Settings, Trash2, Users, Wallet, XCircle } from 'lucide-react';
 import { SupportTicketsPanel } from './SupportTicketsPanel';
+import { WebsiteLiveChatInboxPanel } from './WebsiteLiveChat';
 import { apiClient } from '../lib/apiClient';
 import type { ActivityLog, TeacherVerificationAuditEvent, AdmissionApplication, AdminAnalyticsSummary, Assignment, AssignmentSubmission, AttendanceRecord, BranchManagerProfile, CampusItem, CategoryDefinition, Coupon, Course, CourseBatch, CourseLevel, Enrollment, Exam, GuardianReport, LiveClass, Lesson, QuizQuestion, PaymentGatewayOption, PaymentTransaction, SiteSettings, UserProfile, UserRole } from '../types/lms';
 import { computeAdminAnalytics, computePaymentSummary, COURSE_CATEGORIES, COURSE_LEVELS, sanitizeSlug, isStoreProductCategory, getExternalMeetingProvider, isSafeExternalHttpUrl, STORE_PRODUCT_CATEGORIES } from '../utils/lmsLogic';
@@ -2047,7 +2048,7 @@ export function AdminOperationsPanels({
       </AdminModuleDashboard>;
   }
 
-  if (tab === 'support') return <SupportTicketsPanel mode="admin" lang={lang} onNotify={onNotify} />;
+  if (tab === 'support') return <div className="space-y-6"><WebsiteLiveChatInboxPanel lang={lang} /><SupportTicketsPanel mode="admin" lang={lang} onNotify={onNotify} /></div>;
 
   if (tab === 'analytics') {
     const studentCount = analyticsSummary?.studentCount ?? 0;
