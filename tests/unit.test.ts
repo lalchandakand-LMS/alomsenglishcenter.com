@@ -1091,7 +1091,7 @@ test('Admin SMS and Email workspace only creates drafts until delivery providers
   assert.match(campaignRoute, /sendingEnabled: false/);
   assert.doesNotMatch(campaignRoute, /sendMail|sendSms|provider\.send|\.send\(/i);
   assert.match(dashboard, /activeTab === 'communications'/);
-  assert.match(tabTypes, /\\| 'communications'/);
+  assert.ok(tabTypes.includes("| 'communications'"));
   assert.match(campaignRoute, /consents\/summary/);
   assert.match(campaignRoute, /consentStatus !== 'granted' && consentStatus !== 'revoked'/);
   assert.match(campaignRoute, /ON CONFLICT\(user_uid, channel\) DO UPDATE/);
