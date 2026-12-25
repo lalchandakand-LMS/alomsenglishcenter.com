@@ -519,9 +519,9 @@ adminRouter.get('/attendance', requireAdminPin, async (req: AuthenticatedRequest
     const courseTitle = String(req.query.courseTitle || 'all').trim().slice(0, 120);
     const fromDate = String(req.query.fromDate || '').trim();
     const toDate = String(req.query.toDate || '').trim();
-    const isValidDateKey = (value: string) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(new Date(value + 'T00:00:00.000Z').getTime()) && new Date(value + 'T00:00:00.000Z').toISOString().slice(0, 10) === value;
+    const isValidDateKey = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(value + 'T00:00:00.000Z').getTime()) && new Date(value + 'T00:00:00.000Z').toISOString().slice(0, 10) === value;
     if (!['all', 'online', 'offline', 'hybrid'].includes(mode) || !['all', 'present', 'late', 'absent', 'excused'].includes(status) || (fromDate && !isValidDateKey(fromDate)) || (toDate && !isValidDateKey(toDate)) || (fromDate && toDate && fromDate > toDate)) {
-      res.status(400).json({ error: 'Invalid attendance mode or status filter.' });
+      res.status(400).json({ error: 'Invalid attendance filters or date range.' });
       return;
     }
     const clauses: string[] = [];
