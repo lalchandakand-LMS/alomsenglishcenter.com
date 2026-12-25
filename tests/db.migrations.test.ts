@@ -134,7 +134,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
     assert.equal(liveClass?.class_mode, 'external');
     const aiSettings = await db.get<{ enabled: number }>('SELECT enabled FROM website_chat_ai_settings WHERE id = 1');
     assert.equal(aiSettings?.enabled, 0);
-    await db.get('SELECT ai_paused FROM website_chat_conversations LIMIT 1');
+    await db.get('SELECT ai_paused, ai_consent, ai_consent_at FROM website_chat_conversations LIMIT 1');
     await db.get('SELECT reply_to_message_id FROM website_chat_messages LIMIT 1');
 
     const second = await db.all<{ migration_id: string }>(
