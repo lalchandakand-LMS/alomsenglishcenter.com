@@ -11,6 +11,7 @@ import { checkPersistentRateLimit, resetPersistentRateLimit, signSessionToken } 
 import { hashVerificationCode, setVerificationMailerForTests } from '../server/services/emailVerification.js';
 import { setLiveKitApiRequestOverrideForTests } from '../server/services/addonProviders.js';
 import { generateStudyCoachResponse } from '../server/services/studyCoach.js';
+import { setCustomerSupportAiTransportOverrideForTests } from '../server/services/customerSupportAi.js';
 
 const TEMP_DB = `/tmp/aec-api-test-${Date.now()}-${Math.random().toString(16).slice(2)}.sqlite`;
 
@@ -7908,6 +7909,94 @@ test('website live chat supports secure visitor-to-Admin round trips and closed-
   );
   assert.ok(stored);
   assert.notEqual(stored.visitor_token_hash, visitorToken, 'only a one-way visitor token hash may be persisted');
+});
+
+test('website live chat AI replies use published course facts and pause for human takeover', async () => {
+  const originalUrl = ENV.studyCoachExternalUrl;
+  const originalApiKey = ENV.studyCoachApiKey;
+  const originalModel = ENV.studyCoachModel;
+  let providerCalled = false;
+  const assistantReply = 'Thanks for contacting Alom’s English Center. Which English level are you interested in?';
+
+  try {
+    const publishedCourse = await db.get<{ id: string }>(
+      'SELECT id FROM courses WHERE published = 1 AND trashed = 0 LIMIT 1',
+    );
+    assert.ok(publishedCourse, 'installer sample catalogue must contain a published course');
+
+    ENV.studyCoachExternalUrl = 'https://ai.example.test/v1/chat/completions';
+    ENV.studyCoachApiKey = 'integration-test-api-key';
+    ENV.studyCoachModel = 'integration-test-model';
+    setCustomerSupportAiTransportOverrideForTests(async (_provider, payload) => {
+      providerCalled = true;
+      const messages = payload.messages as Array<{ role: string; content: string }>;
+      assert.match(messages[0].content, /Knowledge JSON/);
+      assert.match(messages[0].content, /publishedCourse|courseId/);
+      return {
+        choices: [{
+          message: {
+            content: JSON.stringify({ reply: assistantReply, needsHuman: false, confidence: 0.96 }),
+          },
+        }],
+      };
+    });
+
+    const enabled = await apiJson<{ enabled: boolean; providerConfigured: boolean }>(
+      '/api/admin/public-chat/ai-settings',
+      { method: 'PUT', token: adminToken, body: { enabled: true } },
+    );
+    assert.equal(enabled.status, 200);
+    assert.equal(enabled.data.enabled, true);
+    assert.equal(enabled.data.providerConfigured, true);
+
+    const started = await apiJson<{ conversationId: string; visitorToken: string; aiReplied: boolean }>(
+      '/api/public-chat/conversations',
+      { method: 'POST', body: { name: 'AI test visitor', message: 'Tell me about your English courses.' } },
+    );
+    assert.equal(started.status, 201);
+    assert.equal(started.data.aiReplied, true);
+    assert.equal(providerCalled, true);
+
+    const visitorHistory = await fetch(`${baseUrl}/api/public-chat/conversations/${started.data.conversationId}`, {
+      headers: { 'x-chat-visitor-token': started.data.visitorToken },
+    });
+    assert.equal(visitorHistory.status, 200);
+    const history = await visitorHistory.json() as { messages: Array<{ authorRole: string; body: string }> };
+    assert.deepEqual(history.messages.map((message) => message.authorRole), ['visitor', 'ai']);
+    assert.equal(history.messages[1].body, assistantReply);
+
+    const humanReply = await apiJson<{ sent: boolean }>(
+      `/api/admin/public-chat/conversations/${started.data.conversationId}/messages`,
+      { method: 'POST', token: adminToken, body: { message: 'A team member can help you choose a class.' } },
+    );
+    assert.equal(humanReply.status, 201);
+    const conversation = await apiJson<{ conversation: { aiPaused: number | boolean } }>(
+      `/api/admin/public-chat/conversations/${started.data.conversationId}`,
+      { token: adminToken },
+    );
+    assert.equal(Number(conversation.data.conversation.aiPaused), 1);
+
+    const followup = await fetch(`${baseUrl}/api/public-chat/conversations/${started.data.conversationId}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-chat-visitor-token': started.data.visitorToken },
+      body: JSON.stringify({ message: 'I have one more question.' }),
+    });
+    assert.equal(followup.status, 201);
+    const followupResult = await followup.json() as { aiReplied: boolean };
+    assert.equal(followupResult.aiReplied, false, 'AI must stay paused after a human Admin takes over');
+
+    const disabled = await apiJson<{ enabled: boolean }>(
+      '/api/admin/public-chat/ai-settings',
+      { method: 'PUT', token: adminToken, body: { enabled: false } },
+    );
+    assert.equal(disabled.status, 200);
+    assert.equal(disabled.data.enabled, false);
+  } finally {
+    setCustomerSupportAiTransportOverrideForTests();
+    ENV.studyCoachExternalUrl = originalUrl;
+    ENV.studyCoachApiKey = originalApiKey;
+    ENV.studyCoachModel = originalModel;
+  }
 });
 
 test('student and admission management: create, search, edit, validate, protect and delete records end-to-end', async () => {
