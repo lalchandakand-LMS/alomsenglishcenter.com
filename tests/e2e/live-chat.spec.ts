@@ -52,6 +52,7 @@ test('visitor sends a message, Admin replies in the inbox, and visitor receives 
     await expect(adminPage.getByRole('button', { name: /Support Tickets/ }).first()).toBeVisible();
     await adminPage.getByRole('button', { name: /Support Tickets/ }).first().click();
     await expect(adminPage.getByRole('heading', { name: 'Website live chat inbox' })).toBeVisible();
+    await expect(adminPage.getByText(/AI provider is not configured/)).toBeVisible();
 
     const visitorConversation = adminPage.getByRole('button', { name: new RegExp(visitorName) });
     await expect(visitorConversation).toBeVisible();
