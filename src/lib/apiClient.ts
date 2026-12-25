@@ -1055,6 +1055,12 @@ export const apiClient = {
     );
   },
 
+  clearAdminActivityLogs: (confirmation: 'CLEAR') =>
+    request<{ success: boolean; deletedCount: number; retainedSecurityEvent: boolean }>(
+      '/api/admin/activity-logs',
+      { method: 'DELETE', body: JSON.stringify({ confirmation }) }
+    ),
+
   getAdminCoupons: (filters: { page: number; limit?: number; search?: string; status?: 'all' | 'active' | 'inactive' }) => {
     const params = new URLSearchParams({ page: String(filters.page), limit: String(filters.limit || 25), search: filters.search || '', status: filters.status || 'all' });
     return request<{ coupons: Coupon[]; page: number; limit: number; total: number; totalPages: number }>('/api/admin/coupons?' + params.toString());
