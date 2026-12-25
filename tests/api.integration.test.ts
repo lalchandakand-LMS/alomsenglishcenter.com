@@ -989,7 +989,6 @@ test('3. Server-authoritative checkout rejects price/discount tampering and calc
     token: studentToken,
     body: {
       courseId: 'ielts-band-8-mastery',
-      couponCode: 'ALOM20',
       gateway: 'BKASH',
       txId: 'bka99test77',
     },
