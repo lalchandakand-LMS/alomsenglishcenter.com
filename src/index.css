@@ -2554,31 +2554,9 @@ h4,
   letter-spacing: 0;
   text-wrap: pretty;
   overflow-wrap: anywhere;
-}/* Public homepage footer: a restrained top-edge sweep follows the site's motion setting. */
-.aec-public-footer{
+}.aec-public-footer{
   position: relative;
   isolation: isolate;
-}
-.aec-public-footer[data-aec-footer-motion="true"]::before{
-  content: "";
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  left: -38%;
-  width: 38%;
-  height: 1px;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,.12), rgba(125,211,252,.9), rgba(255,255,255,.12), transparent);
-  filter: drop-shadow(0 0 5px rgba(56,189,248,.32));
-  animation: aec-public-footer-sweep 10s ease-in-out infinite;
-}
-@keyframes aec-public-footer-sweep{
-  0%, 12% { left: -38%; opacity: 0; }
-  24%, 68% { opacity: .82; }
-  88%, 100% { left: 100%; opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce){
-  .aec-public-footer::before{ animation: none !important; opacity: 0 !important; }
 }/* Global light-sweep refinement: slower travel, softer highlights, restrained glow. */
 @keyframes aec-hero-card-sweep{
   0%, 8% { transform: translate3d(-108%, 0, 0) skewX(-18deg); opacity: 0; }
