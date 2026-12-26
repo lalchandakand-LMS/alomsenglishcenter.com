@@ -129,7 +129,19 @@ function parseCurrencyAmounts(value: string): number[] {
 
 function hasOnlyPublishedCoursePrices(reply: string, prices: number[]): boolean {
   const allowed = new Set(prices);
-  return parseCurrencyAmounts(reply).every((amount) => allowed.has(amount));
+  const normalized = reply.replace(/[০-৯]/g, (digit) => String('০১২৩৪৫৬৭৮৯'.indexOf(digit)));
+
+  // Do not accept amounts expressed in another currency as if they were BDT.
+  if (/(?:[$€£¥₹]|\b(?:USD|EUR|GBP|INR|PKR)\b)/i.test(normalized)) return false;
+
+  // A model may omit the currency marker ("the fee is 5000"). Treat numbers
+  // immediately associated with a fee/price claim as monetary amounts too.
+  const unlabelledFeeAmounts = [...normalized.matchAll(
+    /(?:fee|price|cost|tuition|charge|ফি|দাম|মূল্য|খরচ)[^0-9]{0,24}([0-9][0-9,]*)/gi,
+  )].map((match) => Number(match[1].replace(/,/g, ''))).filter(Number.isFinite);
+
+  return [...parseCurrencyAmounts(reply), ...unlabelledFeeAmounts]
+    .every((amount) => allowed.has(amount));
 }
 
 function parseModelDecision(value: unknown): { reply: string; needsHuman: boolean; confidence: number } | null {
