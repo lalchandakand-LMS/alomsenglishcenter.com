@@ -1,3 +1,4 @@
+import { buildStudentConsentUpdate } from '../server/services/communicationConsent.js';
 import { getPasswordStrength, isValidBangladeshMobile, isValidEmail, isValidLoginIdentifier } from '../src/utils/authValidation.js';
 import { isValidBillingPeriod } from '../server/routes/studentFeeLedger.js';
 import fs from 'node:fs';
@@ -1121,4 +1122,23 @@ test('Admin communication consent directory is searchable, channel-specific and 
   assert.match(tab, /Load more/);
   assert.match(tab, /consentOffset < consentTotal/);
   assert.match(api, /&offset=\$\{offset\}/);
+});
+
+
+test('student communication consent requires explicit confirmation and records channel-specific evidence', () => {
+  assert.deepEqual(buildStudentConsentUpdate('sms', 'granted', true), {
+    channel: 'sms',
+    consentStatus: 'granted',
+    consentSource: 'student_portal',
+    evidenceNote: 'Student explicitly opted in through Student Panel.',
+  });
+  assert.deepEqual(buildStudentConsentUpdate('email', 'revoked', true), {
+    channel: 'email',
+    consentStatus: 'revoked',
+    consentSource: 'student_portal',
+    evidenceNote: 'Student withdrew consent through Student Panel.',
+  });
+  assert.equal(buildStudentConsentUpdate('sms', 'granted', false), null);
+  assert.equal(buildStudentConsentUpdate('both', 'granted', true), null);
+  assert.equal(buildStudentConsentUpdate('email', 'unknown', true), null);
 });
