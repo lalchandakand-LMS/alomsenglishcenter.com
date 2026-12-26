@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { getDb } from '../db/adapter.js';
 import { requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
 import { requireAdminPin } from '../middleware/adminPin.js';
+import { hasConsentEvidence } from '../services/communicationConsent.js';
 
 export const communicationsAdminRouter = Router();
 communicationsAdminRouter.use(requireRole('admin'), requireAdminPin);
@@ -135,8 +136,9 @@ communicationsAdminRouter.put('/consents', async (req: AuthenticatedRequest, res
   if (!identifier || identifier.length > 191 ||
       (channel !== 'sms' && channel !== 'email') ||
       (consentStatus !== 'granted' && consentStatus !== 'revoked') ||
-      evidenceNote.length > 500) {
-    res.status(400).json({ error: 'Provide a student UID/email, SMS or email channel, consent status and a note up to 500 characters.' });
+      evidenceNote.length > 500 ||
+      !hasConsentEvidence(consentStatus, evidenceNote)) {
+    res.status(400).json({ error: 'Provide a student UID/email, SMS or email channel and a note up to 500 characters. A documented evidence note is required when granting consent.' });
     return;
   }
   try {
