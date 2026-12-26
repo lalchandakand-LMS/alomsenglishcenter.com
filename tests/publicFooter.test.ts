@@ -62,7 +62,7 @@ test('public homepage footer remains static while card-level sweeps stay indepen
     read('../src/styles/homepage-interactions.css'),
   ]);
   assert.doesNotMatch(footer, /data-aec-footer-motion/);
-  assert.doesNotMatch(css, /aec-public-footer\\[data-aec-footer-motion/);
+  assert.doesNotMatch(css, /aec-public-footer\[data-aec-footer-motion/);
   assert.doesNotMatch(css, /aec-public-footer-sweep/);
   assert.match(homepageCss, /\.light-sweep-beam/);
   assert.match(homepageCss, /\.badge-sweep-beam/);
