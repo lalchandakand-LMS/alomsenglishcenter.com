@@ -20,7 +20,7 @@ export function cleanCampaign(body: Record<string, unknown>) {
   const htmlBody = typeof body.htmlBody === 'string' ? body.htmlBody : '';
   const scheduledAt = typeof body.scheduledAt === 'string' ? body.scheduledAt.trim() : '';
   const validSchedule = !scheduledAt ||
-    (/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$/.test(scheduledAt) &&
+    (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(scheduledAt) &&
       Number.isFinite(Date.parse(scheduledAt)));
   const smsLengthValid = channel === 'email' || messageBody.length <= 1600;
   if (title.length < 3 || title.length > 160 ||
