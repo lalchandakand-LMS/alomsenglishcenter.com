@@ -55,13 +55,15 @@ test('homepage hero titles stay inside their glass card and badge sweep is clipp
   assert.match(homepageCss, /\.aec-admission-card-badge--no-sweep \.badge-sweep-beam/);
 });
 
-test('public footer sweep follows the motion setting and is disabled for reduced-motion users', async () => {
-  const [footer, css] = await Promise.all([
+test('public homepage footer remains static while card-level sweeps stay independently available', async () => {
+  const [footer, css, homepageCss] = await Promise.all([
     read('../src/components/PublicFooter.tsx'),
     read('../src/index.css'),
+    read('../src/styles/homepage-interactions.css'),
   ]);
-  assert.match(footer, /data-aec-footer-motion=\{theme\.animationsEnabled !== false && !prefersReducedMotion \? 'true' : 'false'\}/);
-  assert.match(css, /\.aec-public-footer\[data-aec-footer-motion="true"\]::before/);
-  assert.match(css, /@keyframes aec-public-footer-sweep/);
-  assert.match(css, /\.aec-public-footer::before\{ animation: none !important; opacity: 0 !important; \}/);
+  assert.doesNotMatch(footer, /data-aec-footer-motion/);
+  assert.doesNotMatch(css, /aec-public-footer\[data-aec-footer-motion/);
+  assert.doesNotMatch(css, /aec-public-footer-sweep/);
+  assert.match(homepageCss, /\.light-sweep-beam/);
+  assert.match(homepageCss, /\.badge-sweep-beam/);
 });

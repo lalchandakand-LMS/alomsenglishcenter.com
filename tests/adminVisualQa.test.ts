@@ -20,3 +20,10 @@ test('Admin portal footer declares an explicit theme and owns its visual stackin
   assert.match(css, /\.aec-portal-footer\s*\{[^}]*background-attachment:\s*scroll\s*!important/s);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.aec-portal-footer::after/);
 });
+
+test('public homepage footer has no light-sweep animation', () => {
+  const publicFooter = readFileSync(new URL('../src/components/PublicFooter.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(publicFooter, /data-aec-footer-motion/);
+  assert.doesNotMatch(css, /aec-public-footer\[data-aec-footer-motion/);
+  assert.doesNotMatch(css, /aec-public-footer-sweep/);
+});
