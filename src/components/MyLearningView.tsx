@@ -10,6 +10,7 @@ import {
   CreditCard,
   Download,
   LayoutDashboard,
+  Mail,
   Radio,
   Printer,
   Save,
@@ -74,6 +75,7 @@ type StudentTab =
   | 'support'
   | 'certificates'
   | 'notifications'
+  | 'communications'
   | 'profile';
 
 function StudentTabContent({
@@ -119,6 +121,27 @@ function StudentTabContent({
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [communicationConsent, setCommunicationConsent] = useState<{ sms: boolean; email: boolean }>({ sms: false, email: false });
+  const [consentLoading, setConsentLoading] = useState(true);
+  const [consentSaving, setConsentSaving] = useState(false);
+  const [consentError, setConsentError] = useState<string | null>(null);
+  const [consentNotice, setConsentNotice] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    apiClient.getStudentCommunicationConsents()
+      .then((result) => {
+        if (active) setCommunicationConsent({
+          sms: result.consents.sms.status === 'granted',
+          email: result.consents.email.status === 'granted',
+        });
+      })
+      .catch((error) => {
+        if (active) setConsentError(error instanceof Error ? error.message : 'Unable to load communication preferences.');
+      })
+      .finally(() => { if (active) setConsentLoading(false); });
+    return () => { active = false; };
+  }, [user.uid]);
+
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
@@ -173,6 +196,28 @@ function StudentTabContent({
       )
       .slice(0, 3);
   }, [courses, enrollments]);
+
+  const handleSaveCommunicationConsent = async () => {
+    setConsentSaving(true);
+    setConsentError(null);
+    setConsentNotice(null);
+    try {
+      await Promise.all((['sms', 'email'] as const).map((channel) =>
+        apiClient.updateStudentCommunicationConsent({
+          channel,
+          consentStatus: communicationConsent[channel] ? 'granted' : 'revoked',
+          confirmed: true,
+        })
+      ));
+      setConsentNotice(lang === 'bn'
+        ? 'আপনার যোগাযোগের পছন্দ সংরক্ষণ করা হয়েছে।'
+        : 'Your communication preferences have been saved.');
+    } catch (error) {
+      setConsentError(error instanceof Error ? error.message : 'Unable to save communication preferences.');
+    } finally {
+      setConsentSaving(false);
+    }
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -650,6 +695,53 @@ function StudentTabContent({
     );
   }
 
+  if (tab === 'communications') {
+    return (
+      <section className={`rounded-2xl p-6 max-w-2xl space-y-5 ${panelCls}`}>
+        <div>
+          <h2 className="text-base font-extrabold">{lang === 'bn' ? 'যোগাযোগের অনুমতি' : 'Communication Preferences'}</h2>
+          <p className={`mt-2 text-xs ${mutedText}`}>
+            {lang === 'bn'
+              ? 'প্রচারমূলক SMS ও Email পেতে আলাদাভাবে অনুমতি দিন। যেকোনো সময় অনুমতি প্রত্যাহার করতে পারবেন।'
+              : 'Choose separately whether Alom’s English Center may send you promotional SMS and email. You can withdraw either permission at any time.'}
+          </p>
+        </div>
+        {consentLoading ? <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'পছন্দ লোড হচ্ছে…' : 'Loading preferences…'}</p> : (
+          <div className="space-y-3">
+            {(['sms', 'email'] as const).map((channel) => (
+              <label key={channel} className={`flex items-start gap-3 rounded-xl border p-4 cursor-pointer ${subPanelCls}`}>
+                <input
+                  type="checkbox"
+                  checked={communicationConsent[channel]}
+                  onChange={(event) => setCommunicationConsent((current) => ({ ...current, [channel]: event.target.checked }))}
+                  className="mt-0.5 h-4 w-4 accent-emerald-500"
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold">{channel === 'sms' ? 'Promotional SMS' : 'Promotional Email'}</span>
+                  <span className={`mt-1 block text-xs ${mutedText}`}>
+                    {channel === 'sms'
+                      ? (lang === 'bn' ? 'কোর্স, ভর্তি ও অফারের SMS' : 'Course, admission and offer updates by SMS.')
+                      : (lang === 'bn' ? 'কোর্স, ভর্তি ও অফারের Email' : 'Course, admission and offer updates by email.')}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        )}
+        <p className={`text-[11px] ${mutedText}`}>
+          {lang === 'bn'
+            ? 'চেকবক্স নির্বাচন করে সংরক্ষণ চাপলে আপনার পছন্দ কার্যকর হবে। অনুমতি না দেওয়া থাকলে প্রচারমূলক বার্তা পাঠানো যাবে না।'
+            : 'Your choices take effect only after you save. Promotional messages must not be sent where permission has not been granted.'}
+        </p>
+        {consentError && <p role="alert" className="text-xs font-semibold text-rose-400">{consentError}</p>}
+        {consentNotice && <p role="status" className="text-xs font-semibold text-emerald-400">{consentNotice}</p>}
+        <button type="button" onClick={handleSaveCommunicationConsent} disabled={consentLoading || consentSaving} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white disabled:opacity-50">
+          {consentSaving ? (lang === 'bn' ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : (lang === 'bn' ? 'পছন্দ সংরক্ষণ করুন' : 'Save Preferences')}
+        </button>
+      </section>
+    );
+  }
+
   if (tab === 'notifications') {
     return (
       <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
@@ -815,6 +907,7 @@ export function MyLearningView(props: MyLearningViewProps) {
         { id: 'support', label: props.lang === 'bn' ? 'সাপোর্ট টিকিট' : 'Support Tickets', icon: <Bell className="w-4 h-4" /> },
         { id: 'certificates', label: props.lang === 'bn' ? 'সার্টিফিকেট' : 'Certificates', icon: <Award className="w-4 h-4" />, badge: props.certificates.length },
         { id: 'notifications', label: props.lang === 'bn' ? 'নোটিফিকেশন' : 'Notifications', icon: <Bell className="w-4 h-4" /> },
+        { id: 'communications', label: props.lang === 'bn' ? 'যোগাযোগের অনুমতি' : 'Communication Preferences', icon: <Mail className="w-4 h-4" /> },
         { id: 'profile', label: props.lang === 'bn' ? 'প্রোফাইল' : 'Profile', icon: <User className="w-4 h-4" /> },
       ],
     },

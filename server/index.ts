@@ -12,6 +12,7 @@ import { studentFeeLedgerRouter } from './routes/studentFeeLedger.js';
 import { authRouter } from './routes/auth.js';
 import { catalogRouter, getSiteSettings } from './routes/catalog.js';
 import { communicationsAdminRouter } from './routes/communications.js';
+import { communicationsStudentRouter } from './routes/communicationsStudent.js';
 import { examsRouter } from './routes/exams.js';
 import { employeeAdminRouter, employeePortalRouter } from './routes/employees.js';
 import { installerRouter } from './routes/installer.js';
@@ -285,6 +286,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
   app.use('/api/admin/fee-ledger', studentFeeLedgerRouter);
   app.use('/api/admin/marketing', marketingAdminRouter);
   app.use('/api/admin/communications', communicationsAdminRouter);
+  app.use('/api/student/communications', communicationsStudentRouter);
   app.use('/api', marketingEmployeeRouter);
   app.use('/api/admin/employees', employeeAdminRouter);
   app.use('/api', employeePortalRouter);
