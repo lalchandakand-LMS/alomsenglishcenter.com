@@ -164,3 +164,59 @@ test('customer support AI remains unavailable without a configured provider', as
     await db.close();
   }
 });
+
+
+test('customer support AI rejects unlabelled or foreign-currency fee claims', async () => {
+  const db = await createKnowledgeDb();
+  try {
+    for (const reply of ['The course fee is 5,000.', 'The course fee is $45.']) {
+      const result = await generateCustomerSupportReply(
+        'What is the course fee?',
+        'en',
+        db,
+        {
+          provider,
+          transport: async () => ({
+            choices: [{
+              message: {
+                content: JSON.stringify({ reply, needsHuman: false, confidence: 0.99 }),
+              },
+            }],
+          }),
+        },
+      );
+      assert.equal(result.status, 'handoff', reply);
+      assert.match(result.reply || '', /team/i);
+    }
+  } finally {
+    await db.close();
+  }
+});
+
+test('customer support AI accepts an exact published fee when the currency marker is omitted', async () => {
+  const db = await createKnowledgeDb();
+  try {
+    const result = await generateCustomerSupportReply(
+      'What is the course fee?',
+      'en',
+      db,
+      {
+        provider,
+        transport: async () => ({
+          choices: [{
+            message: {
+              content: JSON.stringify({
+                reply: 'The Beginner English course fee is 4,500.',
+                needsHuman: false,
+                confidence: 0.99,
+              }),
+            },
+          }],
+        }),
+      },
+    );
+    assert.equal(result.status, 'replied');
+  } finally {
+    await db.close();
+  }
+});
