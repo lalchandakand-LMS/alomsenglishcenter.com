@@ -11,7 +11,7 @@ communicationsAdminRouter.use(requireRole('admin'), requireAdminPin);
 type Channel = 'sms' | 'email' | 'both';
 type Audience = 'all_students' | 'course' | 'batch' | 'branch' | 'selected';
 
-function cleanCampaign(body: Record<string, unknown>) {
+export function cleanCampaign(body: Record<string, unknown>) {
   const title = typeof body.title === 'string' ? body.title.trim() : '';
   const channel = body.channel as Channel;
   const audienceType = body.audienceType as Audience;
@@ -20,13 +20,16 @@ function cleanCampaign(body: Record<string, unknown>) {
   const messageBody = typeof body.messageBody === 'string' ? body.messageBody.trim() : '';
   const htmlBody = typeof body.htmlBody === 'string' ? body.htmlBody : '';
   const scheduledAt = typeof body.scheduledAt === 'string' ? body.scheduledAt.trim() : '';
+  const validSchedule = !scheduledAt ||
+    (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(scheduledAt) &&
+      Number.isFinite(Date.parse(scheduledAt)));
+  const smsLengthValid = channel === 'email' || messageBody.length <= 1600;
   if (title.length < 3 || title.length > 160 ||
       !['sms', 'email', 'both'].includes(channel) ||
       !['all_students', 'course', 'batch', 'branch', 'selected'].includes(audienceType) ||
       audienceFilter.length > 191 || subject.length > 191 ||
       messageBody.length < 1 || messageBody.length > 10000 || htmlBody.length > 50000 ||
-      (channel !== 'sms' && subject.length < 1) ||
-      (scheduledAt && Number.isNaN(Date.parse(scheduledAt)))) return null;
+      !smsLengthValid || (channel !== 'sms' && subject.length < 1) || !validSchedule) return null;
   if (audienceType !== 'all_students' && !audienceFilter) return null;
   return { title, channel, audienceType, audienceFilter, subject, messageBody, htmlBody, scheduledAt };
 }

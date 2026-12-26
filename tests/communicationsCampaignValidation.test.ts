@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { cleanCampaign } from '../server/routes/communications.js';
+
+const valid = {
+  title: 'Winter admission',
+  channel: 'sms',
+  audienceType: 'all_students',
+  audienceFilter: '',
+  subject: '',
+  messageBody: 'Admission is open.',
+  htmlBody: '',
+  scheduledAt: '',
+};
+
+test('communication campaign accepts a valid SMS draft', () => {
+  assert.equal(cleanCampaign(valid)?.channel, 'sms');
+});
+
+test('SMS and combined campaigns reject messages longer than 1600 characters', () => {
+  assert.equal(cleanCampaign({ ...valid, messageBody: 'x'.repeat(1601) }), null);
+  assert.equal(cleanCampaign({ ...valid, channel: 'both', subject: 'Update', messageBody: 'x'.repeat(1601) }), null);
+});
+
+test('email campaigns retain the longer email body allowance', () => {
+  const campaign = cleanCampaign({
+    ...valid,
+    channel: 'email',
+    subject: 'Course update',
+    messageBody: 'x'.repeat(1601),
+  });
+  assert.equal(campaign?.messageBody.length, 1601);
+});
+
+test('scheduled campaigns require an unambiguous ISO timestamp with timezone', () => {
+  assert.equal(cleanCampaign({ ...valid, scheduledAt: 'tomorrow morning' }), null);
+  assert.equal(cleanCampaign({ ...valid, scheduledAt: '2026-12-26T10:30:00' }), null);
+  assert.equal(cleanCampaign({ ...valid, scheduledAt: '2026-12-26T10:30:00+06:00' })?.scheduledAt, '2026-12-26T10:30:00+06:00');
+});
