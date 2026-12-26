@@ -25,17 +25,22 @@ export function AdminRefundLedgerTab({ lang }: { lang: AppLanguage }) {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
 
   const load = useCallback(async () => {
     setBusy(true);
     setError('');
     try {
       const [refundResult, paymentResult] = await Promise.all([
-        apiClient.getAdminRefunds({ page: 1, limit: 100, status }),
+        apiClient.getAdminRefunds({ page, limit: 25, status, search }),
         apiClient.getAdminPayments({ page: 1, limit: 100, status: 'verified' }),
       ]);
       setRows(refundResult.refunds);
       setTotal(refundResult.total);
+      setTotalPages(Math.max(1, refundResult.totalPages));
       setPayments(paymentResult.payments.filter((item) => item.status === 'verified') as VerifiedPayment[]);
       setPaymentId((current) => current || paymentResult.payments.find((item) => item.status === 'verified')?.id || '');
     } catch (err) {
@@ -43,7 +48,7 @@ export function AdminRefundLedgerTab({ lang }: { lang: AppLanguage }) {
     } finally {
       setBusy(false);
     }
-  }, [status]);
+  }, [page, search, status]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -95,8 +100,8 @@ export function AdminRefundLedgerTab({ lang }: { lang: AppLanguage }) {
       </div>
       <div className="mt-4 grid gap-2 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-700 bg-slate-900/80 p-3"><p className="text-[10px] uppercase tracking-wide text-slate-400">{bn ? 'মোট রেকর্ড' : 'Total records'}</p><strong className="mt-1 block text-xl text-white">{total}</strong></div>
-        <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3"><p className="text-[10px] uppercase tracking-wide text-amber-300">{bn ? 'অনুরোধ অপেক্ষমাণ' : 'Awaiting review'}</p><strong className="mt-1 block text-xl text-white">{rows.filter((row) => row.status === 'requested').length}</strong></div>
-        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3"><p className="text-[10px] uppercase tracking-wide text-emerald-300">{bn ? 'পরিশোধিত' : 'Marked paid'}</p><strong className="mt-1 block text-xl text-white">{rows.filter((row) => row.status === 'paid').length}</strong></div>
+        <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3"><p className="text-[10px] uppercase tracking-wide text-amber-300">{bn ? 'এই পাতায় অপেক্ষমাণ' : 'Awaiting review · page'}</p><strong className="mt-1 block text-xl text-white">{rows.filter((row) => row.status === 'requested').length}</strong></div>
+        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3"><p className="text-[10px] uppercase tracking-wide text-emerald-300">{bn ? 'এই পাতায় পরিশোধিত' : 'Marked paid · page'}</p><strong className="mt-1 block text-xl text-white">{rows.filter((row) => row.status === 'paid').length}</strong></div>
       </div>
     </section>
 
@@ -118,9 +123,13 @@ export function AdminRefundLedgerTab({ lang }: { lang: AppLanguage }) {
     <section className="overflow-hidden rounded-2xl border border-slate-700/70 bg-slate-900/65">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 p-4">
         <div><h3 className="text-sm font-black text-white">{bn ? 'রিফান্ড লেজার' : 'Refund ledger'}</h3><p className="mt-1 text-[11px] text-slate-400">{bn ? 'প্রতিটি পরিবর্তন Activity Log-এ সংরক্ষিত হয়।' : 'Every status change is recorded in Activity Logs.'}</p></div>
-        <select aria-label="Refund status filter" value={status} onChange={(event) => setStatus(event.target.value as typeof status)} className="h-9 rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white">
+        <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); setPage(1); setSearch(searchInput.trim()); }}>
+          <input aria-label="Search refunds" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder={bn ? 'লেনদেন / শিক্ষার্থী / কারণ খুঁজুন' : 'Search transaction, student or reason'} className="h-9 w-56 rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white" />
+          <button type="submit" className="h-9 rounded-lg border border-orange-400/40 px-3 text-xs font-bold text-orange-200">{bn ? 'খুঁজুন' : 'Search'}</button>
+          <select aria-label="Refund status filter" value={status} onChange={(event) => { setPage(1); setStatus(event.target.value as typeof status); }} className="h-9 rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white">
           <option value="all">{bn ? 'সব অবস্থা' : 'All statuses'}</option><option value="requested">{bn ? 'অনুরোধ' : 'Requested'}</option><option value="approved">{bn ? 'অনুমোদিত' : 'Approved'}</option><option value="rejected">{bn ? 'বাতিল' : 'Rejected'}</option><option value="paid">{bn ? 'পরিশোধিত' : 'Paid'}</option>
         </select>
+        </form>
       </div>
       {error && <p role="alert" className="m-4 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">{error}</p>}
       {message && <p role="status" className="m-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">{message}</p>}
@@ -145,6 +154,13 @@ export function AdminRefundLedgerTab({ lang }: { lang: AppLanguage }) {
         </table>
       </div>
     </section>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700/70 bg-slate-900/60 p-3 text-xs text-slate-300">
+      <span>{bn ? `মোট ${total}টি রেকর্ড · পৃষ্ঠা ${page}/${totalPages}` : `${total} records · Page ${page} of ${totalPages}`}</span>
+      <div className="flex gap-2">
+        <button type="button" disabled={busy || page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="rounded-lg border border-slate-600 px-3 py-2 font-bold disabled:opacity-40">{bn ? 'আগের পৃষ্ঠা' : 'Previous'}</button>
+        <button type="button" disabled={busy || page >= totalPages} onClick={() => setPage((value) => Math.min(totalPages, value + 1))} className="rounded-lg border border-slate-600 px-3 py-2 font-bold disabled:opacity-40">{bn ? 'পরের পৃষ্ঠা' : 'Next'}</button>
+      </div>
+    </div>
     <p className="text-[10px] leading-5 text-slate-500">{bn ? 'গুরুত্বপূর্ণ: “পরিশোধিত” মানে Admin পেআউট সম্পন্ন হওয়ার বিষয়টি নিশ্চিত করেছেন। এই মডিউল নিজে থেকে bKash/Nagad বা অন্য গেটওয়েতে টাকা পাঠায় না।' : 'Important: “Paid” records an Admin-confirmed payout. This module does not send money through bKash, Nagad or any other gateway.'}</p>
   </div>;
 }
