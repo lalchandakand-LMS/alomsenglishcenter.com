@@ -132,7 +132,7 @@ function hasOnlyPublishedCoursePrices(reply: string, prices: number[]): boolean 
   const normalized = reply.replace(/[০-৯]/g, (digit) => String('০১২৩৪৫৬৭৮৯'.indexOf(digit)));
 
   // Do not accept amounts expressed in another currency as if they were BDT.
-  if (/(?:[$€£¥₹]|\\b(?:USD|EUR|GBP|INR|PKR)\\b)/i.test(normalized)) return false;
+  if (/(?:[$€£¥₹]|\b(?:USD|EUR|GBP|INR|PKR)\b)/i.test(normalized)) return false;
 
   // A model may omit the currency marker ("the fee is 5000"). Treat numbers
   // immediately associated with a fee/price claim as monetary amounts too.
