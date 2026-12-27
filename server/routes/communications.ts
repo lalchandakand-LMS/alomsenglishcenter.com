@@ -130,6 +130,42 @@ communicationsAdminRouter.get('/consents', async (req, res) => {
   }
 });
 
+
+communicationsAdminRouter.get('/consents/audit', async (req, res) => {
+  const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 120) : '';
+  const channel = req.query.channel === 'sms' || req.query.channel === 'email' ? req.query.channel : '';
+  const limitValue = Number(req.query.limit || 50);
+  const offsetValue = Number(req.query.offset || 0);
+  const limit = Number.isFinite(limitValue) ? Math.min(100, Math.max(1, Math.floor(limitValue))) : 50;
+  const offset = Number.isFinite(offsetValue) ? Math.min(10000, Math.max(0, Math.floor(offsetValue))) : 0;
+  const conditions: string[] = [];
+  const params: Array<string | number | null> = [];
+  if (search) {
+    const pattern = '%' + search.toLowerCase() + '%';
+    conditions.push("(LOWER(COALESCE(u.display_name, '')) LIKE ? OR LOWER(COALESCE(u.email, '')) LIKE ? OR LOWER(a.user_uid) LIKE ? OR LOWER(a.actor_email) LIKE ?)");
+    params.push(pattern, pattern, pattern, pattern);
+  }
+  if (channel) { conditions.push('a.channel = ?'); params.push(channel); }
+  const where = conditions.length ? ' WHERE ' + conditions.join(' AND ') : '';
+  try {
+    const db = getDb();
+    const totalRow = await db.get<{ total: number }>(
+      'SELECT COUNT(*) AS total FROM communication_consent_audit a LEFT JOIN users u ON u.uid = a.user_uid' + where,
+      params
+    );
+    const entries = await db.all(
+      'SELECT a.id, a.user_uid AS userUid, u.display_name AS studentName, u.email AS studentEmail, a.channel, a.previous_status AS previousStatus, a.consent_status AS consentStatus, a.consent_source AS consentSource, a.evidence_note AS evidenceNote, a.actor_email AS actorEmail, a.actor_role AS actorRole, a.changed_at AS changedAt ' +
+      'FROM communication_consent_audit a LEFT JOIN users u ON u.uid = a.user_uid' + where +
+      ' ORDER BY a.changed_at DESC, a.id DESC LIMIT ? OFFSET ?',
+      [...params, limit, offset]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ entries, total: Number(totalRow?.total) || 0, limit, offset });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Consent audit history could not be loaded.' });
+  }
+});
+
 communicationsAdminRouter.put('/consents', async (req: AuthenticatedRequest, res) => {
   const body = (req.body || {}) as Record<string, unknown>;
   const identifier = typeof body.userIdentifier === 'string' ? body.userIdentifier.trim() : '';
@@ -157,21 +193,31 @@ communicationsAdminRouter.put('/consents', async (req: AuthenticatedRequest, res
     const now = new Date().toISOString();
     const id = 'consent-' + crypto.randomUUID();
     const updatedBy = req.user?.email || 'admin';
-    if (db.client === 'mysql') {
-      await db.run(
-        'INSERT INTO communication_consents (id, user_uid, channel, consent_status, consent_source, evidence_note, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE consent_status = VALUES(consent_status), consent_source = VALUES(consent_source), evidence_note = VALUES(evidence_note), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)',
-        [id, student.uid, channel, consentStatus, 'admin_recorded', evidenceNote, updatedBy, now]
-      );
-    } else {
-      await db.run(
-        'INSERT INTO communication_consents (id, user_uid, channel, consent_status, consent_source, evidence_note, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_uid, channel) DO UPDATE SET consent_status = excluded.consent_status, consent_source = excluded.consent_source, evidence_note = excluded.evidence_note, updated_by = excluded.updated_by, updated_at = excluded.updated_at',
-        [id, student.uid, channel, consentStatus, 'admin_recorded', evidenceNote, updatedBy, now]
-      );
-    }
-    await db.run(
-      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [crypto.randomUUID(), updatedBy, req.user?.role || 'admin', 'communication_consent_updated', 'Updated ' + channel + ' consent for student ' + student.uid + ': ' + consentStatus, now]
+    const previous = await db.get<{ consentStatus: string }>(
+      'SELECT consent_status AS consentStatus FROM communication_consents WHERE user_uid = ? AND channel = ?',
+      [student.uid, channel]
     );
+    await db.transaction(async (tx) => {
+      if (tx.client === 'mysql') {
+        await tx.run(
+          'INSERT INTO communication_consents (id, user_uid, channel, consent_status, consent_source, evidence_note, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE consent_status = VALUES(consent_status), consent_source = VALUES(consent_source), evidence_note = VALUES(evidence_note), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)',
+          [id, student.uid, channel, consentStatus, 'admin_recorded', evidenceNote, updatedBy, now]
+        );
+      } else {
+        await tx.run(
+          'INSERT INTO communication_consents (id, user_uid, channel, consent_status, consent_source, evidence_note, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_uid, channel) DO UPDATE SET consent_status = excluded.consent_status, consent_source = excluded.consent_source, evidence_note = excluded.evidence_note, updated_by = excluded.updated_by, updated_at = excluded.updated_at',
+          [id, student.uid, channel, consentStatus, 'admin_recorded', evidenceNote, updatedBy, now]
+        );
+      }
+      await tx.run(
+        'INSERT INTO communication_consent_audit (id, user_uid, channel, previous_status, consent_status, consent_source, evidence_note, actor_email, actor_role, changed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [crypto.randomUUID(), student.uid, channel, previous?.consentStatus || null, consentStatus, 'admin_recorded', evidenceNote, updatedBy, req.user?.role || 'admin', now]
+      );
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [crypto.randomUUID(), updatedBy, req.user?.role || 'admin', 'communication_consent_updated', 'Updated ' + channel + ' consent for student ' + student.uid + ': ' + consentStatus, now]
+      );
+    });
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       consent: { userUid: student.uid, studentName: student.display_name, channel, consentStatus, evidenceNote, updatedAt: now },
