@@ -122,6 +122,7 @@ function StudentTabContent({
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [communicationConsent, setCommunicationConsent] = useState<{ sms: boolean; email: boolean }>({ sms: false, email: false });
+  const [initialCommunicationConsent, setInitialCommunicationConsent] = useState<{ sms: boolean; email: boolean }>({ sms: false, email: false });
   const [consentLoading, setConsentLoading] = useState(true);
   const [consentSaving, setConsentSaving] = useState(false);
   const [consentError, setConsentError] = useState<string | null>(null);
@@ -130,10 +131,14 @@ function StudentTabContent({
     let active = true;
     apiClient.getStudentCommunicationConsents()
       .then((result) => {
-        if (active) setCommunicationConsent({
-          sms: result.consents.sms.status === 'granted',
-          email: result.consents.email.status === 'granted',
-        });
+        if (active) {
+          const loadedConsent = {
+            sms: result.consents.sms.status === 'granted',
+            email: result.consents.email.status === 'granted',
+          };
+          setCommunicationConsent(loadedConsent);
+          setInitialCommunicationConsent(loadedConsent);
+        }
       })
       .catch((error) => {
         if (active) setConsentError(error instanceof Error ? error.message : 'Unable to load communication preferences.');
@@ -201,18 +206,31 @@ function StudentTabContent({
     setConsentSaving(true);
     setConsentError(null);
     setConsentNotice(null);
+    let savedConsent = { ...initialCommunicationConsent };
+    const changedChannels = (['sms', 'email'] as const).filter(
+      (channel) => communicationConsent[channel] !== initialCommunicationConsent[channel]
+    );
     try {
-      await Promise.all((['sms', 'email'] as const).map((channel) =>
-        apiClient.updateStudentCommunicationConsent({
+      if (changedChannels.length === 0) {
+        setConsentNotice(lang === 'bn'
+          ? 'কোনো পরিবর্তন নেই। আপনার আগের অনুমতিগুলো অপরিবর্তিত আছে।'
+          : 'No changes to save. Your existing permissions remain unchanged.');
+        return;
+      }
+      for (const channel of changedChannels) {
+        await apiClient.updateStudentCommunicationConsent({
           channel,
           consentStatus: communicationConsent[channel] ? 'granted' : 'revoked',
           confirmed: true,
-        })
-      ));
+        });
+        savedConsent = { ...savedConsent, [channel]: communicationConsent[channel] };
+        setInitialCommunicationConsent(savedConsent);
+      }
       setConsentNotice(lang === 'bn'
-        ? 'আপনার যোগাযোগের পছন্দ সংরক্ষণ করা হয়েছে।'
-        : 'Your communication preferences have been saved.');
+        ? 'আপনার পরিবর্তিত যোগাযোগের পছন্দ সংরক্ষণ করা হয়েছে।'
+        : 'Your changed communication preferences have been saved.');
     } catch (error) {
+      setInitialCommunicationConsent(savedConsent);
       setConsentError(error instanceof Error ? error.message : 'Unable to save communication preferences.');
     } finally {
       setConsentSaving(false);
