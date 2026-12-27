@@ -45,6 +45,8 @@ test('schema migrations are recorded once and do not replay legacy data updates'
     assert.equal(refundLedgerTable?.name, 'payment_refunds');
     const websiteChatConversations = await db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'website_chat_conversations'");
     const websiteChatMessages = await db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'website_chat_messages'");
+    const consentAuditTable = await db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'communication_consent_audit'");
+    assert.equal(consentAuditTable?.name, 'communication_consent_audit');
     assert.equal(websiteChatConversations?.name, 'website_chat_conversations');
     assert.equal(websiteChatMessages?.name, 'website_chat_messages');
     const first = await db.all<{ migration_id: string }>(
@@ -95,6 +97,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '040_manual_fee_reference_claims.sql',
         '041_website_live_chat.sql',
         '042_website_chat_ai_responder.sql',
+        '043_communication_consent_audit.sql',
       ]
     );
 
