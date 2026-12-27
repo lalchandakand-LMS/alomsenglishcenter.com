@@ -37,21 +37,31 @@ communicationsStudentRouter.put('/consents', requireRole('student'), async (req:
     const id = 'consent-' + crypto.randomUUID();
     const uid = req.user!.uid;
     const actor = req.user!.email || uid;
-    if (db.client === 'mysql') {
-      await db.run(
-        'INSERT INTO communication_consents (id, user_uid, channel, consent_status, consent_source, evidence_note, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE consent_status = VALUES(consent_status), consent_source = VALUES(consent_source), evidence_note = VALUES(evidence_note), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)',
-        [id, uid, update.channel, update.consentStatus, update.consentSource, update.evidenceNote, actor, now],
-      );
-    } else {
-      await db.run(
-        'INSERT INTO communication_consents (id, user_uid, channel, consent_status, consent_source, evidence_note, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_uid, channel) DO UPDATE SET consent_status = excluded.consent_status, consent_source = excluded.consent_source, evidence_note = excluded.evidence_note, updated_by = excluded.updated_by, updated_at = excluded.updated_at',
-        [id, uid, update.channel, update.consentStatus, update.consentSource, update.evidenceNote, actor, now],
-      );
-    }
-    await db.run(
-      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [crypto.randomUUID(), actor, 'student', 'communication_consent_updated', 'Student updated own ' + update.channel + ' consent: ' + update.consentStatus, now],
+    const previous = await db.get<{ consentStatus: string }>(
+      'SELECT consent_status AS consentStatus FROM communication_consents WHERE user_uid = ? AND channel = ?',
+      [uid, update.channel],
     );
+    await db.transaction(async (tx) => {
+      if (tx.client === 'mysql') {
+        await tx.run(
+          'INSERT INTO communication_consents (id, user_uid, channel, consent_status, consent_source, evidence_note, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE consent_status = VALUES(consent_status), consent_source = VALUES(consent_source), evidence_note = VALUES(evidence_note), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)',
+          [id, uid, update.channel, update.consentStatus, update.consentSource, update.evidenceNote, actor, now],
+        );
+      } else {
+        await tx.run(
+          'INSERT INTO communication_consents (id, user_uid, channel, consent_status, consent_source, evidence_note, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_uid, channel) DO UPDATE SET consent_status = excluded.consent_status, consent_source = excluded.consent_source, evidence_note = excluded.evidence_note, updated_by = excluded.updated_by, updated_at = excluded.updated_at',
+          [id, uid, update.channel, update.consentStatus, update.consentSource, update.evidenceNote, actor, now],
+        );
+      }
+      await tx.run(
+        'INSERT INTO communication_consent_audit (id, user_uid, channel, previous_status, consent_status, consent_source, evidence_note, actor_email, actor_role, changed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [crypto.randomUUID(), uid, update.channel, previous?.consentStatus || null, update.consentStatus, update.consentSource, update.evidenceNote, actor, 'student', now],
+      );
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [crypto.randomUUID(), actor, 'student', 'communication_consent_updated', 'Student updated own ' + update.channel + ' consent: ' + update.consentStatus, now],
+      );
+    });
     res.setHeader('Cache-Control', 'no-store');
     res.json({ consent: { channel: update.channel, consentStatus: update.consentStatus, updatedAt: now } });
   } catch {
