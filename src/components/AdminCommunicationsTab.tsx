@@ -28,6 +28,9 @@ export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 
   const [consentBusy, setConsentBusy] = useState('');
   const [consentNote, setConsentNote] = useState('');
   const [consentError, setConsentError] = useState('');
+  const [consentAudit, setConsentAudit] = useState<Array<{ id: string; userUid: string; studentName: string | null; studentEmail: string | null; channel: 'sms' | 'email'; previousStatus: string | null; consentStatus: string; consentSource: string; evidenceNote: string; actorEmail: string; actorRole: string; changedAt: string }>>([]);
+  const [consentAuditTotal, setConsentAuditTotal] = useState(0);
+  const [consentAuditLoading, setConsentAuditLoading] = useState(false);
   const [form, setForm] = useState({
     title: '', channel: 'both' as Channel, audienceType: 'all_students' as Audience,
     audienceFilter: '', subject: '', messageBody: '', htmlBody: '', scheduledAt: '',
@@ -57,6 +60,16 @@ export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 
       setConsentError(err instanceof Error ? err.message : 'Unable to load student consent records.');
     } finally { setConsentLoading(false); }
   }, []);
+  const reloadConsentAudit = useCallback(async () => {
+    setConsentAuditLoading(true);
+    try {
+      const result = await apiClient.getAdminCommunicationConsentAudit(consentSearch);
+      setConsentAudit(result.entries);
+      setConsentAuditTotal(result.total);
+    } catch (err) {
+      setConsentError(err instanceof Error ? err.message : 'Unable to load consent audit history.');
+    } finally { setConsentAuditLoading(false); }
+  }, [consentSearch]);
   const updateConsent = async (student: ConsentStudent, channel: 'sms' | 'email', consentStatus: 'granted' | 'revoked') => {
     if (consentStatus === 'granted' && !consentNote.trim()) {
       setConsentError(bn
@@ -69,12 +82,13 @@ export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 
     try {
       await apiClient.updateAdminCommunicationConsent({ userIdentifier: student.uid, channel, consentStatus, evidenceNote: consentNote.trim() });
       await reloadConsents(consentSearch, 0, false);
+      await reloadConsentAudit();
       setNotice(bn ? 'সম্মতির তথ্য সংরক্ষণ হয়েছে। কোনো বার্তা পাঠানো হয়নি।' : 'Consent preference saved. No message was sent.');
     } catch (err) {
       setConsentError(err instanceof Error ? err.message : 'Consent preference could not be saved.');
     } finally { setConsentBusy(''); }
   };
-  useEffect(() => { void reload(); void reloadConsents(''); }, [reload, reloadConsents]);
+  useEffect(() => { void reload(); void reloadConsents(''); void reloadConsentAudit(); }, [reload, reloadConsents, reloadConsentAudit]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setSaving(true); setError(''); setNotice('');
@@ -115,6 +129,20 @@ export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 
         {consentError && <p role="alert" className="mt-3 text-xs text-rose-500">{consentError}</p>}
         {consentLoading ? <p className={`py-6 text-center text-xs ${muted}`}>{bn ? 'লোড হচ্ছে…' : 'Loading consent records…'}</p> : consentStudents.length === 0 ? <p className={`py-6 text-center text-xs ${muted}`}>{bn ? 'কোনো সক্রিয় শিক্ষার্থী পাওয়া যায়নি।' : 'No active students found.'}</p> : <div className="mt-4 space-y-2">{consentStudents.map(student => <article key={student.uid} className={`rounded-xl border p-3 ${surface}`}><div className="min-w-0"><p className="truncate text-xs font-black">{student.displayName || student.email || student.uid}</p><p className={`mt-1 break-all text-[10px] ${muted}`}>{student.email} · {student.uid}</p></div><div className="mt-3 grid gap-3 sm:grid-cols-2">{(['sms', 'email'] as const).map(channel => { const status = channel === 'sms' ? student.smsStatus : student.emailStatus; const key = student.uid + ':' + channel; return <div key={channel} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-current/10 p-2"><div><p className="text-[11px] font-bold">{channel.toUpperCase()}</p><p className={`mt-0.5 text-[10px] ${muted}`}>{status === 'granted' ? (bn ? 'সম্মতি আছে' : 'Granted') : status === 'revoked' ? (bn ? 'সম্মতি প্রত্যাহার' : 'Revoked') : (bn ? 'রেকর্ড নেই' : 'Not recorded')}</p></div><div className="flex flex-wrap gap-1"><button type="button" disabled={!!consentBusy} onClick={() => void updateConsent(student, channel, 'granted')} className="rounded-md bg-emerald-600 px-2 py-1.5 text-[10px] font-bold text-white disabled:opacity-40">{consentBusy === key ? '…' : (bn ? 'অনুমতি দিন' : 'Grant')}</button><button type="button" disabled={!!consentBusy} onClick={() => void updateConsent(student, channel, 'revoked')} className="rounded-md bg-rose-600 px-2 py-1.5 text-[10px] font-bold text-white disabled:opacity-40">{consentBusy === key ? '…' : (bn ? 'প্রত্যাহার' : 'Revoke')}</button></div></div>; })}</div></article>)}</div>}
         {consentStudents.length > 0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className={`text-[10px] ${muted}`}>{bn ? `${consentStudents.length} / ${consentTotal} জন শিক্ষার্থী` : `Showing ${consentStudents.length} of ${consentTotal} students`}</p>{consentOffset < consentTotal && <button type="button" disabled={consentLoading} onClick={() => void reloadConsents(consentSearch, consentOffset, true)} className="rounded-lg border border-cyan-400/30 px-4 py-2 text-xs font-bold text-cyan-500 disabled:opacity-40">{consentLoading ? (bn ? 'লোড হচ্ছে…' : 'Loading…') : (bn ? 'আরও দেখুন' : 'Load more')}</button>}</div>}
+      </section>
+
+      <section className={`rounded-2xl border p-4 sm:p-5 ${surface}`}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h3 className="text-sm font-black">{bn ? 'সম্মতি পরিবর্তনের Audit History' : 'Consent change audit history'}</h3><p className={`mt-1 text-xs ${muted}`}>{bn ? 'কে, কখন, কোন শিক্ষার্থীর কোন Channel-এর অনুমতি পরিবর্তন করেছেন—আগের ও নতুন অবস্থা এবং প্রমাণসহ।' : 'Who changed which student channel, when, with previous and new status plus evidence.'}</p></div>
+          <button type="button" onClick={() => void reloadConsentAudit()} className="rounded-lg border border-cyan-400/30 px-3 py-2 text-xs font-bold text-cyan-500">{bn ? 'Refresh History' : 'Refresh history'}</button>
+        </div>
+        {consentAuditLoading ? <p className={`py-5 text-center text-xs ${muted}`}>{bn ? 'লোড হচ্ছে…' : 'Loading audit history…'}</p> : consentAudit.length === 0 ? <p className={`py-5 text-center text-xs ${muted}`}>{bn ? 'এখনো কোনো Audit record নেই।' : 'No audit records yet.'}</p> : <div className="mt-3 space-y-2">{consentAudit.map(entry => <article key={entry.id} className="rounded-xl border border-current/10 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-black">{entry.studentName || entry.studentEmail || entry.userUid} · {entry.channel.toUpperCase()}</p><p className={`text-[10px] ${muted}`}>{new Date(entry.changedAt).toLocaleString()}</p></div>
+          <p className="mt-1 text-xs">{entry.previousStatus || (bn ? 'রেকর্ড নেই' : 'Not recorded')} → <strong>{entry.consentStatus}</strong></p>
+          <p className={`mt-1 break-words text-[10px] ${muted}`}>{bn ? 'পরিবর্তনকারী' : 'Changed by'}: {entry.actorEmail} ({entry.actorRole}) · {entry.consentSource}</p>
+          <p className={`mt-1 break-words text-[10px] ${muted}`}>{bn ? 'প্রমাণ' : 'Evidence'}: {entry.evidenceNote || '—'}</p>
+        </article>)}</div>}
+        <p className={`mt-3 text-[10px] ${muted}`}>{bn ? 'মোট Audit record' : 'Total audit records'}: {consentAuditTotal}</p>
       </section>
 
       <section className={`rounded-2xl border p-4 sm:p-5 ${surface}`}>
