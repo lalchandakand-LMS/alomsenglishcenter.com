@@ -98,6 +98,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '041_website_live_chat.sql',
         '042_website_chat_ai_responder.sql',
         '043_communication_consent_audit.sql',
+        '044_immutable_communication_consent_audit.sql',
       ]
     );
 
@@ -517,6 +518,37 @@ test('Store inventory schema starts uninitialized and records stock movements wi
     assert.equal(movement?.movement_type, 'opening_stock');
     assert.equal(Number(movement?.quantity), 12);
     assert.equal(Number(movement?.stock_after), 12);
+  } finally {
+    await db.close();
+  }
+});
+
+
+test('communication consent audit history rejects updates and deletes', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(db);
+    await db.run(
+      'INSERT INTO communication_consent_audit (id, user_uid, channel, previous_status, consent_status, consent_source, evidence_note, actor_email, actor_role, changed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ['audit-immutable-test', 'student-immutable-test', 'sms', null, 'granted', 'admin_recorded', 'Documented permission', 'admin@example.test', 'admin', '2026-12-27T00:00:00.000Z']
+    );
+
+    await assert.rejects(
+      () => db.run('UPDATE communication_consent_audit SET evidence_note = ? WHERE id = ?', ['rewritten evidence', 'audit-immutable-test']),
+      /immutable/i,
+      'existing consent audit evidence must not be rewritten'
+    );
+    await assert.rejects(
+      () => db.run('DELETE FROM communication_consent_audit WHERE id = ?', ['audit-immutable-test']),
+      /immutable/i,
+      'existing consent audit evidence must not be deleted'
+    );
+
+    const retained = await db.get<{ evidence_note: string }>(
+      'SELECT evidence_note FROM communication_consent_audit WHERE id = ?',
+      ['audit-immutable-test']
+    );
+    assert.equal(retained?.evidence_note, 'Documented permission');
   } finally {
     await db.close();
   }
