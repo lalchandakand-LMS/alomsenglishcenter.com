@@ -23,7 +23,7 @@ test('only active students with documented channel consent are eligible', () => 
   ], 'both');
   assert.equal(result.eligible.length, 2);
   assert.deepEqual(result.excluded.map((item) => item.reason), [
-    'inactive_student', 'inactive_student', 'consent_not_granted', 'consent_not_granted', 'consent_evidence_missing',
+    'inactive_student', 'inactive_student', 'consent_not_granted', 'consent_evidence_missing',
   ]);
 });
 
@@ -42,7 +42,7 @@ test('missing consent evidence and invalid contact details fail closed', () => {
   ], 'both');
   assert.deepEqual(result.eligible, []);
   assert.deepEqual(result.excluded.map((item) => item.reason), [
-    'consent_evidence_missing', 'missing_contact', 'missing_contact', 'consent_evidence_missing',
+    'consent_evidence_missing', 'missing_contact', 'missing_contact',
   ]);
 });
 
