@@ -99,6 +99,7 @@ on:
       - 'src/components/CommunicationsWorkspace.tsx'
       - 'src/components/StudentFeeLedgerPanel.tsx'
       - 'server/routes/communications.ts'
+      - 'server/services/recipientEligibility.ts'
       - 'server/routes/studentFeeLedger.ts'
 permissions:
   actions: read
