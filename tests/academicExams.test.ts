@@ -31,3 +31,18 @@ test('academic exam migration repairs only missing columns for legacy schemas', 
   assert.match(source, /if \(\!\(await hasColumn\(db, 'exams', column\)\)\)/);
   assert.match(source, /ALTER TABLE exams ADD COLUMN/);
 });
+
+test('teacher studio saves reusable questions and imports selected same-course questions into exams', () => {
+  const route = read('server/routes/exams.ts');
+  const api = read('src/lib/apiClient.ts');
+  const ui = read('src/components/TeacherPanelView.tsx');
+  assert.match(route, /examsRouter\.get\('\/question-bank'/);
+  assert.match(route, /examsRouter\.post\('\/question-bank'/);
+  assert.match(route, /questions\/from-bank/);
+  assert.match(route, /Every selected question must belong to this exam course/);
+  assert.match(api, /createQuestionBankItem/);
+  assert.match(api, /addQuestionBankItemsToExam/);
+  assert.match(ui, /Reusable Course Question Bank/);
+  assert.match(ui, /Save to Question Bank/);
+  assert.match(ui, /Add \{selectedBankQuestionIds\.length/);
+});
