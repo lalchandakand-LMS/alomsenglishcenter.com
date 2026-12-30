@@ -817,6 +817,119 @@ examsRouter.post('/assignments/:assignmentId/submit', requireAuth, async (req: A
   }
 });
 
+
+examsRouter.get('/question-bank', requireAuth, requireRole('teacher', 'admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const courseId = String(req.query.courseId || '').trim();
+    if (!courseId) {
+      res.status(400).json({ error: 'courseId is required.' });
+      return;
+    }
+    if (!(await ensureTeacherOwnsCourse(req, res, courseId))) return;
+    const rows = await getDb().all<Record<string, unknown>>(
+      'SELECT id, course_id, topic_name, prompt, options_json, correct_index, explanation, marks, created_at FROM question_bank WHERE course_id = ? ORDER BY topic_name, created_at DESC',
+      [courseId]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ questions: rows.map((row) => ({
+      id: String(row.id),
+      courseId: String(row.course_id),
+      topicName: String(row.topic_name || ''),
+      prompt: String(row.prompt),
+      options: JSON.parse(String(row.options_json || '[]')),
+      correctIndex: Number(row.correct_index),
+      explanation: String(row.explanation || ''),
+      marks: Number(row.marks || 1),
+      createdAt: String(row.created_at),
+    })) });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load question bank.' });
+  }
+});
+
+examsRouter.post('/question-bank', requireRole('teacher', 'admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as {
+      courseId?: string; topicName?: string; prompt?: string; options?: string[];
+      correctIndex?: number; explanation?: string; marks?: number;
+    };
+    const courseId = String(body.courseId || '').trim();
+    const prompt = String(body.prompt || '').trim();
+    const options = Array.isArray(body.options) ? body.options.map((item) => String(item).trim()) : [];
+    const correctIndex = Number(body.correctIndex ?? 0);
+    const marks = Number(body.marks ?? 1);
+    if (!courseId || prompt.length < 3 || options.length < 2 || options.length > 6 ||
+        options.some((item) => !item) || !Number.isInteger(correctIndex) ||
+        correctIndex < 0 || correctIndex >= options.length ||
+        !Number.isInteger(marks) || marks < 1 || marks > 100) {
+      res.status(400).json({ error: 'Provide a course, question, 2–6 options, a valid correct answer, and marks from 1–100.' });
+      return;
+    }
+    const db = getDb();
+    const course = await db.get<{ id: string }>('SELECT id FROM courses WHERE id = ? AND trashed = 0', [courseId]);
+    if (!course) {
+      res.status(404).json({ error: 'Course not found.' });
+      return;
+    }
+    if (!(await ensureTeacherOwnsCourse(req, res, courseId))) return;
+    const id = `qb-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    const now = new Date().toISOString();
+    await db.run(
+      'INSERT INTO question_bank (id, course_id, topic_name, prompt, options_json, correct_index, explanation, marks, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, courseId, String(body.topicName || '').trim().slice(0, 160), prompt, JSON.stringify(options),
+        correctIndex, String(body.explanation || '').trim().slice(0, 5000), marks, req.user!.email, now]
+    );
+    res.status(201).json({ id, courseId, prompt, createdAt: now });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save question to bank.' });
+  }
+});
+
+examsRouter.post('/exams/:examId/questions/from-bank', requireRole('teacher', 'admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const ids = Array.isArray((req.body as { questionIds?: unknown[] }).questionIds)
+      ? [...new Set((req.body as { questionIds: unknown[] }).questionIds.map((id) => String(id).trim()).filter(Boolean))]
+      : [];
+    if (ids.length < 1 || ids.length > 100) {
+      res.status(400).json({ error: 'Select between 1 and 100 question-bank items.' });
+      return;
+    }
+    const db = getDb();
+    const examId = req.params.examId;
+    const exam = await db.get<{ course_id: string }>('SELECT course_id FROM exams WHERE id = ?', [examId]);
+    if (!exam) {
+      res.status(404).json({ error: 'Exam not found.' });
+      return;
+    }
+    if (!(await ensureTeacherOwnsCourse(req, res, exam.course_id))) return;
+    if (!(await ensureExamQuestionsEditable(res, examId))) return;
+    const rows = await db.all<Record<string, unknown>>(
+      `SELECT id, prompt, options_json, correct_index, explanation, marks
+       FROM question_bank WHERE course_id = ? AND id IN (${ids.map(() => '?').join(', ')})`,
+      [exam.course_id, ...ids]
+    );
+    if (rows.length !== ids.length) {
+      res.status(400).json({ error: 'Every selected question must belong to this exam course.' });
+      return;
+    }
+    const count = await db.get<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM exam_questions WHERE exam_id = ?', [examId]);
+    const firstOrder = Number(count?.cnt || 0);
+    await db.transaction(async (tx) => {
+      for (const [index, row] of rows.entries()) {
+        await tx.run(
+          'INSERT INTO exam_questions (id, exam_id, prompt, options_json, correct_index, explanation, marks, order_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [`eq-${Date.now()}-${crypto.randomBytes(3).toString('hex')}-${index}`, examId,
+            String(row.prompt), String(row.options_json), Number(row.correct_index),
+            String(row.explanation || ''), Number(row.marks || 1), firstOrder + index + 1]
+        );
+      }
+    });
+    res.status(201).json({ examId, added: rows.length });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to add selected questions.' });
+  }
+});
+
 examsRouter.post(
   '/assignments',
   requireRole('teacher', 'admin'),
