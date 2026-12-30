@@ -277,6 +277,18 @@ export interface Exam {
   createdAt?: string;
 }
 
+export interface QuestionBankItem {
+  id: string;
+  courseId: string;
+  topicName: string;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation?: string;
+  marks: number;
+  createdAt: string;
+}
+
 export interface ExamAttempt {
   id: string;
   examId: string;
