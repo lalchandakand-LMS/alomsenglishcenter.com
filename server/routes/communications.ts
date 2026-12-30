@@ -15,7 +15,7 @@ export function cleanCampaign(body: Record<string, unknown>) {
   const title = typeof body.title === 'string' ? body.title.trim() : '';
   const channel = body.channel as Channel;
   const audienceType = body.audienceType as Audience;
-  const audienceFilter = typeof body.audienceFilter === 'string' ? body.audienceFilter.trim() : '';
+  let audienceFilter = typeof body.audienceFilter === 'string' ? body.audienceFilter.trim() : '';
   const subject = typeof body.subject === 'string' ? body.subject.trim() : '';
   const messageBody = typeof body.messageBody === 'string' ? body.messageBody.trim() : '';
   const htmlBody = typeof body.htmlBody === 'string' ? body.htmlBody : '';
@@ -24,15 +24,96 @@ export function cleanCampaign(body: Record<string, unknown>) {
     (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(scheduledAt) &&
       Number.isFinite(Date.parse(scheduledAt)));
   const smsLengthValid = channel === 'email' || messageBody.length <= 1600;
+  if (audienceType === 'selected') {
+    const identifiers = [...new Set(audienceFilter.split(',').map((value) => value.trim()).filter(Boolean))];
+    if (!identifiers.length || identifiers.length > 100 || identifiers.some((value) => value.length > 64)) return null;
+    audienceFilter = identifiers.join(',');
+  }
+  const audienceFilterTooLong = audienceFilter.length > (audienceType === 'selected' ? 6500 : 191);
   if (title.length < 3 || title.length > 160 ||
       !['sms', 'email', 'both'].includes(channel) ||
       !['all_students', 'course', 'batch', 'branch', 'selected'].includes(audienceType) ||
-      audienceFilter.length > 191 || subject.length > 191 ||
+      audienceFilterTooLong || subject.length > 191 ||
       messageBody.length < 1 || messageBody.length > 10000 || htmlBody.length > 50000 ||
       !smsLengthValid || (channel !== 'sms' && subject.length < 1) || !validSchedule) return null;
   if (audienceType !== 'all_students' && !audienceFilter) return null;
   return { title, channel, audienceType, audienceFilter, subject, messageBody, htmlBody, scheduledAt };
 }
+
+// Preview resolves the saved audience against live student and consent records.
+// It returns counts only: contact addresses are never exposed by this endpoint.
+communicationsAdminRouter.post('/campaigns/preview', async (req, res) => {
+  const body = (req.body || {}) as Record<string, unknown>;
+  const channel = body.channel;
+  const audienceType = body.audienceType;
+  const audienceFilter = typeof body.audienceFilter === 'string' ? body.audienceFilter.trim() : '';
+  if ((channel !== 'sms' && channel !== 'email' && channel !== 'both') ||
+      !['all_students', 'course', 'batch', 'branch', 'selected'].includes(String(audienceType)) ||
+      (audienceType !== 'all_students' && !audienceFilter) || audienceFilter.length > 6500) {
+    res.status(400).json({ error: 'Choose a valid channel and audience filter before previewing recipients.' });
+    return;
+  }
+
+  try {
+    const db = getDb();
+    const conditions = ["u.role = 'student'", 'u.active = 1'];
+    const params: Array<string> = [];
+    if (audienceType === 'course') {
+      conditions.push('EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = u.id AND e.course_id = ? AND e.status = ?)');
+      params.push(audienceFilter, 'active');
+    } else if (audienceType === 'batch') {
+      conditions.push('EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = u.id AND e.batch_id = ? AND e.status = ?)');
+      params.push(audienceFilter, 'active');
+    } else if (audienceType === 'branch') {
+      conditions.push('u.branch_id = ?');
+      params.push(audienceFilter);
+    } else if (audienceType === 'selected') {
+      const identifiers = [...new Set(audienceFilter.split(',').map((value) => value.trim()).filter(Boolean))];
+      if (!identifiers.length || identifiers.length > 100 || identifiers.some((value) => value.length > 64)) {
+        res.status(400).json({ error: 'Selected contacts must contain 1–100 student UIDs.' });
+        return;
+      }
+      conditions.push('u.uid IN (' + identifiers.map(() => '?').join(', ') + ')');
+      params.push(...identifiers);
+    }
+
+    const candidates = await db.all<RecipientCandidate & {
+      smsStatus: string | null; smsEvidence: string | null;
+      emailStatus: string | null; emailEvidence: string | null;
+    }>(
+      'SELECT u.uid, u.active, u.phone, u.email, ' +
+      'sms.consent_status AS smsStatus, sms.evidence_note AS smsEvidence, ' +
+      'em.consent_status AS emailStatus, em.evidence_note AS emailEvidence ' +
+      'FROM users u ' +
+      "LEFT JOIN communication_consents sms ON sms.user_uid = u.uid AND sms.channel = 'sms' " +
+      "LEFT JOIN communication_consents em ON em.user_uid = u.uid AND em.channel = 'email' " +
+      'WHERE ' + conditions.join(' AND ') + ' ORDER BY u.uid LIMIT 10001',
+      params
+    );
+    const truncated = candidates.length > 10000;
+    const evaluated = buildRecipientEligibility(candidates.slice(0, 10000), channel);
+    const excludedByReason = evaluated.excluded.reduce<Record<string, number>>((totals, item) => {
+      totals[item.reason] = (totals[item.reason] || 0) + 1;
+      return totals;
+    }, {});
+    const eligibleByChannel = evaluated.eligible.reduce<Record<string, number>>((totals, item) => {
+      totals[item.channel] = (totals[item.channel] || 0) + 1;
+      return totals;
+    }, { sms: 0, email: 0 });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      audienceType, channel,
+      candidateCount: Math.min(candidates.length, 10000),
+      eligibleCount: evaluated.counts.eligible,
+      excludedCount: evaluated.counts.excluded,
+      eligibleByChannel, excludedByReason,
+      truncated,
+      sendingEnabled: false,
+    });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Recipient eligibility preview failed.' });
+  }
+});
 
 communicationsAdminRouter.get('/campaigns', async (_req, res) => {
   try {
