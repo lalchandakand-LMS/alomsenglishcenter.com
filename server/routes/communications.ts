@@ -4,6 +4,7 @@ import { getDb } from '../db/adapter.js';
 import { requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
 import { requireAdminPin } from '../middleware/adminPin.js';
 import { hasConsentEvidence } from '../services/communicationConsent.js';
+import { buildRecipientEligibility, type RecipientCandidate } from '../services/recipientEligibility.js';
 
 export const communicationsAdminRouter = Router();
 communicationsAdminRouter.use(requireRole('admin'), requireAdminPin);
