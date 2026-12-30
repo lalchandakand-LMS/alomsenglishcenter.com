@@ -1520,7 +1520,7 @@ function TeacherTabContent({
             </form>
 
             <form onSubmit={handleAddQuestion} className={`rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
-              <h2 className="text-sm font-extrabold">Add Question to Existing Bank</h2>
+              <h2 className="text-sm font-extrabold">Add Question to Existing Exam</h2>
               <select
                 value={addQTargetId || exams[0]?.id || ''}
                 onChange={(e) => setAddQTargetId(e.target.value)}
@@ -1573,7 +1573,7 @@ function TeacherTabContent({
               <span className="text-xs font-bold">{questionBankItems.length} saved</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <select value={bankCourseId} onChange={(e) => { setBankCourseId(e.target.value); setSelectedBankQuestionIds([]); }} className={`h-9 px-3 rounded-lg border ${inputCls}`} aria-label="Question bank course">
+              <select value={bankCourseId} onChange={(e) => { setBankCourseId(e.target.value); setSelectedBankQuestionIds([]); setAddQTargetId(exams.find((exam) => exam.courseId === e.target.value)?.id || ''); }} className={`h-9 px-3 rounded-lg border ${inputCls}`} aria-label="Question bank course">
                 {courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
               </select>
               <select value={addQTargetId || exams[0]?.id || ''} onChange={(e) => setAddQTargetId(e.target.value)} className={`h-9 px-3 rounded-lg border ${inputCls}`} aria-label="Target exam">
