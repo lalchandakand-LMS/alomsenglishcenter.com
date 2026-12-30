@@ -175,6 +175,7 @@ export interface BootstrapResponse {
 
 export const apiClient = {
   getAdminCommunicationCampaigns: () => request<{ campaigns: any[] }>('/api/admin/communications/campaigns'),
+  previewAdminCommunicationRecipients: (payload: { channel: 'sms' | 'email' | 'both'; audienceType: string; audienceFilter: string }) => request<{ candidateCount: number; eligibleCount: number; excludedCount: number; eligibleByChannel: { sms: number; email: number }; excludedByReason: Record<string, number>; truncated: boolean; sendingEnabled: boolean }>('/api/admin/communications/campaigns/preview', { method: 'POST', body: JSON.stringify(payload) }),
   createAdminCommunicationCampaign: (payload: unknown) => request<{ campaign: any; sendingEnabled: boolean }>('/api/admin/communications/campaigns', { method: 'POST', body: JSON.stringify(payload) }),
   getAdminCommunicationConsentSummary: () => request<{ summary: { sms: { granted: number; revoked: number }; email: { granted: number; revoked: number } }; sendingEnabled: boolean }>('/api/admin/communications/consents/summary'),
   getAdminCommunicationConsents: (search = '', offset = 0) => request<{ students: Array<{ uid: string; displayName: string; email: string; smsStatus: string | null; smsNote: string | null; smsUpdatedAt: string | null; emailStatus: string | null; emailNote: string | null; emailUpdatedAt: string | null }>; total: number; limit: number; offset: number; sendingEnabled: boolean }>(`/api/admin/communications/consents?search=${encodeURIComponent(search)}&offset=${offset}`),
