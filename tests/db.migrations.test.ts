@@ -55,6 +55,8 @@ test('schema migrations are recorded once and do not replay legacy data updates'
     assert.ok(academicExamColumnNames.has('module_number'));
     assert.ok(academicExamColumnNames.has('topic_name'));
     assert.ok(academicExamColumnNames.has('source_label'));
+    const questionBank = await db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'question_bank'");
+    assert.equal(questionBank?.name, 'question_bank');
     const first = await db.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
@@ -280,8 +282,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 45);
-    assert.equal(Number(b?.count), 45);
+    assert.equal(Number(a?.count), 46);
+    assert.equal(Number(b?.count), 46);
   } finally {
     await first.close();
     await second.close();
@@ -351,7 +353,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 44);
+    assert.equal(migrations.length, 46);
   } finally {
     await db.close();
   }
