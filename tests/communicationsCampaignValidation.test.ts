@@ -37,3 +37,12 @@ test('scheduled campaigns require an unambiguous ISO timestamp with timezone', (
   assert.equal(cleanCampaign({ ...valid, scheduledAt: '2026-12-26T10:30:00' }), null);
   assert.equal(cleanCampaign({ ...valid, scheduledAt: '2026-12-26T10:30:00+06:00' })?.scheduledAt, '2026-12-26T10:30:00+06:00');
 });
+
+
+test('selected student campaigns accept up to 100 validated UIDs without truncating the saved audience', () => {
+  const uids = Array.from({ length: 100 }, (_, index) => 'student-' + String(index).padStart(2, '0') + '-' + 'x'.repeat(48));
+  const campaign = cleanCampaign({ ...valid, audienceType: 'selected', audienceFilter: uids.join(',') });
+  assert.equal(campaign?.audienceFilter.split(',').length, 100);
+  assert.equal(cleanCampaign({ ...valid, audienceType: 'selected', audienceFilter: Array.from({ length: 101 }, (_, index) => 'student-' + index).join(',') }), null);
+  assert.equal(cleanCampaign({ ...valid, audienceType: 'selected', audienceFilter: 'x'.repeat(65) }), null);
+});
