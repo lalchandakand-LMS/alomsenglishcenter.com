@@ -31,6 +31,7 @@ import type {
   CourseCategory,
   CourseLevel,
   Exam,
+  QuestionBankItem,
   Lesson,
   LiveClass,
   SiteSettings,
@@ -211,6 +212,11 @@ function TeacherTabContent({
     optD: '',
     correctIndex: 0,
   });
+  const [bankCourseId, setBankCourseId] = useState(courses[0]?.id || '');
+  const [questionBankItems, setQuestionBankItems] = useState<QuestionBankItem[]>([]);
+  const [selectedBankQuestionIds, setSelectedBankQuestionIds] = useState<string[]>([]);
+  const [questionBankLoading, setQuestionBankLoading] = useState(false);
+  const [questionBankError, setQuestionBankError] = useState('');
 
   // Assignment & Grading
   const [asgForm, setAsgForm] = useState({
@@ -646,6 +652,70 @@ function TeacherTabContent({
       await onReload();
     } catch (err) {
       setErrMsg(err instanceof Error ? err.message : 'Unable to append question.');
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!bankCourseId) {
+      setQuestionBankItems([]);
+      return;
+    }
+    setQuestionBankLoading(true);
+    setQuestionBankError('');
+    apiClient.getQuestionBank(bankCourseId)
+      .then((items) => {
+        if (!cancelled) {
+          setQuestionBankItems(items);
+          setSelectedBankQuestionIds((current) => current.filter((id) => items.some((item) => item.id === id)));
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setQuestionBankError(err instanceof Error ? err.message : 'Unable to load question bank.');
+      })
+      .finally(() => { if (!cancelled) setQuestionBankLoading(false); });
+    return () => { cancelled = true; };
+  }, [bankCourseId]);
+
+  const handleSaveQuestionToBank = async () => {
+    const options = [addQForm.optA, addQForm.optB, addQForm.optC, addQForm.optD];
+    if (!bankCourseId || addQForm.prompt.trim().length < 3 || options.some((option) => !option.trim())) {
+      setErrMsg('Choose a course and complete the question with all four options.');
+      return;
+    }
+    setErrMsg(null);
+    setNotice(null);
+    try {
+      await apiClient.createQuestionBankItem({
+        courseId: bankCourseId,
+        topicName: examForm.topicName,
+        prompt: addQForm.prompt,
+        options,
+        correctIndex: addQForm.correctIndex,
+        marks: 1,
+      });
+      setNotice('Question saved to the reusable course question bank.');
+      setQuestionBankItems(await apiClient.getQuestionBank(bankCourseId));
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : 'Unable to save question to bank.');
+    }
+  };
+
+  const handleImportBankQuestions = async () => {
+    const target = addQTargetId || exams[0]?.id;
+    if (!target || selectedBankQuestionIds.length === 0) {
+      setErrMsg('Select an exam and at least one question from the bank.');
+      return;
+    }
+    setErrMsg(null);
+    setNotice(null);
+    try {
+      const result = await apiClient.addQuestionBankItemsToExam(target, selectedBankQuestionIds);
+      setNotice(`${result.added} question(s) added to the selected exam.`);
+      setSelectedBankQuestionIds([]);
+      await onReload();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : 'Unable to import bank questions.');
     }
   };
 
@@ -1483,11 +1553,51 @@ function TeacherTabContent({
                 <option value={2}>Correct: Option C</option>
                 <option value={3}>Correct: Option D</option>
               </select>
-              <button type="submit" className="w-full py-2.5 rounded-xl bg-amber-600 text-white font-bold cursor-pointer">
-                Append Question
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="submit" className="py-2.5 rounded-xl bg-amber-600 text-white font-bold cursor-pointer">
+                  Append to Exam
+                </button>
+                <button type="button" onClick={() => void handleSaveQuestionToBank()} className="py-2.5 rounded-xl bg-violet-700 text-white font-bold cursor-pointer">
+                  Save to Question Bank
+                </button>
+              </div>
             </form>
           </div>
+
+          <section className={`rounded-2xl p-5 space-y-4 ${panelCls}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-extrabold">Reusable Course Question Bank</h2>
+                <p className={`text-xs ${mutedText}`}>Save questions once, then reuse them in multiple exams for the same course.</p>
+              </div>
+              <span className="text-xs font-bold">{questionBankItems.length} saved</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select value={bankCourseId} onChange={(e) => { setBankCourseId(e.target.value); setSelectedBankQuestionIds([]); }} className={`h-9 px-3 rounded-lg border ${inputCls}`} aria-label="Question bank course">
+                {courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+              </select>
+              <select value={addQTargetId || exams[0]?.id || ''} onChange={(e) => setAddQTargetId(e.target.value)} className={`h-9 px-3 rounded-lg border ${inputCls}`} aria-label="Target exam">
+                {exams.filter((exam) => exam.courseId === bankCourseId).map((exam) => <option key={exam.id} value={exam.id}>{exam.title}</option>)}
+              </select>
+            </div>
+            {questionBankLoading ? <p className={`text-xs ${mutedText}`}>Loading question bank…</p> : null}
+            {questionBankError ? <p className="text-xs text-rose-400">{questionBankError}</p> : null}
+            {!questionBankLoading && questionBankItems.length === 0 ? <p className={`text-xs ${mutedText}`}>No saved questions for this course yet. Use “Save to Question Bank” on the question form above.</p> : null}
+            <div className="max-h-72 overflow-y-auto space-y-2">
+              {questionBankItems.map((item) => (
+                <label key={item.id} className={`flex items-start gap-3 rounded-xl border p-3 text-xs cursor-pointer ${subPanelCls}`}>
+                  <input type="checkbox" checked={selectedBankQuestionIds.includes(item.id)} onChange={(e) => setSelectedBankQuestionIds((current) => e.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} className="mt-0.5 accent-violet-600" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-bold">{item.prompt}</span>
+                    <span className={`block mt-1 ${mutedText}`}>{item.topicName || 'General'} · {item.options.length} options · {item.marks} mark(s)</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <button type="button" disabled={!selectedBankQuestionIds.length || !exams.some((exam) => exam.id === (addQTargetId || exams[0]?.id) && exam.courseId === bankCourseId)} onClick={() => void handleImportBankQuestions()} className="w-full py-2.5 rounded-xl bg-violet-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer">
+              Add {selectedBankQuestionIds.length || ''} Selected Question(s) to Exam
+            </button>
+          </section>
 
           <div className={`rounded-2xl p-5 space-y-2.5 ${panelCls}`}>
             <h2 className="text-sm font-extrabold">Exams ({filteredExams.length})</h2>
