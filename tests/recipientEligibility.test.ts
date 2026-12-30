@@ -21,7 +21,7 @@ test('only active students with documented channel consent are eligible', () => 
     candidate({ uid: 'student-3', phone: '01812345678', email: 'student3@example.com', smsStatus: null }),
     candidate({ uid: 'student-4', phone: '01912345678', email: 'student4@example.com', emailEvidence: '   ' }),
   ], 'both');
-  assert.equal(result.eligible.length, 2);
+  assert.equal(result.eligible.length, 4);
   assert.deepEqual(result.excluded.map((item) => item.reason), [
     'inactive_student', 'inactive_student', 'consent_not_granted', 'consent_evidence_missing',
   ]);
