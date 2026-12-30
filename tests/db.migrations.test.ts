@@ -109,6 +109,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '044_immutable_communication_consent_audit.sql',
         '045_academic_exam_classification.sql',
         '046_question_bank.sql',
+        '047_communication_audience_filter_capacity.sql',
       ]
     );
 
