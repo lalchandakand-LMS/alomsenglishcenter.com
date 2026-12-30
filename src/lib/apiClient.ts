@@ -417,6 +417,10 @@ export const apiClient = {
     title: string;
     titleBn?: string;
     description?: string;
+    examType?: 'practice' | 'module_test' | 'model_test' | 'previous_question';
+    moduleNumber?: number | null;
+    topicName?: string;
+    sourceLabel?: string;
     durationMinutes?: number;
     passMarkPercent?: number;
     questions: Array<{
