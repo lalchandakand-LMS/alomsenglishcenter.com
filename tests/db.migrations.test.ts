@@ -49,6 +49,14 @@ test('schema migrations are recorded once and do not replay legacy data updates'
     assert.equal(consentAuditTable?.name, 'communication_consent_audit');
     assert.equal(websiteChatConversations?.name, 'website_chat_conversations');
     assert.equal(websiteChatMessages?.name, 'website_chat_messages');
+    const academicExamColumns = await db.all<{ name: string }>('PRAGMA table_info(exams)');
+    const academicExamColumnNames = new Set(academicExamColumns.map((column) => column.name));
+    assert.ok(academicExamColumnNames.has('exam_type'));
+    assert.ok(academicExamColumnNames.has('module_number'));
+    assert.ok(academicExamColumnNames.has('topic_name'));
+    assert.ok(academicExamColumnNames.has('source_label'));
+    const questionBank = await db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'question_bank'");
+    assert.equal(questionBank?.name, 'question_bank');
     const first = await db.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
@@ -99,6 +107,9 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '042_website_chat_ai_responder.sql',
         '043_communication_consent_audit.sql',
         '044_immutable_communication_consent_audit.sql',
+        '045_academic_exam_classification.sql',
+        '046_question_bank.sql',
+        '047_communication_audience_filter_capacity.sql',
       ]
     );
 
@@ -273,8 +284,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 44);
-    assert.equal(Number(b?.count), 44);
+    assert.equal(Number(a?.count), 46);
+    assert.equal(Number(b?.count), 46);
   } finally {
     await first.close();
     await second.close();
@@ -344,7 +355,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 44);
+    assert.equal(migrations.length, 46);
   } finally {
     await db.close();
   }
@@ -474,7 +485,7 @@ test('legacy Admin databases receive teacher verification columns through idempo
     );
     assert.deepEqual(new Set(classroomTables.map((row) => row.name)), new Set(['live_classroom_members', 'live_classroom_signals']));
     const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
-    assert.equal(Number(total?.count), 44, 'the legacy repair should apply every migration, including attendance workflow fields, trial bookings, support tickets, employee management, public page visitor analytics, weekly branch routines, live-class reminder deliveries, user notifications, branch room inventory, the payment refund ledger, communication campaigns, website chat AI response controls, and communication consent audit history');
+    assert.equal(Number(total?.count), 46, 'the legacy repair should apply every migration, including attendance workflow fields, trial bookings, support tickets, employee management, public page visitor analytics, weekly branch routines, live-class reminder deliveries, user notifications, branch room inventory, the payment refund ledger, communication campaigns, website chat AI response controls, and communication consent audit history');
     await runMigrations(legacyDb);
     const repeatedTotal = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
     assert.equal(Number(repeatedTotal?.count), Number(total?.count), 're-running migrations must remain idempotent');
