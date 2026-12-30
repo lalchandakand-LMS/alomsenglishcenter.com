@@ -46,11 +46,13 @@ examsRouter.get('/admin/exams', requireAuth, requireRole('admin'), requireAdminP
   try {
     const rows = await getDb().all<Record<string, unknown>>(
       `SELECT e.id, e.course_id, e.title, e.title_bn, e.description,
+              e.exam_type, e.module_number, e.topic_name, e.source_label,
               e.duration_minutes, e.pass_mark_percent, e.active, e.created_at,
               COUNT(q.id) AS question_count
        FROM exams e
        LEFT JOIN exam_questions q ON q.exam_id = e.id
        GROUP BY e.id, e.course_id, e.title, e.title_bn, e.description,
+                e.exam_type, e.module_number, e.topic_name, e.source_label,
                 e.duration_minutes, e.pass_mark_percent, e.active, e.created_at
        ORDER BY e.created_at DESC`
     );
@@ -61,6 +63,10 @@ examsRouter.get('/admin/exams', requireAuth, requireRole('admin'), requireAdminP
       title: String(row.title),
       titleBn: row.title_bn ? String(row.title_bn) : '',
       description: row.description ? String(row.description) : '',
+      examType: String(row.exam_type || 'practice'),
+      moduleNumber: row.module_number === null || row.module_number === undefined ? null : Number(row.module_number),
+      topicName: String(row.topic_name || ''),
+      sourceLabel: String(row.source_label || ''),
       durationMinutes: Number(row.duration_minutes ?? 20),
       passMarkPercent: Number(row.pass_mark_percent ?? 60),
       active: Number(row.active ?? 1) === 1,
@@ -114,6 +120,10 @@ examsRouter.get('/courses/:courseId/exams', requireAuth, async (req: Authenticat
         title: String(r.title),
         titleBn: r.title_bn ? String(r.title_bn) : '',
         description: r.description ? String(r.description) : '',
+        examType: String(r.exam_type || 'practice'),
+        moduleNumber: r.module_number === null || r.module_number === undefined ? null : Number(r.module_number),
+        topicName: String(r.topic_name || ''),
+        sourceLabel: String(r.source_label || ''),
         durationMinutes: Number(r.duration_minutes ?? 20),
         passMarkPercent: Number(r.pass_mark_percent ?? 60),
         active: Number(r.active ?? 1) === 1,
@@ -188,6 +198,10 @@ examsRouter.get('/exams/:examId', requireAuth, async (req: AuthenticatedRequest,
         title: String(exam.title),
         titleBn: exam.title_bn ? String(exam.title_bn) : '',
         description: exam.description ? String(exam.description) : '',
+        examType: String(exam.exam_type || 'practice'),
+        moduleNumber: exam.module_number === null || exam.module_number === undefined ? null : Number(exam.module_number),
+        topicName: String(exam.topic_name || ''),
+        sourceLabel: String(exam.source_label || ''),
         durationMinutes: Number(exam.duration_minutes ?? 20),
         passMarkPercent: Number(exam.pass_mark_percent ?? 60),
         active: Number(exam.active ?? 1) === 1,
@@ -373,6 +387,10 @@ examsRouter.post(
         title?: string;
         titleBn?: string;
         description?: string;
+        examType?: 'practice' | 'module_test' | 'model_test' | 'previous_question';
+        moduleNumber?: number | null;
+        topicName?: string;
+        sourceLabel?: string;
         durationMinutes?: number;
         passMarkPercent?: number;
         active?: boolean;
@@ -387,7 +405,13 @@ examsRouter.post(
 
       const courseId = (body.courseId || '').trim();
       const title = (body.title || '').trim();
-      if (!courseId || title.length < 3) {
+      const examType = ['practice', 'module_test', 'model_test', 'previous_question'].includes(String(body.examType))
+        ? String(body.examType) : 'practice';
+      const moduleNumber = body.moduleNumber === null || body.moduleNumber === undefined || body.moduleNumber === 0
+        ? null : Number(body.moduleNumber);
+      const topicName = String(body.topicName || '').trim().slice(0, 160);
+      const sourceLabel = String(body.sourceLabel || '').trim().slice(0, 160);
+      if (!courseId || title.length < 3 || (moduleNumber !== null && (!Number.isInteger(moduleNumber) || moduleNumber < 1 || moduleNumber > 3))) {
         res.status(400).json({ error: 'courseId and exam title (min 3 chars) are required.' });
         return;
       }
@@ -409,13 +433,17 @@ examsRouter.post(
 
       await db.transaction(async (tx) => {
         await tx.run(
-          'INSERT INTO exams (id, course_id, title, title_bn, description, duration_minutes, pass_mark_percent, active, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO exams (id, course_id, title, title_bn, description, exam_type, module_number, topic_name, source_label, duration_minutes, pass_mark_percent, active, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           [
             examId,
             courseId,
             title,
             (body.titleBn || '').trim(),
             (body.description || '').trim(),
+            examType,
+            moduleNumber,
+            topicName,
+            sourceLabel,
             Math.max(5, Number(body.durationMinutes ?? 20)),
             Math.min(100, Math.max(10, Number(body.passMarkPercent ?? 60))),
             body.active === false ? 0 : 1,
@@ -463,6 +491,10 @@ examsRouter.put(
         description?: string;
         durationMinutes?: number;
         passMarkPercent?: number;
+        examType?: 'practice' | 'module_test' | 'model_test' | 'previous_question';
+        moduleNumber?: number | null;
+        topicName?: string;
+        sourceLabel?: string;
       };
       const title = String(body.title || '').trim();
       const durationMinutes = Number(body.durationMinutes ?? 30);
@@ -480,9 +512,19 @@ examsRouter.put(
         return;
       }
       if (!(await ensureTeacherOwnsCourse(req, res, existing.course_id))) return;
+      const examType = ['practice', 'module_test', 'model_test', 'previous_question'].includes(String(body.examType))
+        ? String(body.examType) : 'practice';
+      const moduleNumber = body.moduleNumber === null || body.moduleNumber === undefined || body.moduleNumber === 0
+        ? null : Number(body.moduleNumber);
+      if (moduleNumber !== null && (!Number.isInteger(moduleNumber) || moduleNumber < 1 || moduleNumber > 3)) {
+        res.status(400).json({ error: 'Module number must be 1, 2, or 3.' });
+        return;
+      }
       await db.run(
-        'UPDATE exams SET title = ?, title_bn = ?, description = ?, duration_minutes = ?, pass_mark_percent = ? WHERE id = ?',
+        'UPDATE exams SET title = ?, title_bn = ?, description = ?, exam_type = ?, module_number = ?, topic_name = ?, source_label = ?, duration_minutes = ?, pass_mark_percent = ? WHERE id = ?',
         [title, String(body.titleBn || '').trim(), String(body.description || '').trim(),
+          examType, moduleNumber, String(body.topicName || '').trim().slice(0, 160),
+          String(body.sourceLabel || '').trim().slice(0, 160),
           Math.round(durationMinutes), Math.round(passMarkPercent), examId]
       );
       res.json({ id: examId, title });
@@ -772,6 +814,119 @@ examsRouter.post('/assignments/:assignmentId/submit', requireAuth, async (req: A
     res.status(201).json({ id, assignmentId, status: 'submitted', submittedAt: now });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to submit assignment.' });
+  }
+});
+
+
+examsRouter.get('/question-bank', requireAuth, requireRole('teacher', 'admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const courseId = String(req.query.courseId || '').trim();
+    if (!courseId) {
+      res.status(400).json({ error: 'courseId is required.' });
+      return;
+    }
+    if (!(await ensureTeacherOwnsCourse(req, res, courseId))) return;
+    const rows = await getDb().all<Record<string, unknown>>(
+      'SELECT id, course_id, topic_name, prompt, options_json, correct_index, explanation, marks, created_at FROM question_bank WHERE course_id = ? ORDER BY topic_name, created_at DESC',
+      [courseId]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ questions: rows.map((row) => ({
+      id: String(row.id),
+      courseId: String(row.course_id),
+      topicName: String(row.topic_name || ''),
+      prompt: String(row.prompt),
+      options: JSON.parse(String(row.options_json || '[]')),
+      correctIndex: Number(row.correct_index),
+      explanation: String(row.explanation || ''),
+      marks: Number(row.marks || 1),
+      createdAt: String(row.created_at),
+    })) });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load question bank.' });
+  }
+});
+
+examsRouter.post('/question-bank', requireRole('teacher', 'admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as {
+      courseId?: string; topicName?: string; prompt?: string; options?: string[];
+      correctIndex?: number; explanation?: string; marks?: number;
+    };
+    const courseId = String(body.courseId || '').trim();
+    const prompt = String(body.prompt || '').trim();
+    const options = Array.isArray(body.options) ? body.options.map((item) => String(item).trim()) : [];
+    const correctIndex = Number(body.correctIndex ?? 0);
+    const marks = Number(body.marks ?? 1);
+    if (!courseId || prompt.length < 3 || options.length < 2 || options.length > 6 ||
+        options.some((item) => !item) || !Number.isInteger(correctIndex) ||
+        correctIndex < 0 || correctIndex >= options.length ||
+        !Number.isInteger(marks) || marks < 1 || marks > 100) {
+      res.status(400).json({ error: 'Provide a course, question, 2–6 options, a valid correct answer, and marks from 1–100.' });
+      return;
+    }
+    const db = getDb();
+    const course = await db.get<{ id: string }>('SELECT id FROM courses WHERE id = ? AND trashed = 0', [courseId]);
+    if (!course) {
+      res.status(404).json({ error: 'Course not found.' });
+      return;
+    }
+    if (!(await ensureTeacherOwnsCourse(req, res, courseId))) return;
+    const id = `qb-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    const now = new Date().toISOString();
+    await db.run(
+      'INSERT INTO question_bank (id, course_id, topic_name, prompt, options_json, correct_index, explanation, marks, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, courseId, String(body.topicName || '').trim().slice(0, 160), prompt, JSON.stringify(options),
+        correctIndex, String(body.explanation || '').trim().slice(0, 5000), marks, req.user!.email, now]
+    );
+    res.status(201).json({ id, courseId, prompt, createdAt: now });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save question to bank.' });
+  }
+});
+
+examsRouter.post('/exams/:examId/questions/from-bank', requireRole('teacher', 'admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const ids = Array.isArray((req.body as { questionIds?: unknown[] }).questionIds)
+      ? [...new Set((req.body as { questionIds: unknown[] }).questionIds.map((id) => String(id).trim()).filter(Boolean))]
+      : [];
+    if (ids.length < 1 || ids.length > 100) {
+      res.status(400).json({ error: 'Select between 1 and 100 question-bank items.' });
+      return;
+    }
+    const db = getDb();
+    const examId = req.params.examId;
+    const exam = await db.get<{ course_id: string }>('SELECT course_id FROM exams WHERE id = ?', [examId]);
+    if (!exam) {
+      res.status(404).json({ error: 'Exam not found.' });
+      return;
+    }
+    if (!(await ensureTeacherOwnsCourse(req, res, exam.course_id))) return;
+    if (!(await ensureExamQuestionsEditable(res, examId))) return;
+    const rows = await db.all<Record<string, unknown>>(
+      `SELECT id, prompt, options_json, correct_index, explanation, marks
+       FROM question_bank WHERE course_id = ? AND id IN (${ids.map(() => '?').join(', ')})`,
+      [exam.course_id, ...ids]
+    );
+    if (rows.length !== ids.length) {
+      res.status(400).json({ error: 'Every selected question must belong to this exam course.' });
+      return;
+    }
+    const count = await db.get<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM exam_questions WHERE exam_id = ?', [examId]);
+    const firstOrder = Number(count?.cnt || 0);
+    await db.transaction(async (tx) => {
+      for (const [index, row] of rows.entries()) {
+        await tx.run(
+          'INSERT INTO exam_questions (id, exam_id, prompt, options_json, correct_index, explanation, marks, order_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [`eq-${Date.now()}-${crypto.randomBytes(3).toString('hex')}-${index}`, examId,
+            String(row.prompt), String(row.options_json), Number(row.correct_index),
+            String(row.explanation || ''), Number(row.marks || 1), firstOrder + index + 1]
+        );
+      }
+    });
+    res.status(201).json({ examId, added: rows.length });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to add selected questions.' });
   }
 });
 

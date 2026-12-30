@@ -265,12 +265,28 @@ export interface Exam {
   title: string;
   titleBn?: string;
   description?: string;
+  examType?: 'practice' | 'module_test' | 'model_test' | 'previous_question';
+  moduleNumber?: number | null;
+  topicName?: string;
+  sourceLabel?: string;
   durationMinutes: number;
   passMarkPercent: number;
   active: boolean;
   questionCount?: number;
   questions?: ExamQuestion[];
   createdAt?: string;
+}
+
+export interface QuestionBankItem {
+  id: string;
+  courseId: string;
+  topicName: string;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation?: string;
+  marks: number;
+  createdAt: string;
 }
 
 export interface ExamAttempt {

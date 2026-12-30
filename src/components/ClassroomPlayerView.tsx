@@ -118,6 +118,7 @@ export function ClassroomPlayerView({
 
   // Course Timed Exams
   const [courseExams, setCourseExams] = useState<Exam[]>([]);
+  const [selectedExamSection, setSelectedExamSection] = useState<'all' | '1' | '2' | '3' | 'model'>('all');
   const [, setSelectedExamId] = useState<string>('');
   const [loadedExam, setLoadedExam] = useState<Exam | null>(null);
   const [examAnswers, setExamAnswers] = useState<Record<string, number>>({});
@@ -202,6 +203,11 @@ export function ClassroomPlayerView({
   const youtubeVideoId = extractYouTubeVideoId(activeLesson?.videoUrl);
   const completedSet = new Set(localCompleted);
   const progressPercent = calculateCourseProgress(localCompleted, lessons.length);
+  const filteredCourseExams = courseExams.filter((exam) => {
+    if (selectedExamSection === 'all') return true;
+    if (selectedExamSection === 'model') return exam.examType === 'model_test';
+    return exam.examType !== 'model_test' && exam.moduleNumber === Number(selectedExamSection);
+  });
 
   const handleMarkLessonComplete = async (lessonId: string) => {
     if (!isSignedIn) {
@@ -392,11 +398,37 @@ export function ClassroomPlayerView({
               <h2 className="text-lg font-extrabold text-slate-900">
                 {lang === 'bn' ? 'কোর্স অনলাইন পরীক্ষা (Timed Exam)' : 'Course Timed Assessments'}
               </h2>
+              <div className="flex flex-wrap gap-2">
+                {([
+                  { id: 'all', label: lang === 'bn' ? 'সব পরীক্ষা' : 'All Exams' },
+                  { id: '1', label: 'Module 1' },
+                  { id: '2', label: 'Module 2' },
+                  { id: '3', label: 'Module 3' },
+                  { id: 'model', label: lang === 'bn' ? 'Model Test' : 'Model Test' },
+                ] as const).map((section) => (
+                  <button
+                    key={section.id}
+                    type="button"
+                    onClick={() => setSelectedExamSection(section.id)}
+                    className={`px-4 py-2 rounded-full border text-xs font-bold transition-colors ${
+                      selectedExamSection === section.id
+                        ? 'bg-violet-700 border-violet-700 text-white'
+                        : 'bg-white border-slate-200 text-slate-700 hover:border-violet-300'
+                    }`}
+                  >
+                    {section.label}
+                  </button>
+                ))}
+              </div>
               {courseExams.length === 0 ? (
                 <p className="text-sm text-slate-500">No exams published for this course yet.</p>
+              ) : filteredCourseExams.length === 0 ? (
+                <p className="text-sm text-slate-500">
+                  {lang === 'bn' ? 'এই বিভাগে এখনো কোনো পরীক্ষা প্রকাশ করা হয়নি।' : 'No exams are published in this section yet.'}
+                </p>
               ) : (
                 <div className="space-y-3">
-                  {courseExams.map((ex) => (
+                  {filteredCourseExams.map((ex) => (
                     <div
                       key={ex.id}
                       className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3"
@@ -406,7 +438,8 @@ export function ClassroomPlayerView({
                           {lang === 'bn' && ex.titleBn ? ex.titleBn : ex.title}
                         </p>
                         <p className="text-xs text-slate-500 font-mono">
-                          Duration: {ex.durationMinutes} min · Pass Mark: {ex.passMarkPercent}%
+                          {ex.examType === 'model_test' ? 'Full Course Model Test' : ex.examType === 'previous_question' ? (ex.sourceLabel || 'Previous Board Question') : ex.examType === 'module_test' ? `Module ${ex.moduleNumber || ''} Test` : ex.topicName || `Module ${ex.moduleNumber || 1} Practice`}
+                          {' · '}{ex.durationMinutes} min · Pass Mark: {ex.passMarkPercent}%
                         </p>
                       </div>
                       <button
