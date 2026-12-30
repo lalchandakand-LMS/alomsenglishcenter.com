@@ -672,7 +672,29 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
     for (const file of files) {
       if (!deferredMigrations.has(file) || appliedSet.has(file)) continue;
       const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
-      await db.exec(sql);
+      if (file === '045_academic_exam_classification.sql') {
+        // Legacy databases may already contain some classification columns.
+        const additions: Array<[string, string]> = db.client === 'mysql'
+          ? [
+              ['exam_type', "VARCHAR(32) NOT NULL DEFAULT 'practice'"],
+              ['module_number', 'TINYINT UNSIGNED NULL'],
+              ['topic_name', "VARCHAR(160) NOT NULL DEFAULT ''"],
+              ['source_label', "VARCHAR(160) NOT NULL DEFAULT ''"],
+            ]
+          : [
+              ['exam_type', "TEXT NOT NULL DEFAULT 'practice'"],
+              ['module_number', 'INTEGER NULL'],
+              ['topic_name', "TEXT NOT NULL DEFAULT ''"],
+              ['source_label', "TEXT NOT NULL DEFAULT ''"],
+            ];
+        for (const [column, definition] of additions) {
+          if (!(await hasColumn(db, 'exams', column))) {
+            await db.exec(`ALTER TABLE exams ADD COLUMN ${column} ${definition}`);
+          }
+        }
+      } else {
+        await db.exec(sql);
+      }
       await db.run(
         db.client === 'mysql'
           ? 'INSERT IGNORE INTO schema_migrations (migration_id, applied_at) VALUES (?, ?)'
