@@ -13,6 +13,7 @@ import type { AdmissionApplication, AppNotification, AppView, AttendanceRecord, 
   Enrollment,
   Exam,
   ExamAttempt,
+  QuestionBankItem,
   GuardianReport,
   HeroSliderItem,
   Lesson,
@@ -468,6 +469,23 @@ export const apiClient = {
       `/api/exams/${encodeURIComponent(examId)}/questions`,
       { method: 'POST', body: JSON.stringify(payload) }
     ),
+
+  getQuestionBank: (courseId: string) =>
+    request<{ questions: QuestionBankItem[] }>(`/api/question-bank?courseId=${encodeURIComponent(courseId)}`)
+      .then((result) => result.questions),
+
+  createQuestionBankItem: (payload: {
+    courseId: string; topicName?: string; prompt: string; options: string[];
+    correctIndex: number; explanation?: string; marks?: number;
+  }) =>
+    request<{ id: string; courseId: string; prompt: string }>('/api/question-bank', {
+      method: 'POST', body: JSON.stringify(payload),
+    }),
+
+  addQuestionBankItemsToExam: (examId: string, questionIds: string[]) =>
+    request<{ examId: string; added: number }>(`/api/exams/${encodeURIComponent(examId)}/questions/from-bank`, {
+      method: 'POST', body: JSON.stringify({ questionIds }),
+    }),
 
   updateExamQuestion: (examId: string, questionId: string, payload: {
     prompt: string;
