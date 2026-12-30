@@ -18,8 +18,8 @@ test('only active students with documented channel consent are eligible', () => 
   const result = buildRecipientEligibility([
     candidate(),
     candidate({ uid: 'student-2', active: 0 }),
-    candidate({ uid: 'student-3', smsStatus: null }),
-    candidate({ uid: 'student-4', emailEvidence: '   ' }),
+    candidate({ uid: 'student-3', phone: '01812345678', email: 'student3@example.com', smsStatus: null }),
+    candidate({ uid: 'student-4', phone: '01912345678', email: 'student4@example.com', emailEvidence: '   ' }),
   ], 'both');
   assert.equal(result.eligible.length, 2);
   assert.deepEqual(result.excluded.map((item) => item.reason), [
@@ -37,12 +37,12 @@ test('SMS and email eligibility are evaluated independently', () => {
 
 test('missing consent evidence and invalid contact details fail closed', () => {
   const result = buildRecipientEligibility([
-    candidate({ smsEvidence: '' }),
+    candidate({ smsEvidence: '', emailStatus: 'revoked' }),
     candidate({ uid: 'student-2', email: 'not-an-email', phone: '123' }),
   ], 'both');
   assert.deepEqual(result.eligible, []);
   assert.deepEqual(result.excluded.map((item) => item.reason), [
-    'consent_evidence_missing', 'missing_contact', 'missing_contact',
+    'consent_evidence_missing', 'consent_not_granted', 'missing_contact', 'missing_contact',
   ]);
 });
 
