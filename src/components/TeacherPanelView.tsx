@@ -188,6 +188,10 @@ function TeacherTabContent({
   const [examForm, setExamForm] = useState({
     courseId: courses[0]?.id || '',
     title: '',
+    examType: 'practice' as 'practice' | 'module_test' | 'model_test' | 'previous_question',
+    moduleNumber: 1,
+    topicName: '',
+    sourceLabel: '',
     durationMinutes: 20,
     passMarkPercent: 60,
     qPrompt: '',
@@ -600,6 +604,10 @@ function TeacherTabContent({
       await apiClient.createExam({
         courseId: cId,
         title: examForm.title,
+        examType: examForm.examType,
+        moduleNumber: examForm.examType === 'module_test' || examForm.examType === 'practice' ? examForm.moduleNumber : null,
+        topicName: examForm.topicName,
+        sourceLabel: examForm.sourceLabel,
         durationMinutes: examForm.durationMinutes,
         passMarkPercent: examForm.passMarkPercent,
         questions: [
@@ -1398,6 +1406,21 @@ function TeacherTabContent({
                 onChange={(e) => setExamForm({ ...examForm, title: e.target.value })}
                 className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
               />
+              <div className="grid grid-cols-2 gap-2">
+                <select value={examForm.examType} onChange={(e) => setExamForm({ ...examForm, examType: e.target.value as typeof examForm.examType })} className={`h-9 px-2 rounded-lg border ${inputCls}`} aria-label="Exam type">
+                  <option value="practice">Practice Exam</option>
+                  <option value="module_test">Module Test</option>
+                  <option value="model_test">Full Course Model Test</option>
+                  <option value="previous_question">Previous Board Question</option>
+                </select>
+                <select value={examForm.moduleNumber} onChange={(e) => setExamForm({ ...examForm, moduleNumber: Number(e.target.value) })} disabled={examForm.examType === 'model_test' || examForm.examType === 'previous_question'} className={`h-9 px-2 rounded-lg border ${inputCls}`} aria-label="Module number">
+                  <option value={1}>Module 1</option>
+                  <option value={2}>Module 2</option>
+                  <option value={3}>Module 3</option>
+                </select>
+              </div>
+              <input placeholder="Topic name (e.g. Gap Filling / Transformation)" value={examForm.topicName} onChange={(e) => setExamForm({ ...examForm, topicName: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+              <input placeholder="Source / Board (optional)" value={examForm.sourceLabel} onChange={(e) => setExamForm({ ...examForm, sourceLabel: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
               <input
                 required
                 placeholder="First Question Prompt *"
