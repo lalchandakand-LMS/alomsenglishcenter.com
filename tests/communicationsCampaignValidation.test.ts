@@ -32,10 +32,13 @@ test('email campaigns retain the longer email body allowance', () => {
   assert.equal(campaign?.messageBody.length, 1601);
 });
 
-test('scheduled campaigns require an unambiguous ISO timestamp with timezone', () => {
+test('scheduled campaigns require an unambiguous future ISO timestamp with timezone', () => {
+  const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  const past = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   assert.equal(cleanCampaign({ ...valid, scheduledAt: 'tomorrow morning' }), null);
   assert.equal(cleanCampaign({ ...valid, scheduledAt: '2026-12-26T10:30:00' }), null);
-  assert.equal(cleanCampaign({ ...valid, scheduledAt: '2026-12-26T10:30:00+06:00' })?.scheduledAt, '2026-12-26T10:30:00+06:00');
+  assert.equal(cleanCampaign({ ...valid, scheduledAt: past }), null, 'past schedules must not be accepted');
+  assert.equal(cleanCampaign({ ...valid, scheduledAt: future })?.scheduledAt, future);
 });
 
 
