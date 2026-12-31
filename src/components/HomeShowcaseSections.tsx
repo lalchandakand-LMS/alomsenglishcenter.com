@@ -170,7 +170,7 @@ export function HomeShowcaseSections({
   };
 
   const defaultHomeSectionOrder = [
-    'branches', 'catalog', 'online', 'offline', 'resources', 'teachers',
+    'branches', 'catalog', 'exams', 'online', 'offline', 'resources', 'teachers',
     'stats', 'testimonials', 'photoStoryCarousel', 'notices', 'faq', 'admission', 'app-showcase', 'store', 'footer',
     ...(settings.customHomepageSections || []).map((section) => `custom:${section.id}`),
   ];
@@ -1371,6 +1371,55 @@ export function HomeShowcaseSections({
                   </p>
                 </div>
               </SpotlightSurface>
+            ))}
+          </div>
+        </div>
+      </motion.section>
+
+      {/* EXAM HUB: public exam-category directory; actual attempts remain inside enrolled classrooms. */}
+      <motion.section {...revealMotion} data-aec-home-section="exams" style={sectionOrderStyle('exams')} hidden={settings.homeSectionVisibility?.exams === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+        <div className="rounded-3xl border border-white/10 bg-[#080B14] p-4 sm:p-8">
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full border border-orange-300/20 bg-orange-400/10 px-3 py-1 text-[11px] font-bold text-orange-200">
+                <ClipboardCheck className="h-3.5 w-3.5" />
+                {lang === 'bn' ? 'পরীক্ষা ও অনুশীলন' : 'ASSESSMENT & PRACTICE'}
+              </span>
+              <h2 className="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                {lang === 'bn' ? 'আপনার প্রস্তুতি যাচাই করুন' : 'Test Your Preparation'}
+              </h2>
+              <p className="mt-1.5 text-xs sm:text-sm text-slate-400">
+                {lang === 'bn' ? 'প্রতিটি পরীক্ষার ধরন অনুযায়ী অনুশীলন ও প্রস্তুতি নিন।' : 'Explore practice formats and prepare with a clear study path.'}
+              </p>
+            </div>
+            <span className="text-xs text-slate-400">
+              {lang === 'bn' ? 'পরীক্ষা দিতে কোর্সে ভর্তি হয়ে Classroom-এ প্রবেশ করুন' : 'Enroll in a course and open its Classroom to take an exam.'}
+            </span>
+          </div>
+          <div className="mt-5 grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+            {[
+              { id: 'preliminary', titleBn: 'প্রিলিমিনারি', titleEn: 'Preliminary', descBn: 'বেসিক জ্ঞান ও প্রাথমিক প্রস্তুতি যাচাই।', descEn: 'Check fundamentals and foundational readiness.', tagBn: 'প্রাথমিক বাছাই', tagEn: 'FOUNDATION', Icon: ClipboardCheck, tone: 'from-orange-500/20 to-amber-500/5', border: 'border-orange-300/25', icon: 'text-orange-200' },
+              { id: 'written', titleBn: 'লিখিত পরীক্ষা', titleEn: 'Written Exam', descBn: 'লিখিত উত্তর ও বিষয়ভিত্তিক দক্ষতার অনুশীলন।', descEn: 'Practice written responses and subject knowledge.', tagBn: 'বর্ণনামূলক', tagEn: 'DESCRIPTIVE', Icon: FileText, tone: 'from-cyan-500/20 to-sky-500/5', border: 'border-cyan-300/25', icon: 'text-cyan-200' },
+              { id: 'mcq', titleBn: 'এমসিকিউ পরীক্ষা', titleEn: 'MCQ Test', descBn: 'সময় ধরে বহুনির্বাচনি প্রশ্ন সমাধান করুন।', descEn: 'Solve multiple-choice questions under time limits.', tagBn: 'দ্রুত অনুশীলন', tagEn: 'TIMED PRACTICE', Icon: CheckCircle2, tone: 'from-emerald-500/20 to-teal-500/5', border: 'border-emerald-300/25', icon: 'text-emerald-200' },
+              { id: 'model', titleBn: 'মডেল টেস্ট', titleEn: 'Model Test', descBn: 'পূর্ণাঙ্গ পরীক্ষার আদলে নিজের প্রস্তুতি যাচাই।', descEn: 'Evaluate readiness in a full exam-style practice.', tagBn: 'পূর্ণাঙ্গ পরীক্ষা', tagEn: 'FULL MOCK', Icon: Award, tone: 'from-violet-500/20 to-purple-500/5', border: 'border-violet-300/25', icon: 'text-violet-200' },
+              { id: 'module', titleBn: 'মডিউল টেস্ট', titleEn: 'Module Test', descBn: 'প্রতিটি অধ্যায় বা মডিউল শেষে মূল্যায়ন।', descEn: 'Review learning after each module or topic.', tagBn: 'অধ্যায়ভিত্তিক', tagEn: 'BY MODULE', Icon: BookOpen, tone: 'from-pink-500/20 to-rose-500/5', border: 'border-pink-300/25', icon: 'text-pink-200' },
+              { id: 'previous', titleBn: 'বিগত প্রশ্ন', titleEn: 'Previous Questions', descBn: 'আগের প্রশ্নের ধরন বুঝে লক্ষ্যভিত্তিক অনুশীলন।', descEn: 'Practice with question patterns from previous papers.', tagBn: 'প্রশ্নব্যাংক', tagEn: 'QUESTION BANK', Icon: GraduationCap, tone: 'from-sky-500/20 to-indigo-500/5', border: 'border-sky-300/25', icon: 'text-sky-200' },
+            ].map((item) => (
+              <button key={item.id} type="button" onClick={onExploreCourses}
+                className={`group relative min-w-0 overflow-hidden rounded-2xl border ${item.border} bg-gradient-to-br ${item.tone} p-3.5 sm:p-5 text-left transition duration-300 hover:-translate-y-1 hover:shadow-[0_14px_36px_rgba(0,0,0,0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300`}
+                aria-label={lang === 'bn' ? `${item.titleBn} — কোর্স দেখুন` : `${item.titleEn} — Explore courses`}>
+                <div className="flex items-start justify-between gap-2">
+                  <span className={`flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-black/20 ${item.icon}`}>
+                    <item.Icon className="h-5 w-5 sm:h-6 sm:w-6" />
+                  </span>
+                  <span className="rounded-full border border-white/10 bg-black/20 px-2 py-1 text-[8px] sm:text-[9px] font-extrabold tracking-wider text-slate-300">{lang === 'bn' ? item.tagBn : item.tagEn}</span>
+                </div>
+                <h3 className="mt-3 text-sm sm:text-base font-extrabold leading-6 text-white break-words">{lang === 'bn' ? item.titleBn : item.titleEn}</h3>
+                <p className="mt-1.5 min-h-[3rem] text-[11px] sm:text-xs leading-5 text-slate-300">{lang === 'bn' ? item.descBn : item.descEn}</p>
+                <span className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-bold text-orange-200 group-hover:text-orange-100">
+                  {lang === 'bn' ? 'কোর্স দেখুন' : 'Explore courses'} <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                </span>
+              </button>
             ))}
           </div>
         </div>
