@@ -10,6 +10,7 @@ type Campaign = {
   subject: string; messageBody: string; status: string; scheduledAt: string;
   createdBy: string; createdAt: string; updatedAt: string;
 };
+type RecipientPreview = { candidateCount: number; eligibleCount: number; excludedCount: number; eligibleByChannel: { sms: number; email: number }; excludedByReason: Record<string, number>; truncated: boolean; sendingEnabled: boolean };
 
 export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 'bn' | 'en'; isDark?: boolean }) {
   const bn = lang === 'bn';
@@ -19,6 +20,8 @@ export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [recipientPreview, setRecipientPreview] = useState<RecipientPreview | null>(null);
+  const [recipientPreviewBusy, setRecipientPreviewBusy] = useState(false);
   const [consentSummary, setConsentSummary] = useState({ sms: { granted: 0, revoked: 0 }, email: { granted: 0, revoked: 0 } });
   const [consentStudents, setConsentStudents] = useState<ConsentStudent[]>([]);
   const [consentTotal, setConsentTotal] = useState(0);
@@ -70,6 +73,18 @@ export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 
       setConsentError(err instanceof Error ? err.message : 'Unable to load consent audit history.');
     } finally { setConsentAuditLoading(false); }
   }, [consentSearch]);
+  const previewRecipients = async () => {
+    setRecipientPreviewBusy(true); setError(''); setRecipientPreview(null);
+    try {
+      const result = await apiClient.previewAdminCommunicationRecipients({
+        channel: form.channel, audienceType: form.audienceType, audienceFilter: form.audienceFilter,
+      });
+      setRecipientPreview(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Recipient preview failed.');
+    } finally { setRecipientPreviewBusy(false); }
+  };
+
   const updateConsent = async (student: ConsentStudent, channel: 'sms' | 'email', consentStatus: 'granted' | 'revoked') => {
     if (consentStatus === 'granted' && !consentNote.trim()) {
       setConsentError(bn
@@ -83,6 +98,7 @@ export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 
       await apiClient.updateAdminCommunicationConsent({ userIdentifier: student.uid, channel, consentStatus, evidenceNote: consentNote.trim() });
       await reloadConsents(consentSearch, 0, false);
       await reloadConsentAudit();
+      setRecipientPreview(null);
       setNotice(bn ? 'সম্মতির তথ্য সংরক্ষণ হয়েছে। কোনো বার্তা পাঠানো হয়নি।' : 'Consent preference saved. No message was sent.');
     } catch (err) {
       setConsentError(err instanceof Error ? err.message : 'Consent preference could not be saved.');
@@ -161,15 +177,16 @@ export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 
         <p className={`mt-1 text-xs ${muted}`}>{bn ? 'Save করলে Draft হবে—এখান থেকে স্বয়ংক্রিয়ভাবে পাঠানো হবে না।' : 'Saving creates a draft only; this form never sends messages.'}</p>
         <form onSubmit={submit} className="mt-4 grid gap-3 md:grid-cols-2">
           <label className="space-y-1 text-xs font-semibold"><span>{bn ? 'Campaign নাম' : 'Campaign name'}</span><input required minLength={3} maxLength={160} value={form.title} onChange={e => setForm(v => ({ ...v, title: e.target.value }))} className={`h-10 w-full rounded-lg border px-3 ${input}`} /></label>
-          <label className="space-y-1 text-xs font-semibold"><span>{bn ? 'Channel' : 'Channel'}</span><select value={form.channel} onChange={e => setForm(v => ({ ...v, channel: e.target.value as Channel }))} className={`h-10 w-full rounded-lg border px-3 ${input}`}><option value="sms">SMS</option><option value="email">Email</option><option value="both">SMS + Email</option></select></label>
-          <label className="space-y-1 text-xs font-semibold"><span>{bn ? 'Audience' : 'Audience'}</span><select value={form.audienceType} onChange={e => setForm(v => ({ ...v, audienceType: e.target.value as Audience, audienceFilter: '' }))} className={`h-10 w-full rounded-lg border px-3 ${input}`}><option value="all_students">{bn ? 'সকল শিক্ষার্থী' : 'All students'}</option><option value="course">{bn ? 'কোর্স অনুযায়ী' : 'By course'}</option><option value="batch">{bn ? 'ব্যাচ অনুযায়ী' : 'By batch'}</option><option value="branch">{bn ? 'শাখা অনুযায়ী' : 'By branch'}</option><option value="selected">{bn ? 'নির্বাচিত শিক্ষার্থী (UID/Email)' : 'Selected students (UID/email)'}</option></select></label>
-          {form.audienceType !== 'all_students' && <label className="space-y-1 text-xs font-semibold"><span>{bn ? 'Audience Filter' : 'Audience filter'}</span><input required maxLength={191} value={form.audienceFilter} onChange={e => setForm(v => ({ ...v, audienceFilter: e.target.value }))} placeholder={bn ? 'Course/Batch/Branch ID অথবা UID/Email' : 'Course/Batch/Branch ID or UID/email'} className={`h-10 w-full rounded-lg border px-3 ${input}`} /></label>}
+          <label className="space-y-1 text-xs font-semibold"><span>{bn ? 'Channel' : 'Channel'}</span><select value={form.channel} onChange={e => { setRecipientPreview(null); setForm(v => ({ ...v, channel: e.target.value as Channel })); }} className={`h-10 w-full rounded-lg border px-3 ${input}`}><option value="sms">SMS</option><option value="email">Email</option><option value="both">SMS + Email</option></select></label>
+          <label className="space-y-1 text-xs font-semibold"><span>{bn ? 'Audience' : 'Audience'}</span><select value={form.audienceType} onChange={e => { setRecipientPreview(null); setForm(v => ({ ...v, audienceType: e.target.value as Audience, audienceFilter: '' })); }} className={`h-10 w-full rounded-lg border px-3 ${input}`}><option value="all_students">{bn ? 'সকল শিক্ষার্থী' : 'All students'}</option><option value="course">{bn ? 'কোর্স অনুযায়ী' : 'By course'}</option><option value="batch">{bn ? 'ব্যাচ অনুযায়ী' : 'By batch'}</option><option value="branch">{bn ? 'শাখা অনুযায়ী' : 'By branch'}</option><option value="selected">{bn ? 'নির্বাচিত শিক্ষার্থী (UID/Email)' : 'Selected students (UID/email)'}</option></select></label>
+          {form.audienceType !== 'all_students' && <label className="space-y-1 text-xs font-semibold"><span>{bn ? 'Audience Filter' : 'Audience filter'}</span><input required maxLength={191} value={form.audienceFilter} onChange={e => { setRecipientPreview(null); setForm(v => ({ ...v, audienceFilter: e.target.value })); }} placeholder={form.audienceType === 'selected' ? (bn ? 'কমা দিয়ে সর্বোচ্চ ১০০টি Student UID' : 'Comma-separated student UIDs (max 100)') : (bn ? 'Course/Batch/Branch ID' : 'Course/Batch/Branch ID')} className={`h-10 w-full rounded-lg border px-3 ${input}`} /></label>}
           {form.channel !== 'sms' && <label className="space-y-1 text-xs font-semibold md:col-span-2"><span>{bn ? 'Email Subject' : 'Email subject'}</span><input required maxLength={191} value={form.subject} onChange={e => setForm(v => ({ ...v, subject: e.target.value }))} className={`h-10 w-full rounded-lg border px-3 ${input}`} /></label>}
-          <label className="space-y-1 text-xs font-semibold md:col-span-2"><span>{bn ? 'Message Content' : 'Message content'}</span><textarea required minLength={1} maxLength={10000} rows={5} value={form.messageBody} onChange={e => setForm(v => ({ ...v, messageBody: e.target.value }))} className={`w-full rounded-lg border p-3 ${input}`} placeholder={bn ? 'আপনার বার্তা লিখুন…' : 'Write your message…'} /></label>
+          <label className="space-y-1 text-xs font-semibold md:col-span-2"><span>{bn ? 'Message Content' : 'Message content'}</span><textarea required minLength={1} maxLength={10000} rows={5} value={form.messageBody} onChange={e => { setRecipientPreview(null); setForm(v => ({ ...v, messageBody: e.target.value })); }} className={`w-full rounded-lg border p-3 ${input}`} placeholder={bn ? 'আপনার বার্তা লিখুন…' : 'Write your message…'} /></label>
           <label className="space-y-1 text-xs font-semibold"><span>{bn ? 'Schedule (ঐচ্ছিক)' : 'Schedule (optional)'}</span><input type="datetime-local" value={form.scheduledAt} onChange={e => setForm(v => ({ ...v, scheduledAt: e.target.value ? new Date(e.target.value).toISOString() : '' }))} className={`h-10 w-full rounded-lg border px-3 ${input}`} /></label>
-          <div className="flex flex-wrap items-end gap-2"><button type="button" onClick={() => setPreviewOpen(v => !v)} disabled={!form.messageBody.trim()} className="h-10 rounded-lg border border-cyan-400/30 px-4 text-xs font-bold text-cyan-500 disabled:opacity-40">{previewOpen ? (bn ? 'Preview বন্ধ' : 'Hide preview') : (bn ? 'Message Preview' : 'Preview message')}</button><button type="submit" disabled={saving} className="h-10 rounded-lg bg-orange-500 px-5 text-xs font-black text-white disabled:opacity-50">{saving ? (bn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : (bn ? 'Draft Save করুন' : 'Save draft')}</button></div>
+          <div className="flex flex-wrap items-end gap-2"><button type="button" onClick={() => { setPreviewOpen(v => !v); setRecipientPreview(null); }} disabled={!form.messageBody.trim()} className="h-10 rounded-lg border border-cyan-400/30 px-4 text-xs font-bold text-cyan-500 disabled:opacity-40">{previewOpen ? (bn ? 'Preview বন্ধ' : 'Hide preview') : (bn ? 'Message Preview' : 'Preview message')}</button><button type="button" onClick={() => void previewRecipients()} disabled={recipientPreviewBusy || (form.audienceType !== 'all_students' && !form.audienceFilter.trim())} className="h-10 rounded-lg border border-cyan-400/30 px-4 text-xs font-bold text-cyan-500 disabled:opacity-40">{recipientPreviewBusy ? (bn ? 'যাচাই হচ্ছে…' : 'Checking…') : (bn ? 'প্রাপক যাচাই' : 'Preview recipients')}</button><button type="submit" disabled={saving} className="h-10 rounded-lg bg-orange-500 px-5 text-xs font-black text-white disabled:opacity-50">{saving ? (bn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : (bn ? 'Draft Save করুন' : 'Save draft')}</button></div>
         </form>
         {previewOpen && <div className={`mt-4 rounded-xl border border-cyan-400/20 p-4 ${isDark ? 'bg-slate-900' : 'bg-cyan-50'}`}><p className="text-[10px] font-black uppercase tracking-wider text-cyan-500">{bn ? 'বার্তার Preview' : 'Message preview'} · {form.channel.toUpperCase()}</p>{form.subject && <p className="mt-2 text-sm font-bold">{form.subject}</p>}<p className="mt-2 whitespace-pre-wrap text-sm leading-6">{form.messageBody}</p><p className={`mt-3 text-[10px] ${muted}`}>{bn ? 'এটি কেবল Content Preview; Recipient Preview নয়।' : 'Content preview only; recipient eligibility is not yet evaluated.'}</p></div>}
+        {recipientPreview && <div aria-live="polite" className={`mt-4 space-y-3 rounded-xl border border-cyan-400/20 p-4 ${isDark ? 'bg-slate-900' : 'bg-cyan-50'}`}><h4 className="text-xs font-black">{bn ? 'প্রাপক যাচাইয়ের ফলাফল' : 'Recipient eligibility preview'}</h4><div className="grid grid-cols-3 gap-2 text-center"><div className="rounded-lg bg-current/5 p-2"><strong className="block text-lg">{recipientPreview.candidateCount}</strong><span className={`text-[10px] ${muted}`}>{bn ? 'মোট' : 'Candidates'}</span></div><div className="rounded-lg bg-emerald-500/10 p-2"><strong className="block text-lg text-emerald-500">{recipientPreview.eligibleCount}</strong><span className={`text-[10px] ${muted}`}>{bn ? 'যোগ্য' : 'Eligible'}</span></div><div className="rounded-lg bg-rose-500/10 p-2"><strong className="block text-lg text-rose-500">{recipientPreview.excludedCount}</strong><span className={`text-[10px] ${muted}`}>{bn ? 'বাদ' : 'Excluded'}</span></div></div><p className={`text-xs ${muted}`}>SMS: {recipientPreview.eligibleByChannel.sms} · Email: {recipientPreview.eligibleByChannel.email}</p>{Object.entries(recipientPreview.excludedByReason).length > 0 && <ul className={`space-y-1 text-xs ${muted}`}>{Object.entries(recipientPreview.excludedByReason).map(([reason, count]) => <li key={reason}>{reason.replaceAll('_', ' ')}: {count}</li>)}</ul>}{recipientPreview.truncated && <p role="alert" className="text-xs text-amber-500">{bn ? '১০,০০০-এর বেশি হওয়ায় ফলাফল আংশিক।' : 'Preview is partial because the audience exceeds 10,000 students.'}</p>}<p className="text-[10px] text-amber-500">{bn ? 'এটি শুধু যাচাই; কোনো বার্তা পাঠানো হয়নি।' : 'Preview only. No messages were sent.'}</p></div>}
         {notice && <p role="status" className="mt-3 text-xs text-emerald-500">{notice}</p>}
         {error && <p role="alert" className="mt-3 text-xs text-rose-500">{error}</p>}
       </section>
