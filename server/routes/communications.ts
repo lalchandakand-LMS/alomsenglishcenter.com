@@ -21,9 +21,12 @@ export function cleanCampaign(body: Record<string, unknown>) {
   const messageBody = typeof body.messageBody === 'string' ? body.messageBody.trim() : '';
   const htmlBody = typeof body.htmlBody === 'string' ? body.htmlBody : '';
   const scheduledAt = typeof body.scheduledAt === 'string' ? body.scheduledAt.trim() : '';
+  const scheduleTimestamp = scheduledAt ? Date.parse(scheduledAt) : Number.NaN;
+  // A saved schedule must still be in the future when the server receives it.
+  // Campaigns remain drafts until an approved delivery provider and scheduler exist.
   const validSchedule = !scheduledAt ||
     (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(scheduledAt) &&
-      Number.isFinite(Date.parse(scheduledAt)));
+      Number.isFinite(scheduleTimestamp) && scheduleTimestamp > Date.now());
   const smsLengthValid = channel === 'email' || messageBody.length <= 1600;
   if (audienceType === 'selected') {
     const identifiers = [...new Set(audienceFilter.split(',').map((value) => value.trim()).filter(Boolean))];
