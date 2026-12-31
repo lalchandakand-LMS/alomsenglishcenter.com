@@ -16,6 +16,10 @@ export function AdminRefundLedgerTab({ lang }: { lang: AppLanguage }) {
   const bn = lang === 'bn';
   const [rows, setRows] = useState<RefundRow[]>([]);
   const [payments, setPayments] = useState<VerifiedPayment[]>([]);
+  const [paymentSearchInput, setPaymentSearchInput] = useState('');
+  const [paymentSearch, setPaymentSearch] = useState('');
+  const [paymentPage, setPaymentPage] = useState(1);
+  const [paymentTotalPages, setPaymentTotalPages] = useState(1);
   const [status, setStatus] = useState<'all' | RefundStatus>('all');
   const [paymentId, setPaymentId] = useState('');
   const [amount, setAmount] = useState('');
@@ -36,19 +40,21 @@ export function AdminRefundLedgerTab({ lang }: { lang: AppLanguage }) {
     try {
       const [refundResult, paymentResult] = await Promise.all([
         apiClient.getAdminRefunds({ page, limit: 25, status, search }),
-        apiClient.getAdminPayments({ page: 1, limit: 100, status: 'verified' }),
+        apiClient.getAdminPayments({ page: paymentPage, limit: 25, status: 'verified', search: paymentSearch }),
       ]);
       setRows(refundResult.refunds);
       setTotal(refundResult.total);
       setTotalPages(Math.max(1, refundResult.totalPages));
-      setPayments(paymentResult.payments.filter((item) => item.status === 'verified') as VerifiedPayment[]);
-      setPaymentId((current) => current || paymentResult.payments.find((item) => item.status === 'verified')?.id || '');
+      const verifiedPayments = paymentResult.payments.filter((item) => item.status === 'verified') as VerifiedPayment[];
+      setPayments(verifiedPayments);
+      setPaymentTotalPages(Math.max(1, paymentResult.totalPages));
+      setPaymentId((current) => verifiedPayments.some((item) => item.id === current) ? current : verifiedPayments[0]?.id || '');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load refund ledger.');
     } finally {
       setBusy(false);
     }
-  }, [page, search, status]);
+  }, [page, search, status, paymentPage, paymentSearch]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -108,6 +114,10 @@ export function AdminRefundLedgerTab({ lang }: { lang: AppLanguage }) {
     <section className="rounded-2xl border border-slate-700/70 bg-slate-900/65 p-4">
       <h3 className="text-sm font-black text-white">{bn ? 'নতুন রিফান্ড অনুরোধ' : 'Create refund request'}</h3>
       <p className="mt-1 text-[11px] text-slate-400">{bn ? 'শুধু যাচাইকৃত পেমেন্ট নির্বাচন করা যাবে। অনুরোধ/অনুমোদিত/পরিশোধিত রিফান্ড মূল পেমেন্টের সীমার মধ্যে গণনা হবে।' : 'Only verified payments are eligible. Requested, approved and paid refunds reserve the original payment balance.'}</p>
+      <form className="mt-3 flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); setPaymentPage(1); setPaymentSearch(paymentSearchInput.trim()); }}>
+        <input aria-label="Search verified payments" value={paymentSearchInput} onChange={(event) => setPaymentSearchInput(event.target.value)} placeholder={bn ? 'লেনদেন / শিক্ষার্থীর নাম / ইমেইল খুঁজুন' : 'Search transaction, student name or email'} className="h-9 min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white" />
+        <button type="submit" disabled={busy} className="h-9 rounded-lg border border-orange-400/40 px-3 text-xs font-bold text-orange-200 disabled:opacity-50">{bn ? 'পেমেন্ট খুঁজুন' : 'Find payments'}</button>
+      </form>
       <div className="mt-3 grid gap-2 md:grid-cols-[minmax(0,2fr)_1fr_minmax(0,2fr)_auto]">
         <select aria-label="Original payment" value={paymentId} onChange={(event) => setPaymentId(event.target.value)} className="h-10 min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white">
           <option value="">{bn ? 'মূল পেমেন্ট নির্বাচন' : 'Select original payment'}</option>
@@ -117,7 +127,14 @@ export function AdminRefundLedgerTab({ lang }: { lang: AppLanguage }) {
         <input aria-label="Refund reason" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} placeholder={bn ? 'রিফান্ডের কারণ' : 'Reason for refund'} className="h-10 rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-white" />
         <button type="button" onClick={() => void createRequest()} disabled={busy || !payments.length} className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-black text-white disabled:opacity-40">{bn ? 'অনুরোধ তৈরি' : 'Create request'}</button>
       </div>
-      {!payments.length && <p className="mt-2 text-[11px] text-slate-400">{bn ? 'বর্তমানে যাচাইকৃত পেমেন্ট পাওয়া যায়নি।' : 'No verified payments are currently available.'}</p>}
+      {!payments.length && <p className="mt-2 text-[11px] text-slate-400">{bn ? 'এই অনুসন্ধানে যাচাইকৃত পেমেন্ট পাওয়া যায়নি।' : 'No verified payments found for this search.'}</p>}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+        <span>{bn ? `পেমেন্ট পৃষ্ঠা ${paymentPage}/${paymentTotalPages} · প্রতি পাতায় ২৫টি` : `Payment page ${paymentPage} of ${paymentTotalPages} · 25 per page`}</span>
+        <div className="flex gap-2">
+          <button type="button" disabled={busy || paymentPage <= 1} onClick={() => setPaymentPage((value) => Math.max(1, value - 1))} className="rounded-lg border border-slate-600 px-3 py-1.5 font-bold disabled:opacity-40">{bn ? 'আগের পেমেন্ট' : 'Previous payments'}</button>
+          <button type="button" disabled={busy || paymentPage >= paymentTotalPages} onClick={() => setPaymentPage((value) => Math.min(paymentTotalPages, value + 1))} className="rounded-lg border border-slate-600 px-3 py-1.5 font-bold disabled:opacity-40">{bn ? 'পরের পেমেন্ট' : 'Next payments'}</button>
+        </div>
+      </div>
     </section>
 
     <section className="overflow-hidden rounded-2xl border border-slate-700/70 bg-slate-900/65">
