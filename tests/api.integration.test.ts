@@ -2424,7 +2424,7 @@ test('4e. Guardian and branch-manager portals enforce row-level account and bran
 
     await db.run(
       'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      ['attendance-teacher-isolation', studentUid, 'Isolation Test Student', studentEmailRow?.email || 'nabila.student@example.com', 'isolation-branch-a', 'Isolation Branch A', 'ielts-band-8-mastery', 'IELTS Band 8 Mastery', now.slice(0, 10), 'online', 'present', 'test', now]
+      ['attendance-teacher-isolation', studentUid, 'Isolation Test Student', studentEmailRow?.email || 'nabila.student@example.com', 'isolation-branch-a', 'Isolation Branch A', 'ielts-band-8-mastery', 'IELTS Band 8 Mastery', attendanceToday, 'online', 'present', 'test', now]
     );
     const teacherToken = signSessionToken(teacherUid, 'teacher');
     const [branchARegister, branchBRegister, teacherRegister] = await Promise.all([
