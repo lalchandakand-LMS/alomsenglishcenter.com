@@ -18,6 +18,10 @@ import {
   Smartphone,
   Video,
   ClipboardCheck,
+  Mic,
+  PenLine,
+  Sparkles,
+  Headphones,
 } from 'lucide-react';
 import type {
   AppView,
@@ -85,6 +89,21 @@ function sanitizeRetiredCampusCopy(value: string | undefined, campuses: SiteSett
   return lang === 'bn'
     ? 'সারাদেশ থেকে অনলাইন লাইভ ক্লাসে যুক্ত হোন, অথবা সরাসরি ক্লাসের জন্য বর্তমানে চালু থাকা ক্যাম্পাস বেছে নিন।'
     : 'Join live online classes nationwide or choose a currently active campus for in-person learning.';
+}
+
+function CategoryTileIcon({ icon }: { icon: string }) {
+  const className = 'h-6 w-6 sm:h-7 sm:w-7';
+  switch (icon.toLowerCase()) {
+    case 'graduation': return <GraduationCap className={className} />;
+    case 'mic': return <Mic className={className} />;
+    case 'pen': return <PenLine className={className} />;
+    case 'book': return <BookOpen className={className} />;
+    case 'sparkles': return <Sparkles className={className} />;
+    case 'headphones': return <Headphones className={className} />;
+    case 'award': return <Award className={className} />;
+    case 'briefcase': return <Briefcase className={className} />;
+    default: return <FileText className={className} />;
+  }
 }
 
 function getNoticeGradient(idx: number): string {
@@ -1114,6 +1133,44 @@ export function HomeShowcaseSections({
             <p className="mt-2 text-xs sm:text-sm text-slate-300">
               {lang === 'bn' ? copy.catalogSubBn : copy.catalogSubEn}
             </p>
+          </div>
+
+          <div className="mt-7 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4" aria-label={lang === 'bn' ? 'কোর্স ক্যাটাগরি' : 'Course categories'}>
+            {dynamicCategories.map((category, index) => {
+              const courseCount = publishedCourses.filter((course) => course.category === category.slug).length;
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectCategory(category.slug);
+                    onExploreCourses();
+                  }}
+                  aria-label={lang === 'bn'
+                    ? `${category.nameBn}, ${courseCount.toLocaleString('bn-BD')}টি কোর্স দেখুন`
+                    : `View ${courseCount} courses in ${category.nameEn}`}
+                  className="aec-category-tile group relative flex min-h-[104px] min-w-0 items-center gap-3 rounded-[22px] border border-white/70 bg-[#FFF9EF] p-3 text-left text-slate-900 shadow-[0_8px_22px_rgba(0,0,0,.22),inset_0_1px_0_rgba(255,255,255,.95)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_14px_28px_rgba(0,0,0,.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 sm:min-h-[118px] sm:gap-4 sm:p-4"
+                  style={{ borderColor: `${category.colorFrom}55` }}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] text-white shadow-[0_5px_12px_rgba(0,0,0,.18)] sm:h-14 sm:w-14 sm:rounded-[18px]"
+                    style={{ background: `linear-gradient(145deg, ${category.colorFrom}, ${category.colorTo})` }}
+                  >
+                    <CategoryTileIcon icon={category.icon} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words text-[13px] font-extrabold leading-snug tracking-[-.02em] sm:text-[15px]">
+                      {lang === 'bn' ? category.nameBn : category.nameEn}
+                    </span>
+                    <span className="mt-1.5 inline-flex max-w-full items-center rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold leading-none text-emerald-800 sm:text-[11px]">
+                      {courseCount.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')} {lang === 'bn' ? 'টি কোর্স' : courseCount === 1 ? 'course' : 'courses'}
+                    </span>
+                  </span>
+                  <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-1 group-hover:text-orange-600" />
+                </button>
+              );
+            })}
           </div>
 
           <div className="mt-6 flex justify-end">

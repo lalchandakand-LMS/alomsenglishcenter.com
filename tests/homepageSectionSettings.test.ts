@@ -108,3 +108,16 @@ test('every public homepage area exposes a stable section ID for independent vis
   assert.match(api, /safeSectionOverrides/);
   assert.match(api, /homepageSectionOverrides: safeSectionOverrides/);
 });
+
+
+test('homepage course catalog renders responsive bilingual category tiles with live published-course counts', async () => {
+  const home = await read('../src/components/HomeShowcaseSections.tsx');
+  assert.match(home, /function CategoryTileIcon/);
+  assert.match(home, /dynamicCategories\.map\(\(category, index\) =>/);
+  assert.match(home, /publishedCourses\.filter\(\(course\) => course\.category === category\.slug\)\.length/);
+  assert.match(home, /grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4/);
+  assert.match(home, /category\.nameBn : category\.nameEn/);
+  assert.match(home, /courseCount\.toLocaleString\(lang === 'bn' \? 'bn-BD' : 'en-US'\)/);
+  assert.match(home, /onSelectCategory\(category\.slug\);\s*onExploreCourses\(\);/);
+  assert.match(home, /aria-label=\{lang === 'bn' \? 'কোর্স ক্যাটাগরি' : 'Course categories'\}/);
+});
