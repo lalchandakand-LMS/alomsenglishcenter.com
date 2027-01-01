@@ -327,8 +327,8 @@ employeePortalRouter.patch('/employee/students/:studentUid', requireRole('employ
     if (displayName.length < 2 || displayName.length > 100) {
       res.status(400).json({ error: 'Student name must contain between 2 and 100 characters.' }); return;
     }
-    const normalizedPhone = phone.replace(/[\\s()+-]/g, '');
-    if (phone && !/^\\d{8,15}$/.test(normalizedPhone)) {
+    const normalizedPhone = phone.replace(/[\s()+-]/g, '');
+    if (phone && !/^\d{8,15}$/.test(normalizedPhone)) {
       res.status(400).json({ error: 'Please enter a valid mobile number.' }); return;
     }
     const db = getDb();
