@@ -247,10 +247,21 @@ export function AdminOperationsPanels({
     setBulkAttendanceSaving(true); setBulkRosterError(null); setBulkAttendanceMessage(null);
     let saved = 0; const failed: string[] = [];
     try {
-      for (let offset = 0; offset < selected.length; offset += 8) {
-        const chunk = selected.slice(offset, offset + 8);
-        const results = await Promise.allSettled(chunk.map((student) => adminApi.recordAttendance({ studentEmail: student.email, courseTitle: course.title, sessionDate: bulkSessionDate, mode: bulkAttendanceMode, status: bulkAttendanceStatuses[student.uid] as 'present' | 'late' | 'absent' | 'excused' })));
-        results.forEach((result, index) => { if (result.status === 'fulfilled') saved += 1; else failed.push(chunk[index].displayName || chunk[index].email); });
+      // Admin write actions are individually confirmation-gated. Keep these requests
+      // sequential so each confirmation is resolved before the next action is queued.
+      for (const student of selected) {
+        try {
+          await adminApi.recordAttendance({
+            studentEmail: student.email,
+            courseTitle: course.title,
+            sessionDate: bulkSessionDate,
+            mode: bulkAttendanceMode,
+            status: bulkAttendanceStatuses[student.uid] as 'present' | 'late' | 'absent' | 'excused',
+          });
+          saved += 1;
+        } catch {
+          failed.push(student.displayName || student.email);
+        }
       }
       setBulkAttendanceMessage('Saved ' + saved + ' of ' + selected.length + ' attendance records.' + (failed.length ? ' Failed: ' + failed.join(', ') + '.' : ''));
       if (saved > 0) await onReload();
