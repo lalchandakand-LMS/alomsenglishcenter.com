@@ -29,3 +29,19 @@ test('refund ledger page counters are explicitly scoped to the current page', ()
   assert.match(component, /Awaiting review · page/);
   assert.match(component, /Marked paid · page/);
 });
+
+test('marking a refund paid requires and displays a payout reference', () => {
+  assert.match(component, /payoutReferenceDrafts/);
+  assert.match(component, /Payout reference \/ Txn ID/);
+  assert.match(component, /if \(next === 'paid' && !payoutReference\)/);
+  assert.match(component, /payoutReference/);
+  assert.match(component, /row\.payoutReference/);
+  assert.match(apiClient, /payoutReference\?: string/);
+});
+
+test('refund status API requires payout reference only for paid transition', () => {
+  const adminRoutes = readFileSync(new URL('../server/routes/admin.ts', import.meta.url), 'utf8');
+  assert.match(adminRoutes, /A payout transaction\/reference ID is required before marking a refund paid/);
+  assert.match(adminRoutes, /payout_reference = \?/);
+  assert.match(adminRoutes, /payoutReference\.length > 191/);
+});

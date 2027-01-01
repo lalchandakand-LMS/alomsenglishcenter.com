@@ -1866,7 +1866,7 @@ function mapPaymentRefund(row: Record<string, unknown>) {
     userId: String(row.user_id), amountBdt: Number(row.amount_bdt || 0),
     reason: String(row.reason || ''), status: String(row.status),
     requestedBy: String(row.requested_by || ''), reviewedBy: String(row.reviewed_by || ''),
-    reviewNote: String(row.review_note || ''), requestedAt: String(row.requested_at || ''),
+    reviewNote: String(row.review_note || ''), payoutReference: String(row.payout_reference || ''), requestedAt: String(row.requested_at || ''),
     reviewedAt: String(row.reviewed_at || ''), paidAt: String(row.paid_at || ''),
   };
 }
@@ -1957,7 +1957,7 @@ adminRouter.post('/payments/:paymentId/refunds', requireAdminPin, async (req: Au
 
 adminRouter.patch('/refunds/:refundId/status', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
-    const body = req.body as { status?: unknown; note?: unknown };
+    const body = req.body as { status?: unknown; note?: unknown; payoutReference?: unknown };
     if (!['approved', 'rejected', 'paid'].includes(String(body.status))) {
       res.status(400).json({ error: 'Refund status must be approved, rejected or paid.' });
       return;
@@ -1966,12 +1966,21 @@ adminRouter.patch('/refunds/:refundId/status', requireAdminPin, async (req: Auth
       res.status(400).json({ error: 'Refund review note must be text.' });
       return;
     }
+    if (body.payoutReference !== undefined && typeof body.payoutReference !== 'string') {
+      res.status(400).json({ error: 'Payout reference must be text.' });
+      return;
+    }
     const status = String(body.status);
     const note = String(body.note || '').trim();
+    const payoutReference = String(body.payoutReference || '').trim();
+    if (payoutReference.length > 191) { res.status(400).json({ error: 'Payout reference must be 191 characters or fewer.' }); return; }
+    if (status === 'paid' && !payoutReference) { res.status(400).json({ error: 'A payout transaction/reference ID is required before marking a refund paid.' }); return; }
+    if (status !== 'paid' && payoutReference) { res.status(400).json({ error: 'Payout reference can only be recorded when confirming a payout.' }); return; }
     if (note.length > 1000) { res.status(400).json({ error: 'Refund review note must be 1000 characters or fewer.' }); return; }
     const db = getDb();
     const now = new Date().toISOString();
     const updated = await db.transaction(async (tx) => {
+      if (tx.client === 'mysql') await tx.get('SELECT id FROM payment_refunds WHERE id = ? FOR UPDATE', [req.params.refundId]);
       const refund = await tx.get<Record<string, unknown>>('SELECT * FROM payment_refunds WHERE id = ?', [req.params.refundId]);
       if (!refund) return { kind: 'missing' as const };
       const current = String(refund.status);
@@ -1979,9 +1988,9 @@ adminRouter.patch('/refunds/:refundId/status', requireAdminPin, async (req: Auth
         (current === 'approved' && status === 'paid');
       if (!allowed) return { kind: 'conflict' as const, current };
       const result = await tx.run(
-        `UPDATE payment_refunds SET status = ?, reviewed_by = ?, review_note = ?, reviewed_at = ?, paid_at = ?
+        `UPDATE payment_refunds SET status = ?, reviewed_by = ?, review_note = ?, reviewed_at = ?, paid_at = ?, payout_reference = ?
          WHERE id = ? AND status = ?`,
-        [status, req.user!.email, note, now, status === 'paid' ? now : '', req.params.refundId, current]
+        [status, req.user!.email, note, now, status === 'paid' ? now : '', status === 'paid' ? payoutReference : '', req.params.refundId, current]
       );
       if (result.changes !== 1) return { kind: 'conflict' as const, current };
       await tx.run(

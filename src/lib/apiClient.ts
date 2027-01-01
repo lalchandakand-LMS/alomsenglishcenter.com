@@ -1241,12 +1241,12 @@ export const apiClient = {
 
   getAdminRefunds: (filters: { page: number; limit?: number; status?: 'all' | 'requested' | 'approved' | 'rejected' | 'paid'; search?: string }) => {
     const params = new URLSearchParams({ page: String(filters.page), limit: String(filters.limit || 25), status: filters.status || 'all', search: filters.search || '' });
-    return request<{ refunds: Array<{ id: string; paymentId: string; txId: string; userId: string; amountBdt: number; reason: string; status: 'requested' | 'approved' | 'rejected' | 'paid'; requestedBy: string; reviewedBy: string; reviewNote: string; requestedAt: string; reviewedAt: string; paidAt: string }>; page: number; limit: number; total: number; totalPages: number }>(`/api/admin/refunds?${params.toString()}`);
+    return request<{ refunds: Array<{ id: string; paymentId: string; txId: string; userId: string; amountBdt: number; reason: string; status: 'requested' | 'approved' | 'rejected' | 'paid'; requestedBy: string; reviewedBy: string; reviewNote: string; payoutReference: string; requestedAt: string; reviewedAt: string; paidAt: string }>; page: number; limit: number; total: number; totalPages: number }>(`/api/admin/refunds?${params.toString()}`);
   },
   createAdminRefund: (paymentId: string, payload: { amountBdt: number; reason: string }) =>
     request<{ refund: { id: string; paymentId: string; txId: string; amountBdt: number; status: string } }>(`/api/admin/payments/${encodeURIComponent(paymentId)}/refunds`, { method: 'POST', body: JSON.stringify(payload) }),
-  updateAdminRefundStatus: (refundId: string, payload: { status: 'approved' | 'rejected' | 'paid'; note?: string }) =>
-    request<{ refund: { id: string; status: string; paidAt: string } }>(`/api/admin/refunds/${encodeURIComponent(refundId)}/status`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  updateAdminRefundStatus: (refundId: string, payload: { status: 'approved' | 'rejected' | 'paid'; note?: string; payoutReference?: string }) =>
+    request<{ refund: { id: string; status: string; paidAt: string; payoutReference: string } }>(`/api/admin/refunds/${encodeURIComponent(refundId)}/status`, { method: 'PATCH', body: JSON.stringify(payload) }),
 
   downloadAdminPaymentsCsv: async (filters: { status?: 'all' | 'pending' | 'verified' | 'rejected'; search?: string }) => {
     const params = new URLSearchParams({ status: filters.status || 'all', search: filters.search || '' });
