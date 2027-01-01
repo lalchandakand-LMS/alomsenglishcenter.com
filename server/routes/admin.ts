@@ -1966,6 +1966,10 @@ adminRouter.patch('/refunds/:refundId/status', requireAdminPin, async (req: Auth
       res.status(400).json({ error: 'Refund review note must be text.' });
       return;
     }
+    if (body.payoutReference !== undefined && typeof body.payoutReference !== 'string') {
+      res.status(400).json({ error: 'Payout reference must be text.' });
+      return;
+    }
     const status = String(body.status);
     const note = String(body.note || '').trim();
     const payoutReference = String(body.payoutReference || '').trim();
