@@ -1241,7 +1241,7 @@ export const apiClient = {
 
   getAdminRefunds: (filters: { page: number; limit?: number; status?: 'all' | 'requested' | 'approved' | 'rejected' | 'paid'; search?: string }) => {
     const params = new URLSearchParams({ page: String(filters.page), limit: String(filters.limit || 25), status: filters.status || 'all', search: filters.search || '' });
-    return request<{ refunds: Array<{ id: string; paymentId: string; txId: string; userId: string; amountBdt: number; reason: string; status: 'requested' | 'approved' | 'rejected' | 'paid'; requestedBy: string; reviewedBy: string; reviewNote: string; requestedAt: string; reviewedAt: string; paidAt: string }>; page: number; limit: number; total: number; totalPages: number }>(`/api/admin/refunds?${params.toString()}`);
+    return request<{ refunds: Array<{ id: string; paymentId: string; txId: string; userId: string; amountBdt: number; reason: string; status: 'requested' | 'approved' | 'rejected' | 'paid'; requestedBy: string; reviewedBy: string; reviewNote: string; payoutReference: string; requestedAt: string; reviewedAt: string; paidAt: string }>; page: number; limit: number; total: number; totalPages: number }>(`/api/admin/refunds?${params.toString()}`);
   },
   createAdminRefund: (paymentId: string, payload: { amountBdt: number; reason: string }) =>
     request<{ refund: { id: string; paymentId: string; txId: string; amountBdt: number; status: string } }>(`/api/admin/payments/${encodeURIComponent(paymentId)}/refunds`, { method: 'POST', body: JSON.stringify(payload) }),
