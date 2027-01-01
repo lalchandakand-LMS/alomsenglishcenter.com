@@ -43,6 +43,10 @@ test('schema migrations are recorded once and do not replay legacy data updates'
     assert.equal(branchRoomsTable?.name, 'branch_rooms');
     const refundLedgerTable = await db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'payment_refunds'");
     assert.equal(refundLedgerTable?.name, 'payment_refunds');
+    const refundColumns = await db.all<{ name: string }>("PRAGMA table_info(payment_refunds)");
+    assert.ok(refundColumns.some((column) => column.name === 'payout_reference'));
+    const refundMigration = await db.get<{ migration_id: string }>("SELECT migration_id FROM schema_migrations WHERE migration_id = '048_refund_payout_reference.sql'");
+    assert.equal(refundMigration?.migration_id, '048_refund_payout_reference.sql');
     const websiteChatConversations = await db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'website_chat_conversations'");
     const websiteChatMessages = await db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'website_chat_messages'");
     const consentAuditTable = await db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'communication_consent_audit'");
@@ -110,6 +114,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '045_academic_exam_classification.sql',
         '046_question_bank.sql',
         '047_communication_audience_filter_capacity.sql',
+        '048_refund_payout_reference.sql',
       ]
     );
 
@@ -485,7 +490,7 @@ test('legacy Admin databases receive teacher verification columns through idempo
     );
     assert.deepEqual(new Set(classroomTables.map((row) => row.name)), new Set(['live_classroom_members', 'live_classroom_signals']));
     const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
-    assert.equal(Number(total?.count), 47, 'the legacy repair should apply every migration, including communication audience filter capacity');
+    assert.equal(Number(total?.count), 48, 'the legacy repair should apply every migration, including communication audience filter capacity');
     await runMigrations(legacyDb);
     const repeatedTotal = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
     assert.equal(Number(repeatedTotal?.count), Number(total?.count), 're-running migrations must remain idempotent');
