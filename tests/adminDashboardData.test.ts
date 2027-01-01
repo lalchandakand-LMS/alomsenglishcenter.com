@@ -143,8 +143,12 @@ test('bulk attendance serializes confirmation-gated Admin writes and records ind
   const handler = panels.slice(start, end);
   assert.match(handler, /for \(const student of selected\)/);
   assert.match(handler, /await adminApi\.recordAttendance\(/);
-  assert.match(handler, /catch \{/);
+  assert.match(handler, /catch \(error\)/);
   assert.match(handler, /failed\.push\(student\.displayName \|\| student\.email\)/);
+  assert.match(handler, /error\.message === 'Action cancelled by administrator\.'/);
+  assert.match(handler, /cancelled = true;\s*break;/);
+  assert.match(handler, /Remaining records were cancelled by the administrator\./);
+  assert.match(handler, /failed\.length === 0 && !cancelled\) setBulkAttendanceStatuses\(\{\}\)/);
   assert.doesNotMatch(handler, /Promise\.allSettled|Promise\.all\(/,
     'confirmation-gated attendance writes must not overlap and reject each other');
 });

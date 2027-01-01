@@ -50,3 +50,17 @@ test('destructive Admin operations require the shared confirmation gate or an ex
     'clearing audit history must require the explicit CLEAR phrase before calling the API');
   assert.match(operations, /A security record of this action will be retained/);
 });
+
+ 
+test('bulk attendance stops after Admin cancels confirmation and preserves unsaved selections', () => {
+  const start = operations.indexOf('const saveBulkAttendance = async () =>');
+  const end = operations.indexOf('const [courseOptionSearch', start);
+  assert.ok(start >= 0 && end > start, 'bulk attendance save handler must exist');
+  const handler = operations.slice(start, end);
+  assert.match(handler, /for \(const student of selected\)/);
+  assert.match(handler, /await adminApi\.recordAttendance\(/);
+  assert.match(handler, /error\.message === 'Action cancelled by administrator\.'/);
+  assert.match(handler, /cancelled = true;\s*break;/);
+  assert.match(handler, /Remaining records were cancelled by the administrator\./);
+  assert.match(handler, /failed\.length === 0 && !cancelled\) setBulkAttendanceStatuses\(\{\}\)/);
+});
