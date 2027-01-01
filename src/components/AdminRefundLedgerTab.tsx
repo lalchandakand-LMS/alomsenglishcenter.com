@@ -7,7 +7,7 @@ import { confirmAction } from '../utils/confirmDialog';
 type RefundStatus = 'requested' | 'approved' | 'rejected' | 'paid';
 type RefundRow = {
   id: string; paymentId: string; txId: string; userId: string; amountBdt: number; reason: string;
-  status: RefundStatus; requestedBy: string; reviewedBy: string; reviewNote: string;
+  status: RefundStatus; requestedBy: string; reviewedBy: string; reviewNote: string; payoutReference: string;
   requestedAt: string; reviewedAt: string; paidAt: string;
 };
 type VerifiedPayment = { id: string; txId: string; studentName: string; courseTitle: string; amountBdt: number; status: string };
@@ -25,6 +25,7 @@ export function AdminRefundLedgerTab({ lang }: { lang: AppLanguage }) {
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [payoutReferenceDrafts, setPayoutReferenceDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -80,12 +81,14 @@ export function AdminRefundLedgerTab({ lang }: { lang: AppLanguage }) {
 
   const transition = async (row: RefundRow, next: 'approved' | 'rejected' | 'paid') => {
     const note = noteDrafts[row.id] || '';
+    const payoutReference = (payoutReferenceDrafts[row.id] || '').trim();
+    if (next === 'paid' && !payoutReference) { setError(bn ? 'পেআউটের ট্রানজ্যাকশন/রেফারেন্স আইডি দিন।' : 'Enter the payout transaction/reference ID before confirming payment.'); return; }
     if (next === 'paid' && !(await confirmAction(bn ? 'আপনি কি নিশ্চিত যে টাকা ফেরত দেওয়া সম্পন্ন হয়েছে?' : 'Confirm that the refund payout has actually been completed?', { title: bn ? 'রিফান্ড নিশ্চিত করুন' : 'Confirm refund payout', confirmLabel: bn ? 'সম্পন্ন হয়েছে' : 'Payout completed' }))) return;
     setBusy(true);
     setError('');
     setMessage('');
     try {
-      await apiClient.updateAdminRefundStatus(row.id, { status: next, note });
+      await apiClient.updateAdminRefundStatus(row.id, { status: next, note, ...(next === 'paid' ? { payoutReference } : {}) });
       setMessage(bn ? 'রিফান্ডের অবস্থা আপডেট হয়েছে।' : 'Refund status updated.');
       await load();
     } catch (err) {
@@ -160,11 +163,14 @@ export function AdminRefundLedgerTab({ lang }: { lang: AppLanguage }) {
               <td className="max-w-[220px] whitespace-normal px-4 py-3 text-slate-300">{row.reason}</td>
               <td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${row.status === 'paid' ? 'bg-emerald-500/15 text-emerald-300' : row.status === 'rejected' ? 'bg-rose-500/15 text-rose-300' : row.status === 'approved' ? 'bg-sky-500/15 text-sky-300' : 'bg-amber-500/15 text-amber-300'}`}>{statusLabel(row.status)}</span></td>
               <td className="px-4 py-3"><input aria-label={`Review note ${row.txId}`} value={noteDrafts[row.id] ?? row.reviewNote} maxLength={1000} onChange={(event) => setNoteDrafts((current) => ({ ...current, [row.id]: event.target.value }))} className="h-8 w-44 rounded-lg border border-slate-700 bg-slate-950 px-2 text-[11px] text-white" placeholder={bn ? 'ঐচ্ছিক নোট' : 'Optional note'} /></td>
-              <td className="px-4 py-3"><div className="flex flex-wrap gap-1">
+              <td className="px-4 py-3"><div className="flex min-w-44 flex-col gap-2">
+                {row.status === 'approved' && <input aria-label={`Payout reference ${row.txId}`} value={payoutReferenceDrafts[row.id] || ''} maxLength={191} onChange={(event) => setPayoutReferenceDrafts((current) => ({ ...current, [row.id]: event.target.value }))} placeholder={bn ? 'পেআউট রেফারেন্স / Txn ID *' : 'Payout reference / Txn ID *'} className="h-8 w-48 rounded-lg border border-orange-400/30 bg-slate-950 px-2 text-[11px] text-white" />}
+                {row.status === 'paid' && <span className="break-all text-[10px] text-emerald-300">{bn ? 'পেআউট রেফারেন্স:' : 'Payout ref:'} {row.payoutReference || '—'}</span>}
+                <div className="flex flex-wrap gap-1">
                 {row.status === 'requested' && <><button type="button" disabled={busy} onClick={() => void transition(row, 'approved')} className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2 py-1.5 font-bold text-emerald-300"><CheckCircle2 className="h-3 w-3" />{bn ? 'অনুমোদন' : 'Approve'}</button><button type="button" disabled={busy} onClick={() => void transition(row, 'rejected')} className="inline-flex items-center gap-1 rounded-lg bg-rose-500/15 px-2 py-1.5 font-bold text-rose-300"><XCircle className="h-3 w-3" />{bn ? 'বাতিল' : 'Reject'}</button></>}
                 {row.status === 'approved' && <button type="button" disabled={busy} onClick={() => void transition(row, 'paid')} className="inline-flex items-center gap-1 rounded-lg bg-orange-500/15 px-2 py-1.5 font-bold text-orange-300"><ShieldAlert className="h-3 w-3" />{bn ? 'পেআউট নিশ্চিত' : 'Confirm payout'}</button>}
                 {row.status !== 'requested' && row.status !== 'approved' && <span className="text-[10px] text-slate-500">—</span>}
-              </div></td>
+              </div></div></td>
             </tr>)}
             {!rows.length && <tr><td colSpan={6} className="px-4 py-12 text-center text-slate-500">{busy ? (bn ? 'লোড হচ্ছে…' : 'Loading…') : (bn ? 'কোনো রিফান্ড রেকর্ড নেই।' : 'No refund records found.')}</td></tr>}
           </tbody>
@@ -178,6 +184,6 @@ export function AdminRefundLedgerTab({ lang }: { lang: AppLanguage }) {
         <button type="button" disabled={busy || page >= totalPages} onClick={() => setPage((value) => Math.min(totalPages, value + 1))} className="rounded-lg border border-slate-600 px-3 py-2 font-bold disabled:opacity-40">{bn ? 'পরের পৃষ্ঠা' : 'Next'}</button>
       </div>
     </div>
-    <p className="text-[10px] leading-5 text-slate-500">{bn ? 'গুরুত্বপূর্ণ: “পরিশোধিত” মানে Admin পেআউট সম্পন্ন হওয়ার বিষয়টি নিশ্চিত করেছেন। এই মডিউল নিজে থেকে bKash/Nagad বা অন্য গেটওয়েতে টাকা পাঠায় না।' : 'Important: “Paid” records an Admin-confirmed payout. This module does not send money through bKash, Nagad or any other gateway.'}</p>
+    <p className="text-[10px] leading-5 text-slate-500">{bn ? 'গুরুত্বপূর্ণ: “পরিশোধিত” মানে Admin পেআউট সম্পন্ন হওয়ার বিষয়টি নিশ্চিত করেছেন এবং রেফারেন্স আইডি সংরক্ষণ করেছেন। এই মডিউল নিজে থেকে bKash/Nagad বা অন্য গেটওয়েতে টাকা পাঠায় না।' : 'Important: “Paid” records an Admin-confirmed payout and requires its transaction/reference ID. This module does not send money through bKash, Nagad or any other gateway.'}</p>
   </div>;
 }
