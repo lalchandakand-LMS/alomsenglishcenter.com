@@ -1725,10 +1725,6 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
       res.status(400).json({ error: 'Status must be verified or rejected.' });
       return;
     }
-    if (body.payoutReference !== undefined && typeof body.payoutReference !== 'string') {
-      res.status(400).json({ error: 'Payout reference must be text.' });
-      return;
-    }
     if (body.note !== undefined && typeof body.note !== 'string') {
       res.status(400).json({ error: 'Payment verification note must be text.' });
       return;
