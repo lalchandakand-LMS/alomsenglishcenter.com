@@ -6949,6 +6949,13 @@ test('support tickets enforce student ownership and assigned employee scope', as
     assert.equal(secondEmployeeLogin.status,200);
     const foreignEmployeeLogin=await apiJson<{token:string}>('/api/auth/login',{method:'POST',body:{email:'support-agent-foreign-'+marker+'@example.com',password:'SupportSecure!2026'}});
     assert.equal(foreignEmployeeLogin.status,200);
+
+    // A Support Staff job title alone must never grant access without the explicit permission row.
+    await db.run('DELETE FROM employee_permissions WHERE user_uid=? AND permission_key=?',[secondEmployeeUid,'support.tickets.manage']);
+    const titleOnlySupportDenied=await apiJson('/api/employee/support/tickets',{token:secondEmployeeLogin.data.token});
+    assert.equal(titleOnlySupportDenied.status,403,'Support Staff job title must not grant support ticket access without support.tickets.manage');
+    await db.run('INSERT INTO employee_permissions (id,user_uid,permission_key,created_at) VALUES (?,?,?,?)',[crypto.randomUUID(),secondEmployeeUid,'support.tickets.manage',new Date().toISOString()]);
+
     const foreignQueue=await apiJson<{tickets:Array<{id:string}>}>('/api/employee/support/tickets',{token:foreignEmployeeLogin.data.token});
     assert.equal(foreignQueue.status,200);
     assert.equal(foreignQueue.data.tickets.some(ticket=>ticket.id===created.data.ticketId),false,'Employees in another branch must not see this ticket.');
