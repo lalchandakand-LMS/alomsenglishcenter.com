@@ -4969,6 +4969,27 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   assert.equal(studentCreated.status, 201);
   assert.equal(studentCreated.data.student.branchId, branch.id);
 
+  const updatedStudent = await apiJson<{ student: { uid: string; displayName: string; phone: string; email: string } }>(
+    '/api/employee/students/' + encodeURIComponent(studentCreated.data.student.uid),
+    { method: 'PATCH', token: newToken, body: { displayName: 'Updated Branch Student', phone: '+880 1712-345678' } },
+  );
+  assert.equal(updatedStudent.status, 200);
+  assert.equal(updatedStudent.data.student.displayName, 'Updated Branch Student');
+  assert.equal(updatedStudent.data.student.phone, '+880 1712-345678');
+  assert.equal(updatedStudent.data.student.email, studentEmail, 'Employee edits must not change the student login email.');
+  const updatedStudentRow = await db.get<{ display_name: string; phone: string }>(
+    'SELECT display_name, phone FROM users WHERE uid = ?', [studentCreated.data.student.uid],
+  );
+  assert.deepEqual(updatedStudentRow, { display_name: 'Updated Branch Student', phone: '+880 1712-345678' });
+  const invalidStudentEdit = await apiJson('/api/employee/students/' + encodeURIComponent(studentCreated.data.student.uid), {
+    method: 'PATCH', token: newToken, body: { displayName: 'X', phone: 'not-a-number' },
+  });
+  assert.equal(invalidStudentEdit.status, 400, 'Invalid student profile data must be rejected.');
+  const readOnlyStudentEdit = await apiJson('/api/employee/students/' + encodeURIComponent(studentCreated.data.student.uid), {
+    method: 'PATCH', token: studentToken, body: { displayName: 'Unauthorized Change', phone: '' },
+  });
+  assert.ok(readOnlyStudentEdit.status === 401 || readOnlyStudentEdit.status === 403, 'Student accounts must not use employee profile editing routes.');
+
   if (otherBranch?.id) {
     const otherUid = 'usr-employee-scope-' + crypto.randomUUID();
     const otherEmail = `other-branch-${Date.now()}@example.com`;
@@ -4980,6 +5001,12 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
     assert.equal(list.status, 200);
     assert.ok(list.data.students.some((student) => student.uid === studentCreated.data.student.uid));
     assert.ok(!list.data.students.some((student) => student.uid === otherUid), 'employee must not read students from another branch');
+    const crossBranchStudentEdit = await apiJson('/api/employee/students/' + encodeURIComponent(otherUid), {
+      method: 'PATCH', token: newToken, body: { displayName: 'Cross Branch Tampering', phone: '' },
+    });
+    assert.equal(crossBranchStudentEdit.status, 404, 'Employee must not update students assigned to another branch.');
+    const untouchedOtherStudent = await db.get<{ display_name: string }>('SELECT display_name FROM users WHERE uid = ?', [otherUid]);
+    assert.equal(untouchedOtherStudent?.display_name, 'Other Branch Student');
   } else {
     const list = await apiJson<{ students: Array<{ uid: string }> }>('/api/employee/students', { token: newToken });
     assert.equal(list.status, 200);
