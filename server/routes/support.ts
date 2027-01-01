@@ -76,7 +76,9 @@ supportRouter.get('/employee/support/tickets',requireRole('employee'),requireSup
  catch{res.status(500).json({error:'Unable to load branch support tickets.'});}
 });
 supportRouter.patch('/employee/support/tickets/:ticketId',requireRole('employee'),requireSupportPermission,async(req:AuthenticatedRequest,res)=>{
-  const status=typeof req.body?.status==='string'&&statuses.has(req.body.status)?req.body.status:'in_progress',now=new Date().toISOString(),branch=String(req.user?.branchId||'');
+  const status=typeof req.body?.status==='string'&&statuses.has(req.body.status)?req.body.status:'';
+  if(!status){res.status(400).json({error:'Provide a valid support ticket status.'});return;}
+  const now=new Date().toISOString(),branch=String(req.user?.branchId||'');
   try{
     const result=await getDb().run(
       "UPDATE support_tickets SET assigned_employee_uid=?,status=?,updated_at=?,resolved_at=? WHERE id=? AND branch_id=? AND (assigned_employee_uid=? OR assigned_employee_uid IS NULL) AND status <> 'closed'",
