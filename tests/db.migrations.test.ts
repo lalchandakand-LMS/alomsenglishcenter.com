@@ -289,8 +289,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 47);
-    assert.equal(Number(b?.count), 47);
+    assert.equal(Number(a?.count), 48);
+    assert.equal(Number(b?.count), 48);
   } finally {
     await first.close();
     await second.close();
@@ -302,6 +302,8 @@ test('legacy schema with missing additive lesson columns is repaired without rep
   const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
   try {
     await runMigrations(db);
+    // Simulate the older schema before the payout-reference migration was applied.
+    await db.exec('ALTER TABLE payment_refunds DROP COLUMN payout_reference');
     await db.run(
       'INSERT INTO lessons (id, course_id, title) VALUES (?, ?, ?)',
       ['legacy-lesson', 'legacy-course', 'Existing lesson']
@@ -452,6 +454,8 @@ test('legacy Admin databases receive teacher verification columns through idempo
   const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
   try {
     await runMigrations(db);
+    // Simulate the older schema before the payout-reference migration was applied.
+    await db.exec('ALTER TABLE payment_refunds DROP COLUMN payout_reference');
     for (const column of [
       'teacher_verification_status',
       'teacher_document_url',
