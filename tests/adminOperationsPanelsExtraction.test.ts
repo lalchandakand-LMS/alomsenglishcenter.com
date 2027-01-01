@@ -50,3 +50,20 @@ test('destructive Admin operations require the shared confirmation gate or an ex
     'clearing audit history must require the explicit CLEAR phrase before calling the API');
   assert.match(operations, /A security record of this action will be retained/);
 });
+
+
+test('bulk attendance serializes individually confirmation-gated writes', () => {
+  const saveStart = operations.indexOf('const saveBulkAttendance = async () => {');
+  const saveEnd = operations.indexOf('const [courseOptionSearch', saveStart);
+  assert.ok(saveStart >= 0 && saveEnd > saveStart, 'bulk attendance save handler must remain discoverable');
+  const saveHandler = operations.slice(saveStart, saveEnd);
+
+  assert.match(saveHandler, /for \(const student of selected\)/,
+    'each attendance write must await completion before the next confirmation-gated write');
+  assert.match(saveHandler, /await adminApi\.recordAttendance\(/,
+    'each selected attendance record must use the Admin API confirmation gate');
+  assert.doesNotMatch(saveHandler, /Promise\.allSettled|Promise\.all\(/,
+    'parallel attendance writes race the single pending Admin confirmation dialog');
+  assert.match(dashboard, /'recordAttendance'/,
+    'recordAttendance must remain protected by explicit Admin confirmation');
+});
