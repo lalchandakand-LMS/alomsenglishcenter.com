@@ -6961,6 +6961,8 @@ test('support tickets enforce student ownership and assigned employee scope', as
     assert.equal(foreignQueue.data.tickets.some(ticket=>ticket.id===created.data.ticketId),false,'Employees in another branch must not see this ticket.');
     const foreignClaim=await apiJson('/api/employee/support/tickets/'+encodeURIComponent(created.data.ticketId),{method:'PATCH',token:foreignEmployeeLogin.data.token,body:{status:'in_progress'}});
     assert.equal(foreignClaim.status,409,'Employees in another branch must not claim this ticket.');
+    const invalidEmployeeStatus=await apiJson('/api/employee/support/tickets/'+encodeURIComponent(created.data.ticketId),{method:'PATCH',token:employeeLogin.data.token,body:{status:'not-a-valid-status'}});
+    assert.equal(invalidEmployeeStatus.status,400,'Employees must not silently mutate a ticket when an invalid status is supplied.');
     const foreignReply=await apiJson('/api/employee/support/tickets/'+encodeURIComponent(created.data.ticketId)+'/messages',{method:'POST',token:foreignEmployeeLogin.data.token,body:{body:'Unauthorized cross-branch reply.'}});
     assert.equal(foreignReply.status,404,'Employees in another branch must not reply to this ticket.');
     const otherStudentReply=await apiJson('/api/support/tickets/'+encodeURIComponent(created.data.ticketId)+'/messages',{method:'POST',token:otherStudentToken,body:{body:'Unauthorized other student reply.'}});
