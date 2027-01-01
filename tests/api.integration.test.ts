@@ -1454,7 +1454,7 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(approveRefund.data.refund.status, 'approved');
   const paidRefund = await apiJson<{ refund: { status: string; paidAt: string } }>(
     `/api/admin/refunds/${refundRequest.data.refund.id}/status`,
-    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'paid', note: 'Manual payout confirmed' } }
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'paid', note: 'Manual payout confirmed', payoutReference: 'REFUND-TXN-2027-001' } }
   );
   assert.equal(paidRefund.status, 200);
   assert.equal(paidRefund.data.refund.status, 'paid');
