@@ -1246,7 +1246,7 @@ export const apiClient = {
   createAdminRefund: (paymentId: string, payload: { amountBdt: number; reason: string }) =>
     request<{ refund: { id: string; paymentId: string; txId: string; amountBdt: number; status: string } }>(`/api/admin/payments/${encodeURIComponent(paymentId)}/refunds`, { method: 'POST', body: JSON.stringify(payload) }),
   updateAdminRefundStatus: (refundId: string, payload: { status: 'approved' | 'rejected' | 'paid'; note?: string; payoutReference?: string }) =>
-    request<{ refund: { id: string; status: string; paidAt: string } }>(`/api/admin/refunds/${encodeURIComponent(refundId)}/status`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    request<{ refund: { id: string; status: string; paidAt: string; payoutReference: string } }>(`/api/admin/refunds/${encodeURIComponent(refundId)}/status`, { method: 'PATCH', body: JSON.stringify(payload) }),
 
   downloadAdminPaymentsCsv: async (filters: { status?: 'all' | 'pending' | 'verified' | 'rejected'; search?: string }) => {
     const params = new URLSearchParams({ status: filters.status || 'all', search: filters.search || '' });
