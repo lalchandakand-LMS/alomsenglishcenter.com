@@ -246,13 +246,29 @@ export function AdminOperationsPanels({
     if (!selected.length) { setBulkRosterError('Choose a status for at least one student.'); return; }
     setBulkAttendanceSaving(true); setBulkRosterError(null); setBulkAttendanceMessage(null);
     let saved = 0; const failed: string[] = [];
+    let cancelled = false;
     try {
-      for (let offset = 0; offset < selected.length; offset += 8) {
-        const chunk = selected.slice(offset, offset + 8);
-        const results = await Promise.allSettled(chunk.map((student) => adminApi.recordAttendance({ studentEmail: student.email, courseTitle: course.title, sessionDate: bulkSessionDate, mode: bulkAttendanceMode, status: bulkAttendanceStatuses[student.uid] as 'present' | 'late' | 'absent' | 'excused' })));
-        results.forEach((result, index) => { if (result.status === 'fulfilled') saved += 1; else failed.push(chunk[index].displayName || chunk[index].email); });
+      // The Admin confirmation proxy supports one pending action at a time.
+      // Sequential requests ensure every selected student gets a real confirmation.
+      for (const student of selected) {
+        try {
+          await adminApi.recordAttendance({
+            studentEmail: student.email,
+            courseTitle: course.title,
+            sessionDate: bulkSessionDate,
+            mode: bulkAttendanceMode,
+            status: bulkAttendanceStatuses[student.uid] as 'present' | 'late' | 'absent' | 'excused',
+          });
+          saved += 1;
+        } catch (error) {
+          if (error instanceof Error && error.message === 'Action cancelled by administrator.') {
+            cancelled = true;
+            break;
+          }
+          failed.push(student.displayName || student.email);
+        }
       }
-      setBulkAttendanceMessage('Saved ' + saved + ' of ' + selected.length + ' attendance records.' + (failed.length ? ' Failed: ' + failed.join(', ') + '.' : ''));
+      setBulkAttendanceMessage('Saved ' + saved + ' of ' + selected.length + ' attendance records.' + (cancelled ? ' Remaining records were cancelled by the administrator.' : '') + (failed.length ? ' Failed: ' + failed.join(', ') + '.' : ''));
       if (saved > 0) await onReload();
       if (failed.length === 0) setBulkAttendanceStatuses({});
     } catch (error) { setBulkRosterError(error instanceof Error ? error.message : 'Unable to save class attendance.'); }
