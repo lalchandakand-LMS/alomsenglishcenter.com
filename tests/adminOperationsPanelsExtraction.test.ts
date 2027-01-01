@@ -16,3 +16,37 @@ test('Admin operations panel is mounted from its dedicated module with shared ta
   assert.match(dashboard, /teachingOverviewStatus=\{teachingOverviewStatus\}/);
   assert.match(operations, /teachingOverviewStatus: \{ loading: boolean; error: string \}/);
 });
+
+
+test('every visible Admin navigation item has a shared tab type and reaches a rendered workspace', () => {
+  const navStart = dashboard.indexOf('const navGroups: PortalNavGroup[] = [');
+  const navEnd = dashboard.indexOf('const handleSaveSettings =', navStart);
+  assert.ok(navStart >= 0 && navEnd > navStart, 'Admin navigation definition must remain discoverable');
+  const navSource = dashboard.slice(navStart, navEnd);
+  const navIds = [...navSource.matchAll(/\{ id: '([^']+)'/g)].map((match) => match[1]);
+  const typedIds = [...tabTypes.matchAll(/^\s*\|\s*'([^']+)'/gm)].map((match) => match[1]);
+
+  assert.ok(navIds.length >= 40, 'Admin navigation should retain its complete workspace catalogue');
+  assert.equal(new Set(navIds).size, navIds.length, 'visible Admin tab IDs must be unique');
+  for (const id of navIds) {
+    assert.ok(typedIds.includes(id), `visible Admin tab "${id}" must be represented by AdminTab`);
+  }
+  assert.match(dashboard, /onSelectTab=\{\(id\) => setActiveTab\(id as AdminTab\)\}/);
+  assert.match(dashboard, /tab=\{activeTab\}/);
+  assert.match(dashboard, /activeTab === 'communications'[\s\S]*?<AdminOperationsPanels/);
+});
+
+test('destructive Admin operations require the shared confirmation gate or an explicit typed audit-log confirmation', () => {
+  const confirmationBlock = dashboard.match(/const confirmedMethods = new Set\(\[([\s\S]*?)\]\);/);
+  assert.ok(confirmationBlock, 'Admin write confirmation allowlist must exist');
+  const confirmed = new Set([...confirmationBlock[1].matchAll(/'([A-Za-z0-9]+)'/g)].map((match) => match[1]));
+  for (const method of ['deleteAdminCourse', 'deleteBranchManager', 'deleteGuardianReport', 'deleteAdmissionApplication', 'deleteCourseBatch', 'deleteLiveClass', 'deleteCoupon']) {
+    assert.ok(confirmed.has(method), `${method} must use the shared confirmation gate`);
+  }
+
+  const clearAction = operations.indexOf('adminApi.clearAdminActivityLogs(\'CLEAR\')');
+  const typedPrompt = operations.lastIndexOf("confirmation !== 'CLEAR'", clearAction);
+  assert.ok(clearAction >= 0 && typedPrompt >= 0 && typedPrompt < clearAction,
+    'clearing audit history must require the explicit CLEAR phrase before calling the API');
+  assert.match(operations, /A security record of this action will be retained/);
+});
