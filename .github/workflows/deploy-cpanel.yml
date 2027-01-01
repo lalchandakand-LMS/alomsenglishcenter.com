@@ -96,6 +96,7 @@ on:
       - 'src/components/AdminOperationsPanels.tsx'
       - 'src/components/AdminEmployeeManagementPanel.tsx'
       - 'src/components/AdminCommunicationsTab.tsx'
+      - 'src/components/AdminRefundLedgerTab.tsx'
       - 'src/components/CommunicationsWorkspace.tsx'
       - 'src/components/StudentFeeLedgerPanel.tsx'
       - 'server/routes/communications.ts'
