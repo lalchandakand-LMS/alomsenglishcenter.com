@@ -133,3 +133,18 @@ test('Admin teaching overview failures cannot render false zero grading or assig
   assert.match(dashboard, /setTeachingOverviewStatus\(\{ loading: false, error: '' \}\)/);
   assert.match(dashboard, /setTeachingOverviewStatus\(\{ loading: false, error: error instanceof Error/);
 });
+
+
+test('bulk attendance serializes confirmation-gated Admin writes and records individual failures', () => {
+  const panels = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminOperationsPanels.tsx'), 'utf8');
+  const start = panels.indexOf('const saveBulkAttendance = async () =>');
+  const end = panels.indexOf('const [courseOptionSearch', start);
+  assert.ok(start >= 0 && end > start, 'bulk attendance save handler must exist');
+  const handler = panels.slice(start, end);
+  assert.match(handler, /for \(const student of selected\)/);
+  assert.match(handler, /await adminApi\.recordAttendance\(/);
+  assert.match(handler, /catch \{/);
+  assert.match(handler, /failed\.push\(student\.displayName \|\| student\.email\)/);
+  assert.doesNotMatch(handler, /Promise\.allSettled|Promise\.all\(/,
+    'confirmation-gated attendance writes must not overlap and reject each other');
+});
