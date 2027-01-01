@@ -317,6 +317,51 @@ employeePortalRouter.post('/employee/students', requireRole('employee'), require
   }
 });
 
+employeePortalRouter.patch('/employee/students/:studentUid', requireRole('employee'), requireEmployeePermission('students.manage'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const body = (req.body || {}) as { displayName?: unknown; phone?: unknown };
+    const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
+    const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+    if (displayName.length < 2 || displayName.length > 100) {
+      res.status(400).json({ error: 'Student name must contain between 2 and 100 characters.' }); return;
+    }
+    const normalizedPhone = phone.replace(/[\s()+-]/g, '');
+    if (phone && !/^\d{8,15}$/.test(normalizedPhone)) {
+      res.status(400).json({ error: 'Please enter a valid mobile number.' }); return;
+    }
+    const db = getDb();
+    const student = await db.get<{ uid: string; email: string }>(
+      "SELECT uid, email FROM users WHERE uid = ? AND role = 'student' AND branch_id = ? AND active = 1",
+      [req.params.studentUid, branchId]
+    );
+    if (!student) { res.status(404).json({ error: 'Student was not found in your assigned branch.' }); return; }
+    if (normalizedPhone) {
+      const duplicatePhone = await db.get<{ uid: string }>(
+        "SELECT uid FROM users WHERE uid <> ? AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(phone, ''), ' ', ''), '-', ''), '(', ''), ')', ''), '+', '') = ? LIMIT 1",
+        [student.uid, normalizedPhone]
+      );
+      if (duplicatePhone) { res.status(409).json({ error: 'This mobile number is already linked to another account.' }); return; }
+    }
+    const now = new Date().toISOString();
+    await db.transaction(async (tx) => {
+      await tx.run(
+        "UPDATE users SET display_name = ?, phone = ? WHERE uid = ? AND role = 'student' AND branch_id = ? AND active = 1",
+        [displayName, phone, student.uid, branchId]
+      );
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [crypto.randomUUID(), req.user!.email, 'employee', 'employee_student_updated', 'Employee ' + req.user!.uid + ' updated student ' + student.uid + ' in assigned branch ' + branchId + '.', now]
+      );
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ student: { uid: student.uid, email: student.email, displayName, phone } });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to update branch student.' });
+  }
+});
+
 employeePortalRouter.patch('/employee/admissions/:applicationId/review', requireRole('employee'), requireEmployeePermission('admissions.review'), async (req: AuthenticatedRequest, res) => {
   try {
     const branchId = await getActiveEmployeeBranch(req);

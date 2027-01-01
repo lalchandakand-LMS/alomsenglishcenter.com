@@ -1373,6 +1373,9 @@ export const apiClient = {
   createEmployeeStudent: (payload: { displayName: string; email: string; phone?: string; password: string }) =>
     request<{ student: { uid: string; email: string; displayName: string; phone: string; createdAt: string; branchId: string } }>('/api/employee/students', { method: 'POST', body: JSON.stringify(payload) }),
 
+  updateEmployeeStudent: (uid: string, payload: { displayName: string; phone?: string }) =>
+    request<{ student: { uid: string; email: string; displayName: string; phone: string } }>('/api/employee/students/' + encodeURIComponent(uid), { method: 'PATCH', body: JSON.stringify(payload) }),
+
   getEmployeeMarketing: () => request<{ seo: any; campaigns: any[] }>('/api/employee/marketing'),
   getEmployeeMarketingCampaigns: () => request<{ campaigns: any[] }>('/api/employee/marketing/campaigns'),
   saveEmployeeMarketingSeo: (seo: unknown) => request<{ seo: any; campaigns: any[] }>('/api/employee/marketing/seo', { method: 'PUT', body: JSON.stringify(seo) }),
