@@ -246,9 +246,11 @@ export function AdminOperationsPanels({
     if (!selected.length) { setBulkRosterError('Choose a status for at least one student.'); return; }
     setBulkAttendanceSaving(true); setBulkRosterError(null); setBulkAttendanceMessage(null);
     let saved = 0; const failed: string[] = [];
+    let cancelled = false;
     try {
       // Admin write actions are individually confirmation-gated. Keep these requests
       // sequential so each confirmation is resolved before the next action is queued.
+      // A cancelled confirmation must stop the batch rather than prompting repeatedly.
       for (const student of selected) {
         try {
           await adminApi.recordAttendance({
@@ -259,13 +261,18 @@ export function AdminOperationsPanels({
             status: bulkAttendanceStatuses[student.uid] as 'present' | 'late' | 'absent' | 'excused',
           });
           saved += 1;
-        } catch {
+        } catch (error) {
+          if (error instanceof Error && error.message === 'Action cancelled by administrator.') {
+            cancelled = true;
+            break;
+          }
           failed.push(student.displayName || student.email);
         }
       }
-      setBulkAttendanceMessage('Saved ' + saved + ' of ' + selected.length + ' attendance records.' + (failed.length ? ' Failed: ' + failed.join(', ') + '.' : ''));
+      setBulkAttendanceMessage('Saved ' + saved + ' of ' + selected.length + ' attendance records.' + (cancelled ? ' Remaining records were cancelled by the administrator.' : '') + (failed.length ? ' Failed: ' + failed.join(', ') + '.' : ''));
       if (saved > 0) await onReload();
-      if (failed.length === 0) setBulkAttendanceStatuses({});
+      // Keep selected statuses when cancelled so unsaved rows are visible and retryable.
+      if (failed.length === 0 && !cancelled) setBulkAttendanceStatuses({});
     } catch (error) { setBulkRosterError(error instanceof Error ? error.message : 'Unable to save class attendance.'); }
     finally { setBulkAttendanceSaving(false); }
   };
