@@ -66,6 +66,8 @@ export function EmployeePortalView({
   const [studentsError, setStudentsError] = useState('');
   const [studentForm, setStudentForm] = useState({ displayName: '', email: '', phone: '', password: '' });
   const [creatingStudent, setCreatingStudent] = useState(false);
+  const [editingStudent, setEditingStudent] = useState<{ uid: string; displayName: string; phone: string } | null>(null);
+  const [savingStudentEdit, setSavingStudentEdit] = useState(false);
   const [workspace, setWorkspace] = useState<{
     admissions?: Array<{ id: string; applicantName: string; phone: string; email: string; status: string; createdAt: string }>;
     payments?: Array<{ id: string; transactionId: string; studentName: string; courseTitle: string; amountBdt: number; status: string; createdAt: string }>;
@@ -499,7 +501,26 @@ export function EmployeePortalView({
             <h2 className="text-lg font-extrabold">{bn ? 'শাখার শিক্ষার্থী' : 'Students in your branch'}</h2>
             <p className="mt-1 text-xs text-slate-500">{bn ? 'সিস্টেম শুধু আপনার নির্ধারিত শাখার শিক্ষার্থী দেখায়।' : 'The server limits this list to your assigned branch.'}</p>
             {studentsError && <p role="alert" className="mt-3 text-sm text-red-500">{studentsError}</p>}
-            <div className="mt-4 space-y-2">{students.map((student) => <div key={student.uid} className="flex flex-wrap justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span className="font-bold">{student.displayName}</span><span className="text-slate-500">{student.email}</span></div>)}{!students.length && !studentsError && <p className="text-sm text-slate-500">{bn ? 'এই শাখায় কোনো সক্রিয় শিক্ষার্থী পাওয়া যায়নি।' : 'No active students found in this branch.'}</p>}</div>
+            <div className="mt-4 space-y-2">{students.map((student) => <div key={student.uid} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><div className="min-w-0"><p className="font-bold">{student.displayName}</p><p className="text-slate-500">{student.email}{student.phone ? ' · ' + student.phone : ''}</p></div>{profile.permissions.includes('students.manage') && <button type="button" onClick={() => setEditingStudent({ uid: student.uid, displayName: student.displayName, phone: student.phone })} className="rounded-lg border border-orange-500/30 px-3 py-1.5 text-xs font-bold">{bn ? 'তথ্য সম্পাদনা' : 'Edit details'}</button>}</div>)}{!students.length && !studentsError && <p className="text-sm text-slate-500">{bn ? 'এই শাখায় কোনো সক্রিয় শিক্ষার্থী পাওয়া যায়নি।' : 'No active students found in this branch.'}</p>}</div>
+            {editingStudent && profile.permissions.includes('students.manage') && (
+              <form className="mt-4 grid gap-3 rounded-2xl border border-orange-400/25 bg-orange-500/5 p-4 sm:grid-cols-2" onSubmit={async (event) => {
+                event.preventDefault(); setSavingStudentEdit(true); setStudentsError('');
+                try {
+                  await apiClient.updateEmployeeStudent(editingStudent.uid, { displayName: editingStudent.displayName, phone: editingStudent.phone });
+                  const refreshed = await apiClient.getEmployeeStudents(); setStudents(refreshed.students); setEditingStudent(null);
+                } catch (err) { setStudentsError(err instanceof Error ? err.message : 'Student details could not be updated.'); }
+                finally { setSavingStudentEdit(false); }
+              }}>
+                <h3 className="sm:col-span-2 text-sm font-extrabold">{bn ? 'শিক্ষার্থীর তথ্য সম্পাদনা' : 'Edit student details'}</h3>
+                <input required minLength={2} maxLength={100} aria-label={bn ? 'শিক্ষার্থীর নাম' : 'Student name'} value={editingStudent.displayName} onChange={(event) => setEditingStudent((current) => current ? { ...current, displayName: event.target.value } : current)} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm" />
+                <input type="tel" aria-label={bn ? 'মোবাইল নম্বর' : 'Mobile number'} value={editingStudent.phone} onChange={(event) => setEditingStudent((current) => current ? { ...current, phone: event.target.value } : current)} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm" placeholder={bn ? 'মোবাইল নম্বর' : 'Mobile number'} />
+                <p className="text-xs text-slate-500 sm:col-span-2">{bn ? 'লগইন ইমেইল ও অ্যাকাউন্টের নিরাপত্তা তথ্য কর্মচারী পরিবর্তন করতে পারবেন না।' : 'Employees cannot change login email or account security settings.'}</p>
+                <div className="flex gap-2 sm:col-span-2">
+                  <button type="submit" disabled={savingStudentEdit} className="rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">{savingStudentEdit ? (bn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : (bn ? 'পরিবর্তন সংরক্ষণ' : 'Save changes')}</button>
+                  <button type="button" onClick={() => setEditingStudent(null)} className="rounded-xl border border-slate-500/25 px-4 py-2 text-xs font-bold">{bn ? 'বাতিল' : 'Cancel'}</button>
+                </div>
+              </form>
+            )}
             {profile.permissions.includes('students.manage') && (
               <form className="mt-5 grid gap-3 border-t border-slate-500/15 pt-5 sm:grid-cols-2" onSubmit={async (event) => {
                 event.preventDefault(); setCreatingStudent(true); setStudentsError('');
