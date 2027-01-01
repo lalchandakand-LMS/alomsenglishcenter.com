@@ -362,7 +362,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 47);
+    assert.equal(migrations.length, 48);
   } finally {
     await db.close();
   }
