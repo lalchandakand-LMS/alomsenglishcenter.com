@@ -182,7 +182,7 @@ export function Navbar({
   const mapNavigationItems = (group: NavigationMenuItem['group']) =>
     configuredNavigation
       .filter((item) => item.group === group)
-      .map((item) => ({ id: item.view, labelBn: item.labelBn, labelEn: item.labelEn, icon: item.icon, href: item.destinationType === 'external' ? item.customUrl : undefined, openInNewTab: item.openInNewTab }));
+      .map((item) => ({ id: item.view, labelBn: item.labelBn, labelEn: item.labelEn, icon: item.icon, iconUrl: item.iconUrl, href: item.destinationType === 'external' ? item.customUrl : undefined, openInNewTab: item.openInNewTab }));
 
   const classLandingItems: Array<{ id: AppView; labelBn: string; labelEn: string; icon?: string; href?: string; openInNewTab?: boolean }> =
     hasCustomNavigation
