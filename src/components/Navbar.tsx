@@ -39,6 +39,15 @@ import {
 import { PWAInstallButton } from './PWAInstallButton';
 import { NavigationMenuIcon } from './NavigationMenuIcon';
 
+export function getExternalNavigationLinkProps(href?: string, openInNewTab?: boolean) {
+  if (!isSafeExternalHttpUrl(href)) return null;
+  return {
+    href: href!.trim(),
+    target: openInNewTab ? '_blank' as const : undefined,
+    rel: openInNewTab ? 'noopener noreferrer' : undefined,
+  };
+}
+
 function CategoryMenuIcon({ icon }: { icon?: string }) {
   const iconClass = "h-4 w-4";
   switch ((icon || '').toLowerCase()) {
@@ -818,13 +827,13 @@ export function Navbar({
           </p>
           <div className="grid grid-cols-2 gap-1.5">
             {landingShortcutItems.map((lp) => {
-              const href = isSafeExternalHttpUrl(lp.href) ? lp.href : undefined;
+              const linkProps = getExternalNavigationLinkProps(lp.href, lp.openInNewTab);
               const className = `flex items-center gap-2 text-left px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
                 activeView === lp.id ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100/80 hover:bg-slate-200/70'
               }`;
               const content = <><NavigationMenuIcon icon={lp.icon} className="h-4 w-4 shrink-0"/>{lang === 'bn' ? lp.labelBn : lp.labelEn}</>;
-              return href ? (
-                <a key={`${lp.id}-${lp.labelEn}`} href={href} target={lp.openInNewTab ? '_blank' : undefined} rel={lp.openInNewTab ? 'noopener noreferrer' : undefined} onClick={() => setMobileMenuOpen(false)} className={className}>{content}</a>
+              return linkProps ? (
+                <a key={`${lp.id}-${lp.labelEn}`} {...linkProps} onClick={() => setMobileMenuOpen(false)} className={className}>{content}</a>
               ) : (
                 <button key={lp.id} type="button" onClick={() => handleNavClick(lp.id)} className={className}>{content}</button>
               );
@@ -834,14 +843,14 @@ export function Navbar({
             {lang === 'bn' ? 'অ্যাডমিন প্যানেল নেভিগেশন' : 'Admin Portal Navigation'}
           </p>}
           {navItems.map((item) => {
-            const href = isSafeExternalHttpUrl(item.href) ? item.href : undefined;
-            const isActive = !item.scrollTarget && !href && activeView === item.id;
+            const linkProps = getExternalNavigationLinkProps(item.href, item.openInNewTab);
+            const isActive = !item.scrollTarget && !linkProps && activeView === item.id;
             const className = `w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium cursor-pointer ${
               isActive ? 'bg-emerald-50/80' : 'hover:bg-slate-100/60'
             }`;
             const content = <span className="inline-flex items-center gap-2">{item.icon && <NavigationMenuIcon icon={item.icon} className="h-4 w-4"/>}{item.label}</span>;
-            return href ? (
-              <a key={`${item.scrollTarget || item.id}-${item.label}`} href={href} target={item.openInNewTab ? '_blank' : undefined} rel={item.openInNewTab ? 'noopener noreferrer' : undefined} onClick={() => setMobileMenuOpen(false)} className={className}>{content}</a>
+            return linkProps ? (
+              <a key={`${item.scrollTarget || item.id}-${item.label}`} {...linkProps} onClick={() => setMobileMenuOpen(false)} className={className}>{content}</a>
             ) : (
               <button key={item.scrollTarget || item.id} type="button" onClick={() => handleNavItemClick(item)} style={isActive ? { color: primaryAccent } : undefined} className={className}>{content}</button>
             );
