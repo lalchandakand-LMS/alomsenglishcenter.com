@@ -512,7 +512,7 @@ employeePortalRouter.patch('/employee/attendance/:attendanceId', requireRole('em
         'UPDATE attendance_records SET session_date = ?, mode = ?, status = ? WHERE id = ? AND branch_id = ?',
         [sessionDate, attendanceMode, attendanceStatus, req.params.attendanceId, branchId]
       );
-      if (result.changes !== 1) return false;
+      if (result.changes !== 1) throw new Error('ATTENDANCE_RECORD_NOT_FOUND');
       await tx.run(
         'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'employee', 'employee_attendance_corrected', `Employee ${req.user!.email} corrected attendance ${req.params.attendanceId}`, now]
@@ -524,6 +524,9 @@ employeePortalRouter.patch('/employee/attendance/:attendanceId', requireRole('em
   } catch (error) {
     if (error instanceof Error && error.message === 'ATTENDANCE_DEDUP_CONFLICT') {
       res.status(409).json({ error: 'Another attendance record already exists for this student, course, date and mode.' }); return;
+    }
+    if (error instanceof Error && error.message === 'ATTENDANCE_RECORD_NOT_FOUND') {
+      res.status(404).json({ error: 'Attendance record is no longer available in your assigned branch.' }); return;
     }
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to update attendance.' });
   }
