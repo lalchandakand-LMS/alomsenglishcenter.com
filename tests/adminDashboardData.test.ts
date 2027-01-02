@@ -300,3 +300,17 @@ test('Admin app viewport is constrained to the dynamic viewport to prevent conte
   assert.match(source, /activeView === ['"]admin['"] \? ['"]h-dvh min-h-0 overflow-hidden['"] : ['"]min-h-screen['"]/);
   assert.match(source, /data-testid=\{activeView === ['"]admin['"] \? ['"]admin-app-viewport['"] : undefined\}/);
 });
+
+
+test('every Admin work-dashboard KPI card has a navigation handler', () => {
+  const source = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminOperationsPanels.tsx'), 'utf8');
+  const dashboardStats = [...source.matchAll(/stats=\\{\\[([\\s\\S]*?)\\]\\}/g)];
+
+  assert.ok(dashboardStats.length >= 7, 'expected the seven Admin work dashboards to expose KPI groups');
+  for (const [index, match] of dashboardStats.entries()) {
+    const statDefinitions = [...match[1].matchAll(/\\{\\s*label:/g)].length;
+    const navigationHandlers = [...match[1].matchAll(/onClick:\\s*\\(\\)\\s*=>\\s*onSelectTab\\(/g)].length;
+    assert.ok(statDefinitions > 0, `dashboard KPI group ${index + 1} should not be empty`);
+    assert.equal(navigationHandlers, statDefinitions, `every KPI card in dashboard group ${index + 1} must navigate to its related workspace`);
+  }
+});
