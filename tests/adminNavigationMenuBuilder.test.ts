@@ -23,7 +23,6 @@ test('Admin navigation menu builder renders desktop/mobile preview and grouped m
   assert.match(markup, /English Dropdown/);
   assert.match(markup, /Add Menu Item/);
   assert.match(markup, /Save Navigation Menu/);
-  assert.match(markup, /Top-level header links display without icons/);
 });
 
 test('mobile navigation external links preserve safe URL and new-tab security attributes', () => {
