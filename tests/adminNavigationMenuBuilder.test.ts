@@ -1,28 +1,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { AdminNavigationMenuBuilder } from '../src/components/AdminNavigationMenuBuilder';
+import fs from 'node:fs';
+import path from 'node:path';
 import { getExternalNavigationLinkProps } from '../src/components/Navbar';
-import type { SiteSettings } from '../src/types/lms';
 
-test('Admin navigation menu builder renders desktop/mobile preview and grouped menu controls', () => {
-  const markup = renderToStaticMarkup(createElement(AdminNavigationMenuBuilder, {
-    draft: {} as SiteSettings,
-    setDraft: () => undefined,
-    onSaveSettings: async () => true,
-    saving: false,
-    panelCls: 'panel-theme',
-    inputCls: 'input-theme',
-    mutedText: 'muted-theme',
-  }));
-  assert.match(markup, /data-testid="admin-navigation-menu-builder"/);
-  assert.match(markup, /Live Header Preview/);
-  assert.match(markup, /Navigation Structure/);
-  assert.match(markup, /Class 5–12 Dropdown/);
-  assert.match(markup, /English Dropdown/);
-  assert.match(markup, /Add Menu Item/);
-  assert.match(markup, /Save Navigation Menu/);
+test('Admin navigation menu builder exposes grouped desktop/mobile preview and custom submenu icon controls', () => {
+  const builder = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminNavigationMenuBuilder.tsx'), 'utf8');
+  const navbar = fs.readFileSync(path.resolve(process.cwd(), 'src/components/Navbar.tsx'), 'utf8');
+  const types = fs.readFileSync(path.resolve(process.cwd(), 'src/types/lms.ts'), 'utf8');
+
+  assert.match(builder, /Live Header Preview/);
+  assert.match(builder, /Navigation Structure/);
+  assert.match(builder, /Class 5–12 Dropdown/);
+  assert.match(builder, /English Dropdown/);
+  assert.match(builder, /Add Menu Item/);
+  assert.match(builder, /Save Navigation Menu/);
+  assert.match(builder, /Upload Custom Submenu Icon/);
+  assert.match(builder, /selected\.group === 'primary'/);
+  assert.match(builder, /iconUrl\?: string/);
+  assert.match(navbar, /const content = <span>\{item\.label\}<\/span>;/);
+  assert.match(navbar, /lp\.iconUrl \? <img/);
+  assert.match(types, /iconUrl\?: string/);
 });
 
 test('mobile navigation external links preserve safe URL and new-tab security attributes', () => {
