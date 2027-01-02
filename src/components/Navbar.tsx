@@ -468,7 +468,7 @@ export function Navbar({
             const isActive = !item.scrollTarget && !item.href && activeView === item.id;
             const style = isActive ? { color: primaryAccent, borderColor: primaryAccent } : { color: navbarText, borderColor: 'transparent' };
             const className = "inline-flex items-center gap-1.5 text-xs xl:text-[13px] font-semibold whitespace-nowrap shrink-0 py-1 border-b-2 hover:opacity-80 cursor-pointer";
-            const content = <><NavigationMenuIcon icon={item.icon} className="h-3.5 w-3.5"/><span>{item.label}</span></>;
+            const content = <span>{item.label}</span>;
             return item.href ? <a key={`${item.id}-${item.label}`} href={item.href} target={item.openInNewTab ? '_blank' : undefined} rel={item.openInNewTab ? 'noopener noreferrer' : undefined} style={style} className={className}>{content}</a> : <button key={item.id} type="button" onClick={() => handleNavItemClick(item)} style={style} className={className}>{content}</button>;
           })}
 
