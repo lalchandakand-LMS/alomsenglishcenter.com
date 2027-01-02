@@ -2440,10 +2440,11 @@ portalsRouter.post(
         "SELECT id FROM enrollments WHERE user_id = ? AND course_id = ? AND status IN ('active', 'completed') LIMIT 1",
         [student.uid, course.id]
       );
-      if (!enrollment) {
-        res.status(403).json({ error: 'The student does not have an active enrollment in this course.' });
+      if (!enrollment && !isAdmin) {
+        res.status(403).json({ error: 'The student does not have an active enrollment in this course. Ask an Admin to review this attendance exception.' });
         return;
       }
+      const adminEnrollmentOverride = isAdmin && !enrollment;
       const teacherId = requestedTeacherId || String(course.instructor_id || '');
       if (teacherId.length > 96) { res.status(400).json({ error: 'Invalid teacher selection.' }); return; }
       const teacher = teacherId ? await db.get<{ uid: string; display_name: string; active: number; branch_id: string }>("SELECT uid, display_name, active, COALESCE(branch_id, '') AS branch_id FROM users WHERE uid = ? AND role = 'teacher' LIMIT 1", [teacherId]) : undefined;
@@ -2510,6 +2511,24 @@ portalsRouter.post(
         }
         return { id, updated: Boolean(legacy) };
       });
+
+      if (adminEnrollmentOverride) {
+        try {
+          await db.run(
+            'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+            [
+              `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+              req.user!.email,
+              'admin',
+              'attendance_enrollment_override',
+              `Recorded attendance without an enrollment row for ${student.email} in ${course.title} (${sessionDate}); no enrollment was created.`,
+              now,
+            ]
+          );
+        } catch (auditError) {
+          console.error('[attendance] Failed to record Admin enrollment-override audit event:', auditError);
+        }
+      }
 
       res.status(200).json({ id: saved.id, recorded: true, updated: saved.updated, status, sessionDate });
     } catch (err) {
