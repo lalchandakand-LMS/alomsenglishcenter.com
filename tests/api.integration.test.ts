@@ -4919,7 +4919,7 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   assert.equal(employeeAttendanceDuplicate.data.updated, true);
   const duplicateAttendanceAudit = await db.get<{ total: number | string }>(
     "SELECT COUNT(*) AS total FROM activity_logs WHERE actor_email = ? AND action_type = 'employee_attendance_recorded' AND summary LIKE ?",
-    [employeeEmail, `%attendance record ${employeeAttendanceCreate.data.id}%`],
+    [email, `%attendance record ${employeeAttendanceCreate.data.id}%`],
   );
   assert.equal(Number(duplicateAttendanceAudit?.total || 0), 1, 'Updating an existing attendance record must create an attributable activity log.');
 
