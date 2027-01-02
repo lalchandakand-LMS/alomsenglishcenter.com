@@ -259,3 +259,19 @@ test('every operational Admin dashboard KPI card is an accessible button with a 
     assert.ok(courses.includes(`onClick: () => onSelectTab('${destination}')`), `Course KPI cards must link to ${destination}`);
   }
 });
+
+
+test('communications dashboard KPI cards navigate to campaign history and provider status', () => {
+  const communications = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminCommunicationsTab.tsx'), 'utf8');
+  const statsStart = communications.indexOf('  const stats = [');
+  const statsEnd = communications.indexOf('  ];', statsStart);
+  assert.ok(statsStart >= 0 && statsEnd > statsStart, 'communications KPI list must exist');
+  const stats = communications.slice(statsStart, statsEnd);
+  const entries = [...stats.matchAll(/\{ label:[\s\S]*?\},/g)];
+  assert.equal(entries.length, 4);
+  for (const entry of entries) {
+    assert.match(entry[0], /onClick: \(\) => document\.getElementById\('aec-communication-(?:campaign-history|provider-status)'\)/);
+  }
+  assert.match(communications, /id="aec-communication-campaign-history"/);
+  assert.match(communications, /id="aec-communication-provider-status"/);
+});
