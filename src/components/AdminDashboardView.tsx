@@ -459,9 +459,16 @@ export function AdminDashboardView({
     {
       groupLabel: lang === 'bn' ? 'ওয়েবসাইট ও সিস্টেম' : 'Website & System',
       items: [
-        { id: 'cms', label: lang === 'bn' ? 'ওয়েবসাইট ও স্লাইডার' : 'Website & Slider', icon: <Globe className="w-4 h-4" /> },
+        {
+          id: 'settings-menu',
+          label: lang === 'bn' ? 'সেটিংস' : 'Settings',
+          icon: <Settings className="w-4 h-4" />,
+          children: [
+            { id: 'app-control', label: lang === 'bn' ? 'সাধারণ সেটিংস' : 'General Settings', icon: <Settings className="w-3.5 h-3.5" /> },
+            { id: 'cms', label: lang === 'bn' ? 'ওয়েবসাইট ও স্লাইডার' : 'Website & Slider', icon: <Globe className="w-3.5 h-3.5" /> },
+          ],
+        },
         { id: 'media', label: lang === 'bn' ? 'মিডিয়া লাইব্রেরি' : 'Media Library', icon: <ImageIcon className="w-4 h-4" /> },
-        { id: 'app-control', label: lang === 'bn' ? 'সেটিংস' : 'Settings', icon: <Settings className="w-4 h-4" /> },
         { id: 'addons', label: lang === 'bn' ? 'Addon Manager' : 'Addon Manager', icon: <PlugZap className="w-4 h-4" /> },
         { id: 'updates', label: lang === 'bn' ? 'ব্যাকআপ ও রিস্টোর' : 'Backup & Restore', icon: <DatabaseBackup className="w-4 h-4" /> },
         { id: 'audit-logs', label: lang === 'bn' ? 'অডিট লগ' : 'Audit Logs', icon: <History className="w-4 h-4" /> },
