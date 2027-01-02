@@ -202,3 +202,12 @@ test('Admin sidebar groups every operational workspace beneath its owning dashbo
   assert.match(settingsMenu, /id: 'cms'/, 'Website & Slider must be nested under Settings');
   assert.equal(nav.split("id: 'cms'").length - 1, 1, 'Website & Slider must appear only once');
 });
+
+
+test('attendance entry reloads student options after the Admin switches into the attendance tab', () => {
+  const panels = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminOperationsPanels.tsx'), 'utf8');
+  assert.match(panels, /\}, \[adminApi, tab, userOptionSearch, userOptionsRefreshKey\]\);/, 'student and teacher options must refresh when the tab becomes active, including after Admin PIN unlock');
+  assert.match(panels, /data-testid="attendance-records-panel"/);
+  assert.match(panels, /self-start rounded-2xl/);
+  assert.ok(panels.includes('No attendance records match the selected filters.'), 'filtered empty state must be explicit');
+});
