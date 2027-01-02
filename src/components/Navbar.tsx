@@ -32,6 +32,7 @@ import { UI_COPY, type AppLanguage } from '../i18n/translations';
 import {
   countUnreadNotifications,
   COURSE_CATEGORIES,
+  isSafeExternalHttpUrl,
   isSafeImageSrc,
   normalizeHexColor,
 } from '../utils/lmsLogic';
@@ -243,14 +244,14 @@ export function Navbar({
         { id: 'admin', label: lang === 'bn' ? 'অ্যাডমিন প্যানেল' : 'Admin Console' },
       ];
 
-  const landingShortcutItems: Array<{ id: AppView; labelBn: string; labelEn: string; icon?: string }> = [
+  const landingShortcutItems: Array<{ id: AppView; labelBn: string; labelEn: string; icon?: string; href?: string; openInNewTab?: boolean }> = [
     ...classLandingItems,
     ...englishLandingItems,
     { id: 'landing-store', labelBn: 'বুক স্টোর ও PDF', labelEn: 'Book Store & PDF', icon: 'shopping-bag' },
     { id: 'landing-teachers', labelBn: 'শিক্ষকমণ্ডলী', labelEn: 'Our Teachers', icon: 'users' },
   ];
 
-  const navItems: Array<{ id: AppView; label: string; icon?: string; scrollTarget?: string }> = [
+  const navItems: Array<{ id: AppView; label: string; icon?: string; scrollTarget?: string; href?: string; openInNewTab?: boolean }> = [
     { id: 'home', label: t.nav.courses },
     ...primaryNavItems,
     ...portalNavItems,
@@ -816,36 +817,33 @@ export function Navbar({
             {lang === 'bn' ? 'প্রোগ্রাম ও কোর্স পেজ' : 'Programs & Landing Pages'}
           </p>
           <div className="grid grid-cols-2 gap-1.5">
-            {landingShortcutItems.map((lp) => (
-              <button
-                key={lp.id}
-                type="button"
-                onClick={() => handleNavClick(lp.id)}
-                className={`flex items-center gap-2 text-left px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
-                  activeView === lp.id ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100/80 hover:bg-slate-200/70'
-                }`}
-              >
-                <NavigationMenuIcon icon={lp.icon} className="h-4 w-4 shrink-0"/>{lang === 'bn' ? lp.labelBn : lp.labelEn}
-              </button>
-            ))}
+            {landingShortcutItems.map((lp) => {
+              const href = isSafeExternalHttpUrl(lp.href) ? lp.href : undefined;
+              const className = `flex items-center gap-2 text-left px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
+                activeView === lp.id ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100/80 hover:bg-slate-200/70'
+              }`;
+              const content = <><NavigationMenuIcon icon={lp.icon} className="h-4 w-4 shrink-0"/>{lang === 'bn' ? lp.labelBn : lp.labelEn}</>;
+              return href ? (
+                <a key={`${lp.id}-${lp.labelEn}`} href={href} target={lp.openInNewTab ? '_blank' : undefined} rel={lp.openInNewTab ? 'noopener noreferrer' : undefined} onClick={() => setMobileMenuOpen(false)} className={className}>{content}</a>
+              ) : (
+                <button key={lp.id} type="button" onClick={() => handleNavClick(lp.id)} className={className}>{content}</button>
+              );
+            })}
           </div>
           {isAdmin && portalNavItems.length > 0 && <p className="px-3 pt-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
             {lang === 'bn' ? 'অ্যাডমিন প্যানেল নেভিগেশন' : 'Admin Portal Navigation'}
           </p>}
           {navItems.map((item) => {
-            const isActive = !item.scrollTarget && activeView === item.id;
-            return (
-              <button
-                key={item.scrollTarget || item.id}
-                type="button"
-                onClick={() => handleNavItemClick(item)}
-                style={isActive ? { color: primaryAccent } : undefined}
-                className={`w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium cursor-pointer ${
-                  isActive ? 'bg-emerald-50/80' : 'hover:bg-slate-100/60'
-                }`}
-              >
-                <span className="inline-flex items-center gap-2">{item.icon && <NavigationMenuIcon icon={item.icon} className="h-4 w-4"/>}{item.label}</span>
-              </button>
+            const href = isSafeExternalHttpUrl(item.href) ? item.href : undefined;
+            const isActive = !item.scrollTarget && !href && activeView === item.id;
+            const className = `w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium cursor-pointer ${
+              isActive ? 'bg-emerald-50/80' : 'hover:bg-slate-100/60'
+            }`;
+            const content = <span className="inline-flex items-center gap-2">{item.icon && <NavigationMenuIcon icon={item.icon} className="h-4 w-4"/>}{item.label}</span>;
+            return href ? (
+              <a key={`${item.scrollTarget || item.id}-${item.label}`} href={href} target={item.openInNewTab ? '_blank' : undefined} rel={item.openInNewTab ? 'noopener noreferrer' : undefined} onClick={() => setMobileMenuOpen(false)} className={className}>{content}</a>
+            ) : (
+              <button key={item.scrollTarget || item.id} type="button" onClick={() => handleNavItemClick(item)} style={isActive ? { color: primaryAccent } : undefined} className={className}>{content}</button>
             );
           })}
           {!user && onOpenRegister && (
