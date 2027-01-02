@@ -4918,6 +4918,47 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   assert.equal(employeeAttendanceDuplicate.data.id, employeeAttendanceCreate.data.id, 'duplicate attendance must update the existing record');
   assert.equal(employeeAttendanceDuplicate.data.updated, true);
 
+  if (otherBranch?.id) {
+    const foreignDedupAttendanceId = 'att-employee-foreign-dedup-' + crypto.randomUUID();
+    const foreignLegacyAttendanceId = 'att-employee-foreign-legacy-' + crypto.randomUUID();
+    const foreignBranch = await db.get<{ name_en: string }>('SELECT name_en FROM branches WHERE id = ?', [otherBranch.id]);
+    const foreignBranchName = foreignBranch?.name_en || otherBranch.id;
+    const foreignSessionDate = '2026-12-05';
+    await db.run(
+      'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [foreignDedupAttendanceId, testStudentUid, 'Employee Payment Student', testStudentEmail, otherBranch.id, foreignBranchName, testCourse.id, testCourse.title, foreignSessionDate, 'online', 'absent', 'legacy-branch-staff', new Date().toISOString()],
+    );
+    await db.run(
+      'INSERT INTO attendance_dedup_keys (student_id, course_key, session_date, mode, record_id) VALUES (?, ?, ?, ?, ?)',
+      [testStudentUid, testCourse.id, foreignSessionDate, 'online', foreignDedupAttendanceId],
+    );
+    const foreignDedupAttempt = await apiJson('/api/employee/attendance', {
+      method: 'POST', token: newToken,
+      body: { studentEmail: testStudentEmail, courseTitle: testCourse.title, sessionDate: foreignSessionDate, mode: 'online', status: 'present' },
+    });
+    assert.equal(foreignDedupAttempt.status, 409, 'a deduplication key owned by another branch must not be reassigned');
+    const untouchedDedupRecord = await db.get<{ branch_id: string; status: string }>('SELECT branch_id, status FROM attendance_records WHERE id = ?', [foreignDedupAttendanceId]);
+    assert.deepEqual(untouchedDedupRecord, { branch_id: otherBranch.id, status: 'absent' }, 'foreign-branch attendance must remain unchanged');
+    await db.run('DELETE FROM attendance_dedup_keys WHERE record_id = ?', [foreignDedupAttendanceId]);
+    await db.run('DELETE FROM attendance_records WHERE id = ?', [foreignDedupAttendanceId]);
+
+    await db.run(
+      'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [foreignLegacyAttendanceId, testStudentUid, 'Employee Payment Student', testStudentEmail, otherBranch.id, foreignBranchName, testCourse.id, testCourse.title, foreignSessionDate, 'hybrid', 'absent', 'legacy-branch-staff', new Date().toISOString()],
+    );
+    const legacyAttempt = await apiJson<{ id: string; updated: boolean }>('/api/employee/attendance', {
+      method: 'POST', token: newToken,
+      body: { studentEmail: testStudentEmail, courseTitle: testCourse.title, sessionDate: foreignSessionDate, mode: 'hybrid', status: 'present' },
+    });
+    assert.equal(legacyAttempt.status, 200, 'legacy records from another branch must not be selected for update');
+    assert.equal(legacyAttempt.data.updated, false, 'a new branch-local record should be created instead of moving the legacy record');
+    const untouchedLegacyRecord = await db.get<{ branch_id: string; status: string }>('SELECT branch_id, status FROM attendance_records WHERE id = ?', [foreignLegacyAttendanceId]);
+    assert.deepEqual(untouchedLegacyRecord, { branch_id: otherBranch.id, status: 'absent' }, 'legacy foreign-branch attendance must remain unchanged');
+    await db.run('DELETE FROM attendance_dedup_keys WHERE record_id = ?', [legacyAttempt.data.id]);
+    await db.run('DELETE FROM attendance_records WHERE id = ?', [legacyAttempt.data.id]);
+    await db.run('DELETE FROM attendance_records WHERE id = ?', [foreignLegacyAttendanceId]);
+  }
+
   const employeeHybridExcused = await apiJson<{ id: string; mode: string; status: string }>('/api/employee/attendance', {
     method: 'POST', token: newToken,
     body: { studentEmail: testStudentEmail, courseTitle: testCourse.title, sessionDate: '2026-12-03', mode: 'hybrid', status: 'excused' },

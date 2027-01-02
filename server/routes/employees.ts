@@ -716,26 +716,30 @@ employeePortalRouter.post('/employee/attendance', requireRole('employee'), requi
     const now = new Date().toISOString();
     const proposedId = 'att-' + Date.now() + '-' + crypto.randomBytes(3).toString('hex');
     const saved = await db.transaction(async (tx) => {
-      const existingKey = await tx.get<{ record_id: string }>(
-        'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ?',
+      const existingKey = await tx.get<{ record_id: string; branch_id: string | null }>(
+        'SELECT k.record_id, ar.branch_id FROM attendance_dedup_keys k INNER JOIN attendance_records ar ON ar.id = k.record_id WHERE k.student_id = ? AND k.course_key = ? AND k.session_date = ? AND k.mode = ?',
         [student.uid, course.id, sessionDate, mode]
       );
       if (existingKey) {
-        await tx.run(
-          'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
-          [student.display_name, student.email, branchId, branchName, course.id, course.title, status, req.user!.email, now, existingKey.record_id]
+        if (String(existingKey.branch_id || '') !== branchId) {
+          throw new Error('ATTENDANCE_BRANCH_SCOPE_CONFLICT');
+        }
+        const updated = await tx.run(
+          'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ? AND branch_id = ?',
+          [student.display_name, student.email, branchName, course.id, course.title, status, req.user!.email, now, existingKey.record_id, branchId]
         );
+        if (updated.changes !== 1) throw new Error('ATTENDANCE_BRANCH_SCOPE_CONFLICT');
         return { id: existingKey.record_id, updated: true };
       }
       const legacy = await tx.get<{ id: string }>(
-        'SELECT id FROM attendance_records WHERE student_id = ? AND course_title = ? AND session_date = ? AND mode = ? ORDER BY created_at DESC LIMIT 1',
-        [student.uid, course.title, sessionDate, mode]
+        'SELECT id FROM attendance_records WHERE student_id = ? AND course_title = ? AND session_date = ? AND mode = ? AND branch_id = ? ORDER BY created_at DESC LIMIT 1',
+        [student.uid, course.title, sessionDate, mode, branchId]
       );
       const id = legacy?.id || proposedId;
       if (legacy) {
         await tx.run(
-          'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
-          [student.display_name, student.email, branchId, branchName, course.id, course.title, status, req.user!.email, now, id]
+          'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ? AND branch_id = ?',
+          [student.display_name, student.email, branchName, course.id, course.title, status, req.user!.email, now, id, branchId]
         );
       } else {
         await tx.run(
@@ -749,15 +753,17 @@ employeePortalRouter.post('/employee/attendance', requireRole('employee'), requi
           [student.uid, course.id, sessionDate, mode, id]
         );
       } catch (error) {
-        const raced = await tx.get<{ record_id: string }>(
-          'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ?',
+        const raced = await tx.get<{ record_id: string; branch_id: string | null }>(
+          'SELECT k.record_id, ar.branch_id FROM attendance_dedup_keys k INNER JOIN attendance_records ar ON ar.id = k.record_id WHERE k.student_id = ? AND k.course_key = ? AND k.session_date = ? AND k.mode = ?',
           [student.uid, course.id, sessionDate, mode]
         );
         if (!raced) throw error;
-        await tx.run(
-          'UPDATE attendance_records SET status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
-          [status, req.user!.email, now, raced.record_id]
+        if (String(raced.branch_id || '') !== branchId) throw new Error('ATTENDANCE_BRANCH_SCOPE_CONFLICT');
+        const racedUpdate = await tx.run(
+          'UPDATE attendance_records SET status = ?, recorded_by = ?, created_at = ? WHERE id = ? AND branch_id = ?',
+          [status, req.user!.email, now, raced.record_id, branchId]
         );
+        if (racedUpdate.changes !== 1) throw new Error('ATTENDANCE_BRANCH_SCOPE_CONFLICT');
         return { id: raced.record_id, updated: true };
       }
       await tx.run(
@@ -768,6 +774,10 @@ employeePortalRouter.post('/employee/attendance', requireRole('employee'), requi
     });
     res.status(200).json({ id: saved.id, studentName: student.display_name, courseTitle: course.title, sessionDate, mode, status, recorded: true, updated: saved.updated });
   } catch (error) {
+    if (error instanceof Error && error.message === 'ATTENDANCE_BRANCH_SCOPE_CONFLICT') {
+      res.status(409).json({ error: 'An attendance record for this student and session already exists in another branch. Ask Admin to review the branch history.' });
+      return;
+    }
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to create attendance record.' });
   }
 });
