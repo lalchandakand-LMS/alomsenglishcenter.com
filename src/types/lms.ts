@@ -902,6 +902,8 @@ export interface NavigationMenuItem {
   labelEn: string;
   /** Optional Lucide icon name selected in Admin → Menu Settings. */
   icon?: string;
+  /** Optional uploaded image icon, used only for dropdown/submenu entries. */
+  iconUrl?: string;
   active: boolean;
   order: number;
   destinationType?: 'internal' | 'external';
