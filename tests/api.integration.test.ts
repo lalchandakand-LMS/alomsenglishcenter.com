@@ -4921,7 +4921,7 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
     "SELECT COUNT(*) AS total FROM activity_logs WHERE actor_email = ? AND action_type = 'employee_attendance_recorded' AND summary LIKE ?",
     [email, `%attendance record ${employeeAttendanceCreate.data.id}%`],
   );
-  assert.equal(Number(duplicateAttendanceAudit?.total || 0), 1, 'Updating an existing attendance record must create an attributable activity log.');
+  assert.equal(Number(duplicateAttendanceAudit?.total || 0), 2, 'Attendance creation and duplicate update must each create an attributable activity log.');
 
   if (otherBranch?.id) {
     const foreignDedupAttendanceId = 'att-employee-foreign-dedup-' + crypto.randomUUID();
