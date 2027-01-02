@@ -3,6 +3,7 @@ import { GripVertical, Plus, Save, Trash2 } from 'lucide-react';
 import { NAVIGATION_ICON_OPTIONS, NavigationMenuIcon } from './NavigationMenuIcon';
 import type { AppView, NavigationMenuItem, SiteSettings } from '../types/lms';
 import { confirmAction } from '../utils/confirmDialog';
+import { ImagePickerField } from './ImagePickerField';
 
 interface AdminNavigationMenuBuilderProps {
   draft: SiteSettings;
