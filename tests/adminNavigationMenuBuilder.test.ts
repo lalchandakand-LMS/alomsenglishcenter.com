@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AdminNavigationMenuBuilder } from '../src/components/AdminNavigationMenuBuilder';
+import { getExternalNavigationLinkProps } from '../src/components/Navbar';
 import type { SiteSettings } from '../src/types/lms';
 
 test('Admin navigation menu builder renders desktop/mobile preview and grouped menu controls', () => {
@@ -24,4 +25,19 @@ test('Admin navigation menu builder renders desktop/mobile preview and grouped m
   assert.match(markup, /Save Navigation Menu/);
   assert.match(markup, /data-navigation-icon=/);
   assert.match(markup, /data-navigation-icon="shopping-bag"/);
+});
+
+test('mobile navigation external links preserve safe URL and new-tab security attributes', () => {
+  assert.deepEqual(getExternalNavigationLinkProps('https://example.com/help', true), {
+    href: 'https://example.com/help',
+    target: '_blank',
+    rel: 'noopener noreferrer',
+  });
+  assert.deepEqual(getExternalNavigationLinkProps('https://example.com/help', false), {
+    href: 'https://example.com/help',
+    target: undefined,
+    rel: undefined,
+  });
+  assert.equal(getExternalNavigationLinkProps('javascript:alert(1)', true), null);
+  assert.equal(getExternalNavigationLinkProps('', false), null);
 });
