@@ -2748,39 +2748,46 @@ export function AdminWebsiteCmsTab({
         </div>
       )}
 
-      <AdminHeaderPromotionSettings
-        mode={cmsTab === 'header_announcement' ? 'announcement' : 'cta'}
-        draft={draft}
-        setDraft={setDraft}
-        onSaveSettings={onSaveSettings}
-        saving={saving}
-        panelCls={panelCls}
-        subPanelCls={subPanelCls}
-        inputCls={inputCls}
-        mutedText={mutedText}
-      />
+      {(cmsTab === 'header_announcement' || cmsTab === 'header_cta') && (
+        <AdminHeaderPromotionSettings
+          mode={cmsTab === 'header_announcement' ? 'announcement' : 'cta'}
+          draft={draft}
+          setDraft={setDraft}
+          onSaveSettings={onSaveSettings}
+          saving={saving}
+          panelCls={panelCls}
+          subPanelCls={subPanelCls}
+          inputCls={inputCls}
+          mutedText={mutedText}
+        />
+      )}
 
-      <AdminNavigationMenuBuilder
-        draft={draft}
-        setDraft={setDraft}
-        onSaveSettings={onSaveSettings}
-        saving={saving}
-        panelCls={panelCls}
-        inputCls={inputCls}
-        mutedText={mutedText}
-      />
-      <AdminSeoSecuritySettings
-        draft={draft}
-        seo={seo}
-        sec={sec}
-        seoPublicOrigin={seoPublicOrigin}
-        setDraft={setDraft}
-        isDark={isDark}
-        panelCls={panelCls}
-        subPanelCls={subPanelCls}
-        inputCls={inputCls}
-        mutedText={mutedText}
-      />
+      {cmsTab === 'header_settings' && (
+        <AdminNavigationMenuBuilder
+          draft={draft}
+          setDraft={setDraft}
+          onSaveSettings={onSaveSettings}
+          saving={saving}
+          panelCls={panelCls}
+          inputCls={inputCls}
+          mutedText={mutedText}
+        />
+      )}
+
+      {cmsTab === 'seo_security' && (
+        <AdminSeoSecuritySettings
+          draft={draft}
+          seo={seo}
+          sec={sec}
+          seoPublicOrigin={seoPublicOrigin}
+          setDraft={setDraft}
+          isDark={isDark}
+          panelCls={panelCls}
+          subPanelCls={subPanelCls}
+          inputCls={inputCls}
+          mutedText={mutedText}
+        />
+      )}
 
       {(['footer_content', 'developer_info', 'footer_contact', 'footer_social'] as AdminFooterSettingsMode[]).includes(cmsTab as AdminFooterSettingsMode) && (
         <AdminFooterSettingsPanel
