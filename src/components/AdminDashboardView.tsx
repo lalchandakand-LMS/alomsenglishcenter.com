@@ -348,64 +348,112 @@ export function AdminDashboardView({
   const trashedItemsCount = courseStats?.trashedCount ?? courses.filter((course) => Boolean(course.trashed)).length;
   const navGroups: PortalNavGroup[] = [
     {
-      groupLabel: lang === 'bn' ? 'মূল মেনু' : 'Main',
+      groupLabel: lang === 'bn' ? 'মূল ড্যাশবোর্ড' : 'Main Dashboard',
       items: [
         { id: 'analytics', label: lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
         { id: 'visitor-analytics', label: lang === 'bn' ? 'ভিজিটর ও অ্যানালিটিক্স' : 'Visitors & Analytics', icon: <BarChart3 className="w-4 h-4" /> },
       ],
     },
     {
-      groupLabel: lang === 'bn' ? 'কাজভিত্তিক ড্যাশবোর্ড' : 'Module Dashboards',
+      groupLabel: lang === 'bn' ? 'কাজভিত্তিক ড্যাশবোর্ড' : 'Work Dashboards',
       items: [
-        { id: 'course-dashboard', label: lang === 'bn' ? 'কোর্স ড্যাশবোর্ড' : 'Course Dashboard', icon: <BookOpen className="w-4 h-4" /> },
-        { id: 'payments-dashboard', label: lang === 'bn' ? 'পেমেন্ট ড্যাশবোর্ড' : 'Payments Dashboard', icon: <CreditCard className="w-4 h-4" /> },
-        { id: 'marketing-dashboard', label: lang === 'bn' ? 'মার্কেটিং ড্যাশবোর্ড' : 'Marketing Dashboard', icon: <Megaphone className="w-4 h-4" /> },
-        { id: 'trial-bookings', label: lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free Trial Bookings', icon: <CalendarCheck className="w-4 h-4" /> },
-        { id: 'admissions-dashboard', label: lang === 'bn' ? 'ভর্তি ড্যাশবোর্ড' : 'Admissions Dashboard', icon: <UserPlus className="w-4 h-4" /> },
-        { id: 'attendance-dashboard', label: lang === 'bn' ? 'উপস্থিতি ড্যাশবোর্ড' : 'Attendance Dashboard', icon: <CalendarCheck className="w-4 h-4" /> },
-        { id: 'employee-dashboard', label: lang === 'bn' ? 'কর্মী ড্যাশবোর্ড' : 'Employee Dashboard', icon: <UsersRound className="w-4 h-4" /> },
-        { id: 'support', label: lang === 'bn' ? 'সাপোর্ট টিকিট' : 'Support Tickets', icon: <HeartHandshake className="w-4 h-4" /> },
-        { id: 'live-classes-dashboard', label: lang === 'bn' ? 'লাইভ ক্লাস ও পরীক্ষা ড্যাশবোর্ড' : 'Live Classes & Exams Dashboard', icon: <Video className="w-4 h-4" /> },
-      ],
-    },
-    {
-      groupLabel: lang === 'bn' ? 'একাডেমিক' : 'Academic',
-      items: [
-        { id: 'courses', label: lang === 'bn' ? 'কোর্স' : 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: courseStats?.totalCourses ?? activeCourses.length },
-        { id: 'categories', label: lang === 'bn' ? 'ক্যাটাগরি' : 'Categories', icon: <FolderKanban className="w-4 h-4" />, badge: (cmsDraft.categories || []).length },
-        { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <Layers className="w-4 h-4" /> },
-        { id: 'batches', label: lang === 'bn' ? 'ব্যাচ' : 'Batches', icon: <UsersRound className="w-4 h-4" /> },
-        { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <Video className="w-4 h-4" />, badge: liveClassCount },
-        { id: 'exams', label: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exams & Question Bank', icon: <ClipboardList className="w-4 h-4" />, badge: exams.length },
-        { id: 'assignments', label: lang === 'bn' ? 'অ্যাসাইনমেন্ট' : 'Assignments', icon: <FileCheck2 className="w-4 h-4" /> },
-        { id: 'attendance', label: lang === 'bn' ? 'উপস্থিতি' : 'Attendance', icon: <CalendarCheck className="w-4 h-4" />, badge: analyticsSummary?.totalAttendanceRecords ?? attendance.length },
-        { id: 'certificates', label: lang === 'bn' ? 'সার্টিফিকেট' : 'Certificates', icon: <Award className="w-4 h-4" /> },
-        { id: 'store', label: lang === 'bn' ? 'বুক স্টোর' : 'Book Store', icon: <ShoppingBag className="w-4 h-4" />, badge: courseStats?.storeProductsCount ?? 0 },
-      ],
-    },
-    {
-      groupLabel: lang === 'bn' ? 'ভর্তি ও হিসাব' : 'Admissions & Finance',
-      items: [
-        { id: 'enrollments', label: lang === 'bn' ? 'ভর্তি (এনরোলমেন্ট)' : 'Enrollments', icon: <UserPlus className="w-4 h-4" /> },
-        { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট' : 'Payments', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
-        { id: 'student-fee-ledger', label: lang === 'bn' ? 'শিক্ষার্থী ফি ও উপস্থিতি লেজার' : 'Student Fee & Attendance Ledger', icon: <Wallet className="w-4 h-4" /> },
-        { id: 'refunds', label: lang === 'bn' ? 'রিফান্ড ব্যবস্থাপনা' : 'Refund Management', icon: <RefreshCw className="w-4 h-4" /> },
-        { id: 'coupons', label: lang === 'bn' ? 'কুপন ও ছাড়' : 'Coupons & Discounts', icon: <TicketPercent className="w-4 h-4" /> },
-        { id: 'finance', label: lang === 'bn' ? 'রিপোর্ট ও আয়' : 'Reports & Income', icon: <Wallet className="w-4 h-4" /> },
-        { id: 'student-id-cards', label: lang === 'bn' ? 'আইডি কার্ড' : 'ID Cards', icon: <IdCard className="w-4 h-4" /> },
-      ],
-    },
-    {
-      groupLabel: lang === 'bn' ? 'ব্যবহারকারী ও ক্যাম্পাস' : 'People & Campuses',
-      items: [
-        { id: 'students', label: lang === 'bn' ? 'শিক্ষার্থী' : 'Students', icon: <Users className="w-4 h-4" /> },
-        { id: 'teachers', label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', icon: <GraduationCap className="w-4 h-4" /> },
-        { id: 'guardians', label: lang === 'bn' ? 'অভিভাবক' : 'Guardians', icon: <HeartHandshake className="w-4 h-4" /> },
-        { id: 'branches', label: lang === 'bn' ? 'ক্যাম্পাস / শাখা' : 'Campuses / Branches', icon: <Building2 className="w-4 h-4" /> },
-        { id: 'users', label: lang === 'bn' ? 'রোল ও পারমিশন' : 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" />, badge: analyticsSummary?.totalUserCount ?? 0 },
-        { id: 'employees', label: lang === 'bn' ? 'কর্মচারী ব্যবস্থাপনা' : 'Employee Management', icon: <UsersRound className="w-4 h-4" /> },
-        { id: 'marketing', label: lang === 'bn' ? 'SEO ও প্রমোশন' : 'SEO & Promotion', icon: <Megaphone className="w-4 h-4" /> },
-        { id: 'communications', label: lang === 'bn' ? 'SMS ও Email' : 'SMS & Email', icon: <Megaphone className="w-4 h-4" /> },
+        {
+          id: 'course-dashboard-menu',
+          label: lang === 'bn' ? 'কোর্স ড্যাশবোর্ড' : 'Course Dashboard',
+          icon: <BookOpen className="w-4 h-4" />,
+          children: [
+            { id: 'course-dashboard', label: lang === 'bn' ? 'ড্যাশবোর্ড ওভারভিউ' : 'Dashboard Overview', icon: <LayoutDashboard className="w-3.5 h-3.5" /> },
+            { id: 'courses', label: lang === 'bn' ? 'কোর্স' : 'Courses', icon: <BookOpen className="w-3.5 h-3.5" />, badge: courseStats?.totalCourses ?? activeCourses.length },
+            { id: 'categories', label: lang === 'bn' ? 'ক্যাটাগরি' : 'Categories', icon: <FolderKanban className="w-3.5 h-3.5" />, badge: (cmsDraft.categories || []).length },
+            { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <Layers className="w-3.5 h-3.5" /> },
+            { id: 'batches', label: lang === 'bn' ? 'ব্যাচ' : 'Batches', icon: <UsersRound className="w-3.5 h-3.5" /> },
+            { id: 'store', label: lang === 'bn' ? 'বুক স্টোর' : 'Book Store', icon: <ShoppingBag className="w-3.5 h-3.5" />, badge: courseStats?.storeProductsCount ?? 0 },
+          ],
+        },
+        {
+          id: 'payments-dashboard-menu',
+          label: lang === 'bn' ? 'পেমেন্ট ড্যাশবোর্ড' : 'Payments Dashboard',
+          icon: <CreditCard className="w-4 h-4" />,
+          children: [
+            { id: 'payments-dashboard', label: lang === 'bn' ? 'ড্যাশবোর্ড ওভারভিউ' : 'Dashboard Overview', icon: <LayoutDashboard className="w-3.5 h-3.5" /> },
+            { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট' : 'Payments', icon: <CreditCard className="w-3.5 h-3.5" />, badge: pendingPaymentsCount },
+            { id: 'student-fee-ledger', label: lang === 'bn' ? 'শিক্ষার্থী ফি ও উপস্থিতি লেজার' : 'Student Fee & Attendance Ledger', icon: <Wallet className="w-3.5 h-3.5" /> },
+            { id: 'refunds', label: lang === 'bn' ? 'রিফান্ড ব্যবস্থাপনা' : 'Refund Management', icon: <RefreshCw className="w-3.5 h-3.5" /> },
+            { id: 'coupons', label: lang === 'bn' ? 'কুপন ও ছাড়' : 'Coupons & Discounts', icon: <TicketPercent className="w-3.5 h-3.5" /> },
+            { id: 'finance', label: lang === 'bn' ? 'রিপোর্ট ও আয়' : 'Reports & Income', icon: <Wallet className="w-3.5 h-3.5" /> },
+          ],
+        },
+        {
+          id: 'marketing-dashboard-menu',
+          label: lang === 'bn' ? 'মার্কেটিং ড্যাশবোর্ড' : 'Marketing Dashboard',
+          icon: <Megaphone className="w-4 h-4" />,
+          children: [
+            { id: 'marketing-dashboard', label: lang === 'bn' ? 'ড্যাশবোর্ড ওভারভিউ' : 'Dashboard Overview', icon: <LayoutDashboard className="w-3.5 h-3.5" /> },
+            { id: 'marketing', label: lang === 'bn' ? 'SEO ও প্রমোশন' : 'SEO & Promotion', icon: <Megaphone className="w-3.5 h-3.5" /> },
+            { id: 'communications', label: lang === 'bn' ? 'SMS ও Email' : 'SMS & Email', icon: <Megaphone className="w-3.5 h-3.5" /> },
+          ],
+        },
+        {
+          id: 'trial-bookings-menu',
+          label: lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free Trial Bookings',
+          icon: <CalendarCheck className="w-4 h-4" />,
+          children: [
+            { id: 'trial-bookings', label: lang === 'bn' ? 'বুকিং ড্যাশবোর্ড' : 'Booking Dashboard', icon: <LayoutDashboard className="w-3.5 h-3.5" /> },
+          ],
+        },
+        {
+          id: 'admissions-dashboard-menu',
+          label: lang === 'bn' ? 'ভর্তি ড্যাশবোর্ড' : 'Admissions Dashboard',
+          icon: <UserPlus className="w-4 h-4" />,
+          children: [
+            { id: 'admissions-dashboard', label: lang === 'bn' ? 'ড্যাশবোর্ড ওভারভিউ' : 'Dashboard Overview', icon: <LayoutDashboard className="w-3.5 h-3.5" /> },
+            { id: 'enrollments', label: lang === 'bn' ? 'ভর্তি (এনরোলমেন্ট)' : 'Enrollments', icon: <UserPlus className="w-3.5 h-3.5" /> },
+            { id: 'student-id-cards', label: lang === 'bn' ? 'আইডি কার্ড' : 'ID Cards', icon: <IdCard className="w-3.5 h-3.5" /> },
+          ],
+        },
+        {
+          id: 'attendance-dashboard-menu',
+          label: lang === 'bn' ? 'উপস্থিতি ড্যাশবোর্ড' : 'Attendance Dashboard',
+          icon: <CalendarCheck className="w-4 h-4" />,
+          children: [
+            { id: 'attendance-dashboard', label: lang === 'bn' ? 'ড্যাশবোর্ড ওভারভিউ' : 'Dashboard Overview', icon: <LayoutDashboard className="w-3.5 h-3.5" /> },
+            { id: 'attendance', label: lang === 'bn' ? 'উপস্থিতি রেকর্ড' : 'Attendance Records', icon: <CalendarCheck className="w-3.5 h-3.5" />, badge: analyticsSummary?.totalAttendanceRecords ?? attendance.length },
+          ],
+        },
+        {
+          id: 'employee-dashboard-menu',
+          label: lang === 'bn' ? 'কর্মী ড্যাশবোর্ড' : 'Employee Dashboard',
+          icon: <UsersRound className="w-4 h-4" />,
+          children: [
+            { id: 'employee-dashboard', label: lang === 'bn' ? 'ড্যাশবোর্ড ওভারভিউ' : 'Dashboard Overview', icon: <LayoutDashboard className="w-3.5 h-3.5" /> },
+            { id: 'students', label: lang === 'bn' ? 'শিক্ষার্থী' : 'Students', icon: <Users className="w-3.5 h-3.5" /> },
+            { id: 'teachers', label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', icon: <GraduationCap className="w-3.5 h-3.5" /> },
+            { id: 'guardians', label: lang === 'bn' ? 'অভিভাবক' : 'Guardians', icon: <HeartHandshake className="w-3.5 h-3.5" /> },
+            { id: 'branches', label: lang === 'bn' ? 'ক্যাম্পাস / শাখা' : 'Campuses / Branches', icon: <Building2 className="w-3.5 h-3.5" /> },
+            { id: 'users', label: lang === 'bn' ? 'রোল ও পারমিশন' : 'Roles & Permissions', icon: <ShieldCheck className="w-3.5 h-3.5" />, badge: analyticsSummary?.totalUserCount ?? 0 },
+            { id: 'employees', label: lang === 'bn' ? 'কর্মচারী ব্যবস্থাপনা' : 'Employee Management', icon: <UsersRound className="w-3.5 h-3.5" /> },
+          ],
+        },
+        {
+          id: 'support-dashboard-menu',
+          label: lang === 'bn' ? 'সাপোর্ট টিকিট' : 'Support Tickets',
+          icon: <HeartHandshake className="w-4 h-4" />,
+          children: [
+            { id: 'support', label: lang === 'bn' ? 'টিকিট ড্যাশবোর্ড' : 'Ticket Dashboard', icon: <LayoutDashboard className="w-3.5 h-3.5" /> },
+          ],
+        },
+        {
+          id: 'live-classes-dashboard-menu',
+          label: lang === 'bn' ? 'লাইভ ক্লাস ও পরীক্ষা ড্যাশবোর্ড' : 'Live Classes & Exams Dashboard',
+          icon: <Video className="w-4 h-4" />,
+          children: [
+            { id: 'live-classes-dashboard', label: lang === 'bn' ? 'ড্যাশবোর্ড ওভারভিউ' : 'Dashboard Overview', icon: <LayoutDashboard className="w-3.5 h-3.5" /> },
+            { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <Video className="w-3.5 h-3.5" />, badge: liveClassCount },
+            { id: 'exams', label: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exams & Question Bank', icon: <ClipboardList className="w-3.5 h-3.5" />, badge: exams.length },
+            { id: 'assignments', label: lang === 'bn' ? 'অ্যাসাইনমেন্ট' : 'Assignments', icon: <FileCheck2 className="w-3.5 h-3.5" /> },
+            { id: 'certificates', label: lang === 'bn' ? 'সার্টিফিকেট' : 'Certificates', icon: <Award className="w-3.5 h-3.5" /> },
+          ],
+        },
       ],
     },
     {

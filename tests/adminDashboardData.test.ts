@@ -152,3 +152,45 @@ test('bulk attendance serializes confirmation-gated Admin writes and records ind
   assert.doesNotMatch(handler, /Promise\.allSettled|Promise\.all\(/,
     'confirmation-gated attendance writes must not overlap and reject each other');
 });
+
+
+test('Admin sidebar groups every operational workspace beneath its owning dashboard', () => {
+  const dashboard = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
+  const start = dashboard.indexOf('const navGroups: PortalNavGroup[] = [');
+  const end = dashboard.indexOf('const handleSaveSettings', start);
+  assert.ok(start >= 0 && end > start, 'Admin navigation groups must be declared before settings handlers');
+  const nav = dashboard.slice(start, end);
+  const dashboardParents = [
+    'course-dashboard-menu',
+    'payments-dashboard-menu',
+    'marketing-dashboard-menu',
+    'trial-bookings-menu',
+    'admissions-dashboard-menu',
+    'attendance-dashboard-menu',
+    'employee-dashboard-menu',
+    'support-dashboard-menu',
+    'live-classes-dashboard-menu',
+  ];
+  for (const parent of dashboardParents) {
+    const parentStart = nav.indexOf(`id: '${parent}'`);
+    assert.ok(parentStart >= 0, `${parent} must be present`);
+    const parentEnd = nav.indexOf('\n        },', parentStart);
+    assert.ok(parentEnd > parentStart && nav.slice(parentStart, parentEnd).includes('children: ['), `${parent} must own a nested task menu`);
+  }
+  const ownedTasks = [
+    'course-dashboard', 'courses', 'categories', 'lessons', 'batches', 'store',
+    'payments-dashboard', 'payments', 'student-fee-ledger', 'refunds', 'coupons', 'finance',
+    'marketing-dashboard', 'marketing', 'communications',
+    'trial-bookings',
+    'admissions-dashboard', 'enrollments', 'student-id-cards',
+    'attendance-dashboard', 'attendance',
+    'employee-dashboard', 'students', 'teachers', 'guardians', 'branches', 'users', 'employees',
+    'support',
+    'live-classes-dashboard', 'live-classes', 'exams', 'assignments', 'certificates',
+  ];
+  for (const taskId of ownedTasks) {
+    assert.equal(nav.split(`id: '${taskId}'`).length - 1, 1, `${taskId} must appear exactly once under its dashboard`);
+  }
+  assert.match(nav, /groupLabel: lang === 'bn' \? 'কাজভিত্তিক ড্যাশবোর্ড' : 'Work Dashboards'/);
+  assert.match(nav, /groupLabel: lang === 'bn' \? 'ওয়েবসাইট ও সিস্টেম' : 'Website & System'/);
+});
