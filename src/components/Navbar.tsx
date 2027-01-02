@@ -205,7 +205,7 @@ export function Navbar({
   // Keep the most-used public destinations visible in the desktop header,
   // matching the supplied AEC navigation reference. Role-specific workspaces
   // remain grouped under Portals.
-  const primaryNavItems: Array<{ id: AppView; label: string; icon?: string; scrollTarget?: string; href?: string; openInNewTab?: boolean }> = hasCustomNavigation
+  const primaryNavItems: Array<{ id: AppView; label: string; icon?: string; iconUrl?: string; scrollTarget?: string; href?: string; openInNewTab?: boolean }> = hasCustomNavigation
     ? configuredNavigation
         .filter((item) => item.group === 'primary')
         .map((item) => ({
