@@ -732,6 +732,10 @@ employeePortalRouter.post('/employee/attendance', requireRole('employee'), requi
           [student.display_name, student.email, branchName, course.id, course.title, status, req.user!.email, now, existingKey.record_id, branchId]
         );
         if (updated.changes !== 1) throw new Error('ATTENDANCE_BRANCH_SCOPE_CONFLICT');
+        await tx.run(
+          'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'employee', 'employee_attendance_recorded', `Employee ${req.user!.email} updated attendance record ${existingKey.record_id} for ${student.email} in ${course.title}`, now]
+        );
         return { id: existingKey.record_id, updated: true };
       }
       const legacy = await tx.get<{ id: string }>(
@@ -767,11 +771,15 @@ employeePortalRouter.post('/employee/attendance', requireRole('employee'), requi
           [status, req.user!.email, now, raced.record_id, branchId]
         );
         if (racedUpdate.changes !== 1) throw new Error('ATTENDANCE_BRANCH_SCOPE_CONFLICT');
+        await tx.run(
+          'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'employee', 'employee_attendance_recorded', `Employee ${req.user!.email} updated attendance record ${raced.record_id} for ${student.email} in ${course.title}`, now]
+        );
         return { id: raced.record_id, updated: true };
       }
       await tx.run(
         'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'employee', 'employee_attendance_recorded', `Employee ${req.user!.email} recorded attendance for ${student.email} in ${course.title}`, now]
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'employee', 'employee_attendance_recorded', `Employee ${req.user!.email} recorded attendance record ${id} for ${student.email} in ${course.title}`, now]
       );
       return { id, updated: Boolean(legacy) };
     });
