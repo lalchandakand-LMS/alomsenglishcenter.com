@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import type { Course } from '../types/lms';
 import type { AppLanguage } from '../i18n/translations';
+import { isStoreProductCategory } from '../utils/lmsLogic';
 
 const DONUT_COLORS = ['#22d3ee', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#a855f7'];
 
@@ -15,7 +16,7 @@ export interface CourseDistributionSegment {
 export function getCourseDistribution(courses: Course[], lang: AppLanguage): CourseDistributionSegment[] {
   const counts = new Map<string, number>();
   for (const course of courses) {
-    if (!course.published || course.trashed) continue;
+    if (!course.published || course.trashed || isStoreProductCategory(course.category)) continue;
     const category = course.category?.trim() || (lang === 'bn' ? 'অন্যান্য' : 'Other');
     counts.set(category, (counts.get(category) || 0) + 1);
   }

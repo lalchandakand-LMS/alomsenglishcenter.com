@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getCourseDistribution } from '../src/components/DashboardCharts';
 import { SEED_COURSES } from '../src/data/seedCatalog';
+import { STORE_PRODUCT_CATEGORIES } from '../src/utils/lmsLogic';
 
 test('course distribution excludes drafts and uses consistent rounded percentages', () => {
   const base = SEED_COURSES[0];
@@ -11,6 +12,7 @@ test('course distribution excludes drafts and uses consistent rounded percentage
     { ...base, category: 'B', published: true, trashed: false },
     { ...base, category: 'Draft', published: false },
     { ...base, category: 'Trash', published: true, trashed: true },
+    { ...base, category: STORE_PRODUCT_CATEGORIES[0], published: true, trashed: false },
   ];
   assert.deepEqual(getCourseDistribution(courses, 'en').map(({ name, count, percent }) => ({ name, count, percent })), [
     { name: 'B', count: 2, percent: 67 },

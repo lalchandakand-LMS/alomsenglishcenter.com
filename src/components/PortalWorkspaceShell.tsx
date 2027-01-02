@@ -243,7 +243,7 @@ export function PortalWorkspaceShell({
     ? (isDark ? 'bg-[#07132F] text-slate-100' : role === 'admin' ? 'bg-transparent text-[#14234B]' : 'bg-[#EAF0FF] text-[#14234B]')
     : (isDark ? 'bg-[#050816] text-slate-100' : 'bg-[#F3F5F9] text-slate-900');
   const sidebarBg = isSharedGlassWorkspace
-    ? (isDark ? 'bg-[#07133D] border-r border-blue-300/15 text-white' : 'bg-gradient-to-b from-[#071B58] via-[#101C68] to-[#080F3A] border-r border-blue-300/20 text-white')
+    ? (isDark ? 'bg-[#07133D] border-r border-blue-300/15 text-white' : 'bg-gradient-to-b from-white via-[#F3F6FF] to-[#E9F0FF] border-r border-blue-200 text-[#17264E]')
     : (isDark ? 'bg-[#070B18] border-r border-white/10' : 'bg-white border-r border-slate-200');
   const topbarBg = isSharedGlassWorkspace
     ? (isDark ? 'bg-[#0B1A42]/95 border-b border-blue-300/15' : 'bg-gradient-to-r from-[#F7F8FF]/95 via-white/95 to-[#E7EEFF]/95 border-b border-blue-100')
@@ -261,7 +261,7 @@ export function PortalWorkspaceShell({
     : isDark
       ? 'bg-[#050816] border border-white/15 text-white placeholder:text-slate-400'
       : 'bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400';
-  const mutedText = isSharedGlassWorkspace ? (isDark ? 'text-blue-100/65' : 'text-[#6B7899]') : (isDark ? 'text-slate-400' : 'text-slate-600');
+  const mutedText = isSharedGlassWorkspace ? (isDark ? 'text-blue-100/65' : 'text-[#475978]') : (isDark ? 'text-slate-400' : 'text-slate-600');
   const heroBannerCls = isSharedGlassWorkspace
     ? (isDark ? 'border border-blue-300/25 bg-gradient-to-r from-[#071B58] via-[#103E9E] to-[#087ED5] text-white' : 'border border-blue-200 bg-gradient-to-r from-[#071B58] via-[#103E9E] to-[#087ED5] text-white shadow-lg')
     : isDark ? 'border border-sky-400/20 bg-gradient-to-r from-[#09122C] via-[#0B173D] to-[#081534] text-white' : 'border border-slate-200 bg-gradient-to-r from-sky-50 via-white to-amber-50 text-slate-900 shadow-sm';
@@ -298,7 +298,9 @@ export function PortalWorkspaceShell({
         '--aec-glass-motion': String(Math.max(0, Math.min(1, glassSettings?.portalGlassMotionIntensity ?? 0.65))),
         '--aec-admin-primary': glassSettings?.adminDashboardPrimaryColor || '#ff7900',
         '--aec-admin-accent': glassSettings?.adminDashboardAccentColor || '#168bff',
-        backgroundImage: role === 'admin' && glassSettings?.adminDashboardBackgroundImage
+        backgroundImage: !isDark && role === 'admin'
+          ? 'radial-gradient(ellipse at 8% 12%, rgba(59,130,246,.09), transparent 36rem), radial-gradient(ellipse at 92% 18%, rgba(249,115,22,.07), transparent 34rem), linear-gradient(135deg, #f3f6ff, #eaf1ff)'
+          : role === 'admin' && glassSettings?.adminDashboardBackgroundImage
           ? `linear-gradient(rgba(3, 9, 27, ${Math.max(0.2, Math.min(0.92, glassSettings.adminDashboardOverlayOpacity ?? 0.72))}), rgba(3, 9, 27, ${Math.max(0.2, Math.min(0.92, glassSettings.adminDashboardOverlayOpacity ?? 0.72))})), url("${glassSettings.adminDashboardBackgroundImage.replace(/["\\\\]/g, '')}")`
           : role === 'admin'
             ? 'radial-gradient(ellipse at 8% 12%, rgba(14,165,233,.14), transparent 36rem), radial-gradient(ellipse at 92% 18%, rgba(249,115,22,.13), transparent 34rem), radial-gradient(ellipse at 45% 92%, rgba(124,58,237,.12), transparent 42rem)'
@@ -335,7 +337,7 @@ export function PortalWorkspaceShell({
               <p className="text-sm font-extrabold tracking-tight font-display leading-none truncate">
                 {brandName}
               </p>
-              <span className={`inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase ${isSharedGlassWorkspace ? 'bg-blue-400/20 text-cyan-200' : 'bg-orange-500/20 text-amber-400'}`}>
+              <span className={`inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase ${isDark ? 'bg-blue-400/20 text-cyan-200' : 'bg-blue-100 text-blue-800'}`}>
                 {roleBadgeLabel}
               </span>
             </div>
@@ -356,7 +358,7 @@ export function PortalWorkspaceShell({
               <div key={group.groupLabel}>
                 <button type="button" aria-expanded={!groupCollapsed}
                   onClick={() => setCollapsedNavGroups((current) => groupCollapsed ? current.filter((label) => label !== group.groupLabel) : [...current, group.groupLabel])}
-                  className={`mb-1 flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-[10px] font-bold uppercase tracking-wider transition hover:bg-white/5 ${isSharedGlassWorkspace ? 'text-blue-100/65' : mutedText}`}>
+                  className={`mb-1 flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-[10px] font-bold uppercase tracking-wider transition ${isDark ? 'text-blue-100/65 hover:bg-white/5' : 'text-slate-600 hover:bg-blue-100'}`}>
                   <span>{group.groupLabel}</span>
                   <ChevronRight className={`h-3.5 w-3.5 transition-transform ${groupCollapsed ? '' : 'rotate-90'}`} />
                 </button>
@@ -382,7 +384,7 @@ export function PortalWorkspaceShell({
                             active
                               ? (isSharedGlassWorkspace ? 'bg-gradient-to-r from-[#1CB7FF] via-[#246BFF] to-[#7A35F6] text-white shadow-[0_8px_22px_rgba(35,111,255,0.42)] ring-1 ring-cyan-200/30' : 'bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white shadow-lg shadow-orange-500/25')
                               : isSharedGlassWorkspace
-                                ? 'text-blue-50/85 hover:bg-white/10 hover:text-white'
+                                ? (isDark ? 'text-blue-50/85 hover:bg-white/10 hover:text-white' : 'text-[#263b65] hover:bg-blue-100 hover:text-blue-950')
                                 : isDark ? 'text-slate-300 hover:bg-white/[0.06] hover:text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
                           }`}
                         >
@@ -423,7 +425,7 @@ export function PortalWorkspaceShell({
         <div className="mt-6 space-y-3">
           <div
             className={`rounded-2xl p-4 text-center shadow-lg border ${
-              isSharedGlassWorkspace
+              isSharedGlassWorkspace && isDark
                 ? 'bg-gradient-to-br from-[#132B79] via-[#10215F] to-[#080F3B] border-blue-300/30 text-white'
                 : isDark
                   ? 'bg-gradient-to-br from-[#0F2557] via-[#0B173D] to-[#080E26] border-sky-400/25 text-white'
@@ -432,13 +434,13 @@ export function PortalWorkspaceShell({
           >
             <div
               className={`w-10 h-10 rounded-full flex items-center justify-center mx-auto mb-2 border ${
-                isSharedGlassWorkspace ? 'bg-blue-400/20 border-cyan-200/35' : isDark ? 'bg-sky-500/20 border-sky-400/30' : 'bg-sky-100 border-sky-200'
+                isDark ? 'bg-blue-400/20 border-cyan-200/35' : 'bg-sky-100 border-sky-200'
               }`}
             >
-              <GraduationCap className={`w-5 h-5 ${isSharedGlassWorkspace ? 'text-cyan-200' : isDark ? 'text-sky-300' : 'text-sky-600'}`} />
+              <GraduationCap className={`w-5 h-5 ${isDark ? 'text-sky-300' : 'text-sky-700'}`} />
             </div>
             <p className="text-xs font-extrabold">{roleTitle}</p>
-            <p className={`text-[11px] mb-3 truncate ${isDark || isSharedGlassWorkspace ? 'text-sky-200/80' : 'text-slate-600'}`}>
+            <p className={`text-[11px] mb-3 truncate ${isDark ? 'text-sky-200/80' : 'text-slate-600'}`}>
               {roleSubtitle}
             </p>
             <button

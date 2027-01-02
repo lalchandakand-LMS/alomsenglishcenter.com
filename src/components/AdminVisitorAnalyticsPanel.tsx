@@ -1,14 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { Eye, Info, RefreshCw, TrendingUp, UserCheck, Users } from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
 import { getDhakaDateKey } from '../utils/dhakaDate';
 import type { AppLanguage } from '../i18n/translations';
+import { ChartPointTargets } from './ChartPointTargets';
 
 export function AdminVisitorAnalyticsPanel({ lang, panelCls, mutedText, isDark }: { lang: AppLanguage; panelCls: string; mutedText: string; isDark: boolean }) {
+  const chartId = useId().replace(/:/g, '');
   const [data, setData] = useState<Awaited<ReturnType<typeof apiClient.getAdminVisitorAnalytics>> | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [range, setRange] = useState<7 | 30>(7);
+  const [activeDay, setActiveDay] = useState<number | null>(null);
+  const [activePage, setActivePage] = useState<string | null>(null);
+  const [pinnedPage, setPinnedPage] = useState<string | null>(null);
   const refresh = useCallback(async () => {
     setLoading(true); setError('');
     try { setData(await apiClient.getAdminVisitorAnalytics()); }
@@ -53,6 +58,9 @@ export function AdminVisitorAnalyticsPanel({ lang, panelCls, mutedText, isDark }
     violet: isDark ? 'border-violet-400/25 bg-violet-400/[.06] text-violet-300 shadow-violet-500/10' : 'border-violet-300 bg-violet-50 text-violet-800 shadow-violet-100',
   };
   const pages = [...(data?.popularPages || [])].sort((a, b) => b.views - a.views).slice(0, 5);
+  const selectedDay = chartDays[activeDay ?? chartDays.length - 1] ?? chartDays[chartDays.length - 1];
+  const selectedPage = pages.find((page) => page.path === (activePage ?? pinnedPage));
+  const number = (value: number) => value.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US');
   return <section className={'aec-admin-glass-panel rounded-2xl border border-orange-400/20 p-5 sm:p-6 ' + panelCls} data-testid="admin-visitor-analytics">
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3">
@@ -72,19 +80,37 @@ export function AdminVisitorAnalyticsPanel({ lang, panelCls, mutedText, isDark }
         <div className="mb-3 flex items-center justify-between gap-2"><h4 className="text-xs font-extrabold">{lang === 'bn' ? 'জনপ্রিয় পোস্ট / পেজ' : 'Popular posts & pages'}</h4><span className="text-[9px] text-slate-500">{lang === 'bn' ? 'শীর্ষ ৫' : 'TOP 5'}</span></div>
         {pages.length ? <div className="space-y-3">{pages.map((page, index) => {
           const percent = data?.totalViews ? Math.round((page.views / data.totalViews) * 100) : 0;
-          const width = data?.totalViews ? Math.max(2, page.views / Math.max(1, ...pages.map((item) => item.views)) * 100) : 0;
-          return <div key={page.path} className="space-y-1.5"><div className="flex items-center gap-2.5"><span className={'flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border text-[10px] font-black ' + (index === 0 ? 'border-amber-400/40 bg-amber-400/15 text-amber-300' : 'border-slate-500/20 bg-slate-500/10 text-slate-400')}>#{index + 1}</span><div className="min-w-0 flex-1"><p className={'truncate text-[11px] font-extrabold ' + (isDark ? 'text-slate-100' : 'text-slate-900')}>{pageLabels[page.path] || page.path}</p><p className={'truncate font-mono text-[9px] ' + mutedText}>{page.path}</p></div><div className="shrink-0 text-right"><p className={'text-xs font-black tabular-nums ' + (isDark ? 'text-white' : 'text-slate-900')}>{page.views.toLocaleString()}</p><p className="text-[9px] text-slate-500">{percent}%</p></div></div><div className="ml-8 h-1.5 overflow-hidden rounded-full bg-slate-500/15"><div className={'h-full rounded-full bg-gradient-to-r ' + pageColors[index % pageColors.length] + ' shadow-[0_0_10px_rgba(34,211,238,.18)] transition-all duration-700'} style={{ width: width + '%' }} /></div></div>;
-        })}</div> : <p className={'py-8 text-center text-xs ' + mutedText}>{loading ? 'Loading visitor data…' : 'No public page views recorded yet.'}</p>}
+          const width = data?.totalViews ? Math.min(100, page.views / data.totalViews * 100) : 0;
+          const label = pageLabels[page.path] || page.path;
+          const selected = (activePage ?? pinnedPage) === page.path;
+          return <button key={page.path} type="button" aria-pressed={pinnedPage === page.path}
+            aria-label={`${label}: ${number(page.views)} (${percent}%)`}
+            onPointerEnter={() => setActivePage(page.path)} onPointerLeave={() => setActivePage(null)}
+            onFocus={() => setActivePage(page.path)} onBlur={() => setActivePage(null)}
+            onClick={() => setPinnedPage(pinnedPage === page.path ? null : page.path)}
+            className={`block w-full space-y-1.5 rounded-lg p-1.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500 ${selected ? 'bg-slate-500/10' : ''}`}>
+            <span className="flex items-center gap-2.5">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-slate-500/20 bg-slate-500/10 text-[10px] font-black">#{index + 1}</span>
+              <span className="min-w-0 flex-1"><span className="block truncate text-xs font-extrabold">{label}</span><span className={`block truncate font-mono text-[10px] ${mutedText}`}>{page.path}</span></span>
+              <span className="shrink-0 text-right"><span className="block text-xs font-black tabular-nums">{number(page.views)}</span><span className={`text-[10px] ${mutedText}`}>{percent}%</span></span>
+            </span>
+            <span className="ml-8 block h-2 overflow-hidden rounded-full bg-slate-500/15"><span className={`block h-full rounded-full bg-gradient-to-r ${pageColors[index % pageColors.length]}`} style={{ width: width + '%' }} /></span>
+          </button>;
+        })}</div> : <p className={'py-8 text-center text-xs ' + mutedText}>{loading ? (lang === 'bn' ? 'ডেটা লোড হচ্ছে…' : 'Loading visitor data…') : (lang === 'bn' ? 'এখনো কোনো পাবলিক পেজ ভিউ নেই।' : 'No public page views recorded yet.')}</p>}
+        {selectedPage && <p className={`mt-3 rounded-lg bg-slate-500/10 p-2 text-xs ${mutedText}`} aria-live="polite">{pageLabels[selectedPage.path] || selectedPage.path} · {number(selectedPage.views)} {lang === 'bn' ? 'ভিউ' : 'views'} · {data?.totalViews ? Math.round(selectedPage.views / data.totalViews * 100) : 0}%</p>}
       </div>
       <div className={'min-w-0 rounded-2xl border border-slate-500/15 p-4 ' + (isDark ? 'bg-slate-950/[.18]' : 'bg-white/70')}>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-xs font-extrabold">{lang === 'bn' ? 'ভিজিট ট্রেন্ড' : 'Visitor trend'}</h4><p className="mt-1 text-[9px] text-slate-500">{lang === 'bn' ? 'শেষ ' + (range === 7 ? '৭' : '৩০') + ' দিনের পেজ ভিউ' : 'Page views · last ' + range + ' days'}</p></div><div className="flex items-center gap-3 text-[9px]"><span className="flex items-center gap-1 text-orange-300"><i className="h-1.5 w-1.5 rounded-full bg-orange-400" />{lang === 'bn' ? 'পেজ ভিউ' : 'Views'}</span><span className="flex items-center gap-1 text-cyan-300"><i className="h-1.5 w-1.5 rounded-full bg-cyan-400" />{lang === 'bn' ? 'ইউনিক' : 'Unique'}</span></div></div>
-        <div className="relative"><svg viewBox="0 0 590 212" role="img" aria-label={lang === 'bn' ? 'দৈনিক পেজ ভিউ চার্ট' : 'Daily page views chart'} className="h-[220px] w-full overflow-visible">
-          <defs><linearGradient id="aecVisitorArea" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#F97316" stopOpacity=".32" /><stop offset="100%" stopColor="#F97316" stopOpacity="0" /></linearGradient><filter id="aecVisitorGlow"><feGaussianBlur stdDeviation="4" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter></defs>
+        <div className="relative"><svg viewBox="0 0 590 212" role="group" aria-label={lang === 'bn' ? 'দৈনিক পেজ ভিউ চার্ট' : 'Daily page views chart'} className="h-[220px] w-full overflow-visible" onMouseLeave={() => setActiveDay(null)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setActiveDay(null); }}>
+          <defs><linearGradient id={`${chartId}-area`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#F97316" stopOpacity=".32" /><stop offset="100%" stopColor="#F97316" stopOpacity="0" /></linearGradient><filter id={`${chartId}-glow`}><feGaussianBlur stdDeviation="4" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter></defs>
           {[0, 1, 2, 3].map((step) => { const value = chartMax - (chartMax / 3) * step; const y = 24 + step * 46; return <g key={step}><line x1="42" x2="562" y1={y} y2={y} stroke="currentColor" opacity=".12" strokeDasharray="3 5" /><text x="32" y={y + 3} textAnchor="end" fill="currentColor" opacity=".5" fontSize="9">{Math.round(value)}</text></g>; })}
-          <polygon points={areaPoints} fill="url(#aecVisitorArea)" /><polyline points={linePoints} fill="none" stroke="#FB923C" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" filter="url(#aecVisitorGlow)" />
+          <polygon points={areaPoints} fill={`url(#${chartId}-area)`} /><polyline points={linePoints} fill="none" stroke="#FB923C" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" filter={`url(#${chartId}-glow)`} />
           {chartDays.map((day, index) => <g key={day.key}><circle cx={chartX(index)} cy={chartY(day.views)} r={index === chartDays.length - 1 ? 5 : 2.5} fill={index === chartDays.length - 1 ? '#22D3EE' : '#FB923C'} stroke="#0B1220" strokeWidth="1.5"><title>{formatDay(day.date, true)}: {day.views} views · {day.visitors} unique</title></circle></g>)}
           {chartDays.filter((_, index) => range === 7 || index % 5 === 0 || index === chartDays.length - 1).map((day) => { const index = chartDays.findIndex((item) => item.key === day.key); return <text key={day.key} x={chartX(index)} y="198" textAnchor="middle" fill="currentColor" opacity=".58" fontSize="9">{formatDay(day.date)}</text>; })}
-        </svg><div className="mt-1 flex items-center justify-between rounded-xl border border-cyan-400/15 bg-cyan-400/[.04] px-3 py-2 text-[10px]"><span className="font-bold text-cyan-300">{formatDay(chartDays[chartDays.length - 1].date, true)}</span><span className={isDark ? 'text-slate-300' : 'text-slate-700'}>{chartDays[chartDays.length - 1].views} views · {chartDays[chartDays.length - 1].visitors} unique</span></div></div>
+          {activeDay !== null && chartDays[activeDay] && <line x1={chartX(activeDay)} x2={chartX(activeDay)} y1="24" y2="174" stroke="currentColor" strokeDasharray="4 4" opacity=".5" pointerEvents="none" />}
+          <ChartPointTargets positions={chartDays.map((_, index) => chartX(index))} left={42} right={562} top={20} bottom={178} onActivate={setActiveDay}
+            labels={chartDays.map((day) => `${formatDay(day.date, true)} · ${number(day.views)} ${lang === 'bn' ? 'ভিউ' : 'views'} · ${number(day.visitors)} ${lang === 'bn' ? 'ইউনিক' : 'unique'}`)} />
+        </svg><div className="mt-1 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-500/25 bg-cyan-500/[.04] px-3 py-2 text-xs" aria-live="polite"><span className={'font-bold ' + (isDark ? 'text-cyan-300' : 'text-cyan-800')}>{formatDay(selectedDay.date, true)}</span><span className={isDark ? 'text-slate-300' : 'text-slate-700'}>{number(selectedDay.views)} {lang === 'bn' ? 'ভিউ' : 'views'} · {number(selectedDay.visitors)} {lang === 'bn' ? 'ইউনিক' : 'unique'}</span></div></div>
       </div>
     </div>
   </section>;
