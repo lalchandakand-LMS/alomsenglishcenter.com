@@ -212,6 +212,7 @@ export function Navbar({
           id: /teacher|শিক্ষক/i.test(`${item.labelBn} ${item.labelEn}`) ? 'landing-teachers' as AppView : item.view,
           label: lang === 'bn' ? item.labelBn : item.labelEn,
           icon: item.icon,
+          iconUrl: item.iconUrl,
           href: item.destinationType === 'external' ? item.customUrl : undefined,
           openInNewTab: item.openInNewTab,
         }))
