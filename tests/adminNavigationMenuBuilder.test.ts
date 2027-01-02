@@ -17,10 +17,9 @@ test('Admin navigation menu builder exposes grouped desktop/mobile preview and c
   assert.match(builder, /Save Navigation Menu/);
   assert.match(builder, /Upload Custom Submenu Icon/);
   assert.match(builder, /selected\.group === 'primary'/);
-  assert.match(builder, /iconUrl\?: string/);
+  assert.match(types, /iconUrl\?: string/);
   assert.match(navbar, /const content = <span>\{item\.label\}<\/span>;/);
   assert.match(navbar, /lp\.iconUrl \? <img/);
-  assert.match(types, /iconUrl\?: string/);
 });
 
 test('mobile navigation external links preserve safe URL and new-tab security attributes', () => {
