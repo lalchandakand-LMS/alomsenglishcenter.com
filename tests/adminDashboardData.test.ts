@@ -250,6 +250,7 @@ test('every operational Admin dashboard KPI card is an accessible button with a 
   const payments = panels.slice(paymentStart, paymentEnd);
   assert.equal((payments.match(/onClick: \(\) => onSelectTab\('payments'\)/g) || []).length, 5);
   assert.equal((payments.match(/onClick: \(\) => onSelectTab\('finance'\)/g) || []).length, 2);
+  assert.match(payments, /paymentGatewayBreakdown\.map\(\(item\)=\u003e<button key=\{item\.gateway\} type="button" onClick=\{\(\) => onSelectTab\('payments'\)\}/);
 
   const courseStart = panels.indexOf("if (tab === 'course-dashboard')");
   const courseEnd = panels.indexOf("if (tab === 'payments-dashboard')", courseStart);
