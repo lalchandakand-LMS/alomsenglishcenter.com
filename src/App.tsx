@@ -913,7 +913,7 @@ export default function App() {
 
   return (
     <div
-      className="min-h-screen bg-black text-slate-900"
+      className={`${activeView === 'admin' ? 'h-dvh min-h-0 overflow-hidden' : 'min-h-screen'} bg-black text-slate-900`} data-testid={activeView === 'admin' ? 'admin-app-viewport' : undefined}
       data-aec-ve-home={visualEffectsEnabled && visualEffects?.homepageEnabled !== false ? 'true' : 'false'}
       data-aec-ve-admin={visualEffectsEnabled && visualEffects?.adminEnabled !== false ? 'true' : 'false'}
       data-aec-ve-crud={visualEffectsEnabled && visualEffects?.adminEnabled !== false && visualEffects?.crudEnabled !== false ? 'true' : 'false'}

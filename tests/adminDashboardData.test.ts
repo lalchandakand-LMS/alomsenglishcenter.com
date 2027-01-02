@@ -294,3 +294,9 @@ test('communications dashboard KPI cards navigate to campaign history and provid
   assert.match(communications, /id="aec-communication-campaign-history"/);
   assert.match(communications, /id="aec-communication-provider-status"/);
 });
+
+test('Admin app viewport is constrained to the dynamic viewport to prevent content below the Admin footer', async () => {
+  const source = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+  assert.match(source, /activeView === ['"]admin['"] \? ['"]h-dvh min-h-0 overflow-hidden['"] : ['"]min-h-screen['"]/);
+  assert.match(source, /data-testid=\{activeView === ['"]admin['"] \? ['"]admin-app-viewport['"] : undefined\}/);
+});
