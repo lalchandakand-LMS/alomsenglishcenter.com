@@ -62,3 +62,15 @@ test('Website CMS UI exposes draft/published workflow, preview, responsive navig
   assert.match(cms, /<LegalPagesManager/);
   assert.match(cms, /setPreviewOpen\(true\)/);
 });
+
+
+test('Website CMS renders only the manager selected in the settings sidebar', () => {
+  const cms = read('src/components/AdminWebsiteCmsTab.tsx');
+  assert.match(cms, /\{\(cmsTab === 'header_announcement' \|\| cmsTab === 'header_cta'\) && \(/);
+  assert.match(cms, /\{cmsTab === 'header_settings' && \(/);
+  assert.match(cms, /\{cmsTab === 'seo_security' && \(/);
+  assert.doesNotMatch(cms, /\n\s*<AdminHeaderPromotionSettings\n\s*mode=\{cmsTab === 'header_announcement' \? 'announcement' : 'cta'\}/);
+  assert.doesNotMatch(cms, /\n\s*<AdminNavigationMenuBuilder\n\s*draft=\{draft\}/);
+  assert.doesNotMatch(cms, /\n\s*<AdminSeoSecuritySettings\n\s*draft=\{draft\}/);
+  assert.match(cms, /\{\(\['footer_content', 'developer_info', 'footer_contact', 'footer_social'\] as AdminFooterSettingsMode\[\]\)\.includes\(cmsTab as AdminFooterSettingsMode\) && \(/);
+});
