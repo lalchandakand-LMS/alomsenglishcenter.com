@@ -194,3 +194,12 @@ test('Admin sidebar groups every operational workspace beneath its owning dashbo
   assert.match(nav, /groupLabel: lang === 'bn' \? 'কাজভিত্তিক ড্যাশবোর্ড' : 'Work Dashboards'/);
   assert.match(nav, /groupLabel: lang === 'bn' \? 'ওয়েবসাইট ও সিস্টেম' : 'Website & System'/);
 });
+
+
+test('attendance entry reloads student options after the Admin switches into the attendance tab', () => {
+  const panels = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminOperationsPanels.tsx'), 'utf8');
+  assert.match(panels, /\}, \[adminApi, tab, userOptionSearch, userOptionsRefreshKey\]\);/, 'student and teacher options must refresh when the tab becomes active, including after Admin PIN unlock');
+  assert.match(panels, /data-testid="attendance-records-panel"/);
+  assert.match(panels, /self-start rounded-2xl/);
+  assert.match(panels, /No attendance records match the selected filters\\\./);
+});
