@@ -464,8 +464,8 @@ export function AdminDashboardView({
           label: lang === 'bn' ? 'সেটিংস' : 'Settings',
           icon: <Settings className="w-4 h-4" />,
           children: [
-            { id: 'app-control', label: lang === 'bn' ? 'সাধারণ সেটিংস' : 'Admin Setting', icon: <Settings className="w-3.5 h-3.5" /> },
             { id: 'cms', label: lang === 'bn' ? 'ওয়েবসাইট সেটিংস' : 'Website Settings', icon: <Globe className="w-3.5 h-3.5" /> },
+            { id: 'app-control', label: lang === 'bn' ? 'সাধারণ সেটিংস' : 'Admin Setting', icon: <Settings className="w-3.5 h-3.5" /> },
           ],
         },
         { id: 'media', label: lang === 'bn' ? 'মিডিয়া লাইব্রেরি' : 'Media Library', icon: <ImageIcon className="w-4 h-4" /> },
