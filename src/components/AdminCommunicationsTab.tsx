@@ -121,10 +121,10 @@ export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 
   };
 
   const stats = [
-    { label: bn ? 'মোট Draft' : 'Saved campaigns', value: campaigns.length, detail: bn ? 'সর্বশেষ ১০০টি ক্যাম্পেইন' : 'Latest 100 campaigns' },
-    { label: bn ? 'SMS Provider' : 'SMS provider', value: bn ? 'সংযুক্ত নয়' : 'Not connected', detail: bn ? 'Sender ID অনুমোদন প্রয়োজন' : 'Approved Sender ID required' },
-    { label: bn ? 'Email Provider' : 'Email provider', value: bn ? 'সংযুক্ত নয়' : 'Not connected', detail: bn ? 'SMTP/API কনফিগারেশন প্রয়োজন' : 'SMTP/API configuration required' },
-    { label: bn ? 'Sending Status' : 'Sending status', value: bn ? 'বন্ধ' : 'Disabled', detail: bn ? 'কোনো বাস্তব মেসেজ পাঠানো হচ্ছে না' : 'No live messages are sent' },
+    { label: bn ? 'মোট Draft' : 'Saved campaigns', value: campaigns.length, detail: bn ? 'সর্বশেষ ১০০টি ক্যাম্পেইন' : 'Latest 100 campaigns', onClick: () => document.getElementById('aec-communication-campaign-history')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
+    { label: bn ? 'SMS Provider' : 'SMS provider', value: bn ? 'সংযুক্ত নয়' : 'Not connected', detail: bn ? 'Sender ID অনুমোদন প্রয়োজন' : 'Approved Sender ID required', onClick: () => document.getElementById('aec-communication-provider-status')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
+    { label: bn ? 'Email Provider' : 'Email provider', value: bn ? 'সংযুক্ত নয়' : 'Not connected', detail: bn ? 'SMTP/API কনফিগারেশন প্রয়োজন' : 'SMTP/API configuration required', onClick: () => document.getElementById('aec-communication-provider-status')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
+    { label: bn ? 'Sending Status' : 'Sending status', value: bn ? 'বন্ধ' : 'Disabled', detail: bn ? 'কোনো বাস্তব মেসেজ পাঠানো হচ্ছে না' : 'No live messages are sent', onClick: () => document.getElementById('aec-communication-provider-status')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
   ];
 
   return (
@@ -161,7 +161,7 @@ export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 
         <p className={`mt-3 text-[10px] ${muted}`}>{bn ? 'মোট Audit record' : 'Total audit records'}: {consentAuditTotal}</p>
       </section>
 
-      <section className={`rounded-2xl border p-4 sm:p-5 ${surface}`}>
+      <section id="aec-communication-provider-status" className={`rounded-2xl border p-4 sm:p-5 ${surface}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h3 className="text-sm font-black">{bn ? 'Delivery Provider Status' : 'Delivery provider status'}</h3><p className={`mt-1 text-xs ${muted}`}>{bn ? 'বাস্তব SMS/Email পাঠানো আপাতত বন্ধ।' : 'Live delivery is intentionally disabled.'}</p></div>
           <span className="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-[10px] font-bold text-amber-500">{bn ? 'কনফিগারেশন অপেক্ষমাণ' : 'Configuration required'}</span>
@@ -191,7 +191,7 @@ export function AdminCommunicationsTab({ lang = 'en', isDark = true }: { lang?: 
         {error && <p role="alert" className="mt-3 text-xs text-rose-500">{error}</p>}
       </section>
 
-      <section className={`rounded-2xl border p-4 sm:p-5 ${surface}`}>
+      <section id="aec-communication-campaign-history" className={`rounded-2xl border p-4 sm:p-5 ${surface}`}>
         <div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-black">{bn ? 'Campaign History' : 'Campaign history'}</h3><p className={`mt-1 text-xs ${muted}`}>{bn ? 'সর্বশেষ ১০০টি Campaign' : 'Latest 100 campaigns'}</p></div><button type="button" onClick={() => void reload()} className="text-xs font-bold text-cyan-500">{bn ? 'Refresh' : 'Refresh'}</button></div>
         {loading ? <p className={`py-8 text-center text-xs ${muted}`}>{bn ? 'লোড হচ্ছে…' : 'Loading…'}</p> : campaigns.length === 0 ? <p className={`py-8 text-center text-xs ${muted}`}>{bn ? 'এখনো কোনো Campaign নেই।' : 'No campaigns yet.'}</p> : <div className="mt-3 space-y-2">{campaigns.map(c => <article key={c.id} className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${surface}`}><div className="min-w-0"><p className="truncate text-xs font-bold">{c.title}</p><p className={`mt-1 text-[10px] ${muted}`}>{c.channel.toUpperCase()} · {c.audienceType.replaceAll('_', ' ')} · {c.scheduledAt || (bn ? 'Schedule নেই' : 'No schedule')}</p></div><span className="rounded-full bg-slate-500/10 px-2.5 py-1 text-[10px] font-bold capitalize">{c.status}</span></article>)}</div>}
       </section>
