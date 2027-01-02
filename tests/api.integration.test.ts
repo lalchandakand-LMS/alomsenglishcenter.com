@@ -4984,6 +4984,19 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
     [employeeHybridExcused.data.id, '2026-12-03', 'hybrid']
   );
   assert.equal(staleDedupKey, undefined, 'Employee edits must not leave a stale deduplication key.');
+  const duplicateCorrection = await apiJson('/api/employee/attendance/' + encodeURIComponent(employeeHybridExcused.data.id), {
+    method: 'PATCH', token: newToken,
+    body: { sessionDate: '2026-12-02', mode: 'offline', status: 'present' },
+  });
+  assert.equal(duplicateCorrection.status, 409, 'Employee attendance correction must reject a session already recorded for the same student and course.');
+  const unchangedAttendance = await db.get<{ session_date: string; mode: string; status: string }>(
+    'SELECT session_date, mode, status FROM attendance_records WHERE id = ?', [employeeHybridExcused.data.id],
+  );
+  assert.deepEqual(unchangedAttendance, { session_date: '2026-12-04', mode: 'online', status: 'excused' }, 'A rejected correction must leave the original attendance unchanged.');
+  const preservedDedupKey = await db.get<{ session_date: string; mode: string }>(
+    'SELECT session_date, mode FROM attendance_dedup_keys WHERE record_id = ?', [employeeHybridExcused.data.id],
+  );
+  assert.deepEqual(preservedDedupKey, { session_date: '2026-12-04', mode: 'online' }, 'A rejected correction must roll back its attempted deduplication-key change.');
 
   if (otherPaymentId) {
     const otherVerify = await apiJson(`/api/employee/payments/${encodeURIComponent(otherPaymentId)}/verify`, {
