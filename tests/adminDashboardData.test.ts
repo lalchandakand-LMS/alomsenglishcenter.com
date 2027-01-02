@@ -211,3 +211,19 @@ test('attendance entry reloads student options after the Admin switches into the
   assert.match(panels, /self-start rounded-2xl/);
   assert.ok(panels.includes('No attendance records match the selected filters.'), 'filtered empty state must be explicit');
 });
+
+
+test('Admin Trash does not render the course creation workspace', () => {
+  const panels = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminOperationsPanels.tsx'), 'utf8');
+  const start = panels.indexOf("if (tab === 'courses' || tab === 'store' || tab === 'trash')");
+  const end = panels.indexOf("\\n  if (tab === 'batches')", start);
+  assert.ok(start >= 0 && end > start, 'course, store and trash workspace must be present');
+  const workspace = panels.slice(start, end);
+  assert.match(workspace, /tab === 'trash' \? 'AEC RECOVERY CENTER'/);
+  assert.match(workspace, /tab === 'trash' \? 'Trash'/);
+  assert.match(workspace, /tab !== 'trash' && <button/);
+  assert.match(workspace, /tab !== 'trash' && <div className="grid grid-cols-2/);
+  assert.match(workspace, /tab !== 'trash' && courseEditorOpen/);
+  assert.match(workspace, /'Deleted Courses'/);
+  assert.match(workspace, /admin-trash-workspace/);
+});
