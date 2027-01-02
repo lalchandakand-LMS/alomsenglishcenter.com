@@ -1,0 +1,132 @@
+/* Portal colors and typography follow the selected mode immediately. */
+.aec-portal-glass.aec-admin-light {
+  color-scheme: light;
+  --portal-ink: #17264e;
+  --portal-muted: #475978;
+  color: var(--portal-ink);
+  font-family: var(--aec-font-english), var(--aec-font-bengali), Arial, sans-serif;
+  font-weight: 500;
+}
+.aec-portal-glass.aec-admin-dark {
+  color-scheme: dark;
+  font-family: var(--aec-font-english), var(--aec-font-bengali), Arial, sans-serif;
+  font-weight: 400;
+}
+.aec-admin-reference-theme:has(.aec-portal-glass) {
+  font-family: var(--aec-font-english), var(--aec-font-bengali), Arial, sans-serif;
+}
+.aec-portal-glass :is(button, input, select, textarea) { font-family: inherit; }
+.aec-portal-glass:lang(bn), .aec-portal-glass [lang="bn"] {
+  font-family: var(--aec-font-bengali), var(--aec-font-english), "Noto Sans Bengali", sans-serif;
+  letter-spacing: 0;
+  line-height: 1.55;
+}
+.aec-portal-glass:lang(bn) :is(h1, h2, h3, h4, button, input, select, textarea) {
+  font-family: var(--aec-font-bengali), var(--aec-font-english), "Noto Sans Bengali", sans-serif;
+  letter-spacing: 0;
+}
+/* Pale text utilities used on dark panels need a readable light-mode color.
+   Keep the intentionally dark hero and colored statistic cards intact. */
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main
+  :is([class~="text-slate-100"], [class~="text-slate-200"], [class~="text-slate-300"],
+      [class~="text-gray-100"], [class~="text-gray-200"], [class~="text-gray-300"],
+      [class~="text-blue-100/65"], [class~="text-blue-200"], [class~="text-cyan-200"],
+      [class~="text-cyan-300"], [class~="text-emerald-300"], [class~="text-amber-200"],
+      [class~="text-amber-300"], [class~="text-violet-200"], [class~="text-orange-300"]):not(:where(svg *, .aec-admin-stat-card *, .aec-admin-reference-hero *)) {
+  color: var(--portal-muted) !important;
+}
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main
+  :is(.aec-admin-stat-card, .aec-admin-reference-hero) :is(p, span, h1, h2, h3) {
+  color: inherit;
+}
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main
+  :is([class~="text-cyan-200"], [class~="text-cyan-300"]) { color: #11647a !important; }
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main
+  :is([class~="text-emerald-300"]) { color: #166447 !important; }
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main
+  :is([class~="text-amber-200"], [class~="text-amber-300"], [class~="text-orange-300"]) { color: #92420c !important; }
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main
+  :is([class~="text-violet-200"]) { color: #6538a0 !important; }
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main
+  :is(.aec-admin-stat-card, .aec-admin-reference-hero)
+  :is([class~="text-white"], [class~="text-white/75"], [class~="text-white/80"], [class~="text-white/90"]) {
+  color: #fff !important;
+}
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main [class~="text-[10px]"] {
+  font-size: .8125rem !important;
+  line-height: 1.5;
+}
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main [class~="text-[9px]"] {
+  font-size: .75rem !important;
+  line-height: 1.5;
+}
+.aec-portal-glass.aec-admin-light :is(button, a, input, select, textarea):focus-visible,
+.aec-portal-glass.aec-admin-light [data-chart-point]:focus-visible { outline-color: #075ecb; }
+
+.aec-portal-glass.aec-admin-light > aside,
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light > aside {
+  background: linear-gradient(180deg, #fff, #eef3ff) !important;
+  color: #17264e !important;
+  border-color: #d6e1f5 !important;
+  box-shadow: 4px 0 20px rgba(41, 69, 119, .08) !important;
+}
+.aec-portal-glass.aec-admin-light > aside > div > div:first-child > div > p { color: #17264e !important; }
+.aec-portal-glass.aec-admin-light > aside :is([class~="text-sky-200/80"], [class~="text-blue-100/65"]) { color: #475978 !important; }
+.aec-portal-glass.aec-admin-light > div > header input[type="search"] {
+  background: #fff !important;
+  color: #17264e !important;
+  border-color: #c7d5ee !important;
+}
+.aec-portal-glass.aec-admin-light > div > header input[type="search"]::placeholder { color: #526480 !important; }
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light .aec-admin-glass-panel {
+  background: #fff !important;
+  color: #17264e !important;
+  border-color: #d9e3f4 !important;
+  box-shadow: 0 8px 24px rgba(41, 69, 119, .09) !important;
+}
+.aec-portal-glass.aec-admin-light main :is([class~="bg-slate-950/25"], [class~="bg-slate-950/35"], [class~="bg-slate-950/20"]) {
+  background-color: #eef3fb !important;
+  border-color: #d6e1f2 !important;
+}
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main [class~="text-slate-400"] {
+  color: #475978 !important;
+}
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main [class~="text-slate-400"]:hover { color: #17264e !important; }
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main [class~="text-cyan-300"]:not(:where(.aec-admin-stat-card *, .aec-admin-reference-hero *)) { color: #11647a !important; }
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main [class~="text-emerald-300"]:not(:where(.aec-admin-stat-card *, .aec-admin-reference-hero *)) { color: #166447 !important; }
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main :is([class~="text-amber-200"], [class~="text-amber-300"], [class~="text-orange-300"]):not(:where(.aec-admin-stat-card *, .aec-admin-reference-hero *)) { color: #92420c !important; }
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main [class~="text-violet-200"]:not(:where(.aec-admin-stat-card *, .aec-admin-reference-hero *)) { color: #6538a0 !important; }
+.aec-portal-glass.aec-admin-light.aec-admin-motion :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]) {
+  background: #fff !important;
+  color: #17264e !important;
+  border-color: #c7d5ee !important;
+}
+.aec-portal-glass.aec-admin-light.aec-admin-motion :is(input, textarea)::placeholder { color: #526480 !important; }
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main [class~="text-xs"] { font-size: .8125rem; }
+
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main .aec-admin-stat-card {
+  background: linear-gradient(135deg, var(--stat-start), var(--stat-end)) !important;
+  color: #17264e !important;
+  border-color: var(--stat-border) !important;
+  box-shadow: 0 8px 22px rgba(41, 69, 119, .10) !important;
+}
+.aec-admin-light .aec-admin-stat-card--blue { --stat-start: #e2f1ff; --stat-end: #cbdfff; --stat-border: #9bbcea; --stat-ink: #164a94; }
+.aec-admin-light .aec-admin-stat-card--green { --stat-start: #e3f8ef; --stat-end: #c4ebdc; --stat-border: #95cfb7; --stat-ink: #165d46; }
+.aec-admin-light .aec-admin-stat-card--purple { --stat-start: #f3eaff; --stat-end: #e1d4fa; --stat-border: #c2ace9; --stat-ink: #60359b; }
+.aec-admin-light .aec-admin-stat-card--orange { --stat-start: #fff2df; --stat-end: #ffe1bc; --stat-border: #e8bc88; --stat-ink: #87430d; }
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main .aec-admin-stat-card :is(span, p) {
+  color: var(--stat-ink) !important;
+}
+.aec-admin-light .aec-admin-stat-card polyline { stroke: var(--stat-ink) !important; }
+.aec-admin-light .aec-admin-stat-card circle { fill: var(--stat-ink) !important; }
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light main .aec-admin-reference-hero {
+  background: linear-gradient(115deg, #f1f6ff, #e1edff 65%, #ffeddb) !important;
+  border-color: #c4d5ef !important;
+  color: #17264e !important;
+}
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light .aec-admin-reference-hero :is(h2, .text-blue-100) { color: #17264e !important; }
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light .aec-admin-reference-hero h2 > span:not(.aec-admin-wave-hand) { color: #974509 !important; }
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light .aec-admin-reference-hero .text-orange-200 { color: #87430d !important; }
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light .aec-admin-reference-hero .text-emerald-300 { color: #166447 !important; }
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light .aec-admin-reference-hero .text-rose-300 { color: #a12242 !important; }
+.aec-admin-reference-theme .aec-portal-glass.aec-admin-light .aec-admin-reference-hero .text-amber-200 { color: #87430d !important; }

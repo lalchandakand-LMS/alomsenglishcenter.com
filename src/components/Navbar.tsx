@@ -551,8 +551,7 @@ export function Navbar({
                 onSubmit={(e) => {
                   e.preventDefault();
                   setSearchFocused(false);
-                  onNavigate('home');
-                  window.setTimeout(() => onSearchSubmit?.(), 50);
+                  onSearchSubmit?.();
                 }}
                 className="hidden xl:flex items-center relative w-28 2xl:w-36"
               >

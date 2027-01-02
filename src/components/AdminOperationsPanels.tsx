@@ -7,6 +7,7 @@ import type { ActivityLog, TeacherVerificationAuditEvent, AdmissionApplication, 
 import { computeAdminAnalytics, computePaymentSummary, COURSE_CATEGORIES, COURSE_LEVELS, sanitizeSlug, isStoreProductCategory, getExternalMeetingProvider, isSafeExternalHttpUrl, STORE_PRODUCT_CATEGORIES } from '../utils/lmsLogic';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
 import { getDhakaDateKey } from '../utils/dhakaDate';
+import { getPendingAttendanceStudents, isAttendanceDate, markAttendancePagePresent, removeSavedAttendanceStatuses } from '../utils/attendanceDraft';
 import { getUpcomingAdminLiveClasses } from '../utils/adminDashboardData';
 import { getAdminEmployeeRoleCounts } from '../utils/adminEmployeeDashboard';
 import { downloadPaymentReceipt, getPaymentReceiptBranding, printPaymentReceipt } from '../utils/paymentReceipt';
@@ -18,6 +19,8 @@ import { AdminCertificatesPanel } from './AdminCertificatesPanel';
 import { MarketingWorkspace } from './MarketingWorkspace';
 import { AdminModuleDashboard } from './AdminModuleDashboard';
 import { AdminAnalyticsOverviewPanel, AdminVisitorAnalyticsSummary } from './AdminAnalyticsPanels';
+import { AdminSystemStatusPanel } from './AdminSystemStatusPanel';
+import { AdminStatCard } from './AdminStatCard';
 import { AdminLiveKitMonitor } from './AdminLiveKitMonitor';
 import { AdminEmployeeManagementPanel } from './AdminEmployeeManagementPanel';
 import { WebLiveClassroom } from './WebLiveClassroom';
@@ -200,16 +203,19 @@ export function AdminOperationsPanels({
     return () => { active = false; };
   }, [adminApi, tab, trialDirectoryPage, trialDirectorySearch, trialDirectoryStatus]);
   const [attendanceStudentEmail, setAttendanceStudentEmail] = useState('');
+  const [attendanceSelectedStudent, setAttendanceSelectedStudent] = useState<AdminUserOption | null>(null);
   const [attendanceCourseId, setAttendanceCourseId] = useState('');
   const [attendanceStudentCourseIds, setAttendanceStudentCourseIds] = useState<string[]>([]);
   const [attendanceStudentCoursesLoading, setAttendanceStudentCoursesLoading] = useState(false);
   const [attendanceStudentCoursesError, setAttendanceStudentCoursesError] = useState<string | null>(null);
   const [attendanceEntryMode, setAttendanceEntryMode] = useState<'single' | 'bulk'>('single');
+  const [attendanceSingleSaving, setAttendanceSingleSaving] = useState(false);
   const [bulkCourseId, setBulkCourseId] = useState('');
   const [bulkSessionDate, setBulkSessionDate] = useState(() => getDhakaDateKey());
   const [bulkAttendanceMode, setBulkAttendanceMode] = useState<'online' | 'offline' | 'hybrid'>('online');
   const [bulkRoster, setBulkRoster] = useState<Array<{ uid: string; email: string; displayName: string; branchName: string }>>([]);
   const [bulkAttendanceStatuses, setBulkAttendanceStatuses] = useState<Record<string, 'present' | 'late' | 'absent' | 'excused' | ''>>({});
+  const bulkStudentCache = useRef<Record<string, { uid: string; email: string; displayName: string; branchName: string }>>({});
   const bulkRosterRequestRef = useRef(0);
   const [bulkRosterTotal, setBulkRosterTotal] = useState(0);
   const [bulkRosterPage, setBulkRosterPage] = useState(1);
@@ -222,7 +228,7 @@ export function AdminOperationsPanels({
   const [bulkAttendanceMessage, setBulkAttendanceMessage] = useState<string | null>(null);
   const loadBulkAttendanceRoster = useCallback(async (courseId: string, page = 1, search = '') => {
     const requestId = ++bulkRosterRequestRef.current;
-    setBulkCourseId(courseId); setBulkRosterPage(page); setBulkRoster([]); setBulkAttendanceStatuses({});
+    setBulkCourseId(courseId); setBulkRosterPage(page); setBulkRoster([]);
     setBulkRosterTotal(0); setBulkRosterTotalPages(1); setBulkRosterHasMore(false);
     setBulkRosterError(null); setBulkAttendanceMessage(null);
     if (!courseId) { setBulkRosterLoading(false); return; }
@@ -230,6 +236,7 @@ export function AdminOperationsPanels({
     try {
       const result = await adminApi.getAdminAttendanceRoster(courseId, { page, limit: 100, search });
       if (requestId !== bulkRosterRequestRef.current) return;
+      for (const student of result.students) bulkStudentCache.current[student.uid] = student;
       setBulkRoster(result.students); setBulkRosterTotal(result.total); setBulkRosterPage(result.page);
       setBulkRosterTotalPages(result.totalPages); setBulkRosterHasMore(result.hasMore);
     } catch (error) {
@@ -238,14 +245,19 @@ export function AdminOperationsPanels({
       if (requestId === bulkRosterRequestRef.current) setBulkRosterLoading(false);
     }
   }, [adminApi]);
+  useEffect(() => {
+    if (tab !== 'attendance' || attendanceEntryMode !== 'bulk' || !bulkCourseId) return;
+    const timer = window.setTimeout(() => void loadBulkAttendanceRoster(bulkCourseId, 1, bulkRosterSearch), 250);
+    return () => window.clearTimeout(timer);
+  }, [tab, attendanceEntryMode, bulkCourseId, bulkRosterSearch, loadBulkAttendanceRoster]);
   const saveBulkAttendance = async () => {
     const course = courses.find((item) => item.id === bulkCourseId && !item.trashed);
     if (!course) { setBulkRosterError('Select a course first.'); return; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(bulkSessionDate) || Number.isNaN(new Date(bulkSessionDate + 'T00:00:00.000Z').getTime())) { setBulkRosterError('Choose a valid session date.'); return; }
-    const selected = bulkRoster.filter((student) => Boolean(bulkAttendanceStatuses[student.uid]));
+    if (!isAttendanceDate(bulkSessionDate)) { setBulkRosterError('Choose a valid session date.'); return; }
+    const selected = getPendingAttendanceStudents(bulkAttendanceStatuses, bulkStudentCache.current);
     if (!selected.length) { setBulkRosterError('Choose a status for at least one student.'); return; }
     setBulkAttendanceSaving(true); setBulkRosterError(null); setBulkAttendanceMessage(null);
-    let saved = 0; const failed: string[] = [];
+    let saved = 0; const failed: string[] = []; const savedIds: string[] = [];
     let cancelled = false;
     try {
       // Admin write actions are individually confirmation-gated. Keep these requests
@@ -255,12 +267,14 @@ export function AdminOperationsPanels({
         try {
           await adminApi.recordAttendance({
             studentEmail: student.email,
+            courseId: course.id,
             courseTitle: course.title,
             sessionDate: bulkSessionDate,
             mode: bulkAttendanceMode,
             status: bulkAttendanceStatuses[student.uid] as 'present' | 'late' | 'absent' | 'excused',
           });
           saved += 1;
+          savedIds.push(student.uid);
         } catch (error) {
           if (error instanceof Error && error.message === 'Action cancelled by administrator.') {
             cancelled = true;
@@ -270,9 +284,13 @@ export function AdminOperationsPanels({
         }
       }
       setBulkAttendanceMessage('Saved ' + saved + ' of ' + selected.length + ' attendance records.' + (cancelled ? ' Remaining records were cancelled by the administrator.' : '') + (failed.length ? ' Failed: ' + failed.join(', ') + '.' : ''));
-      if (saved > 0) await onReload();
+      if (savedIds.length) setBulkAttendanceStatuses((current) => removeSavedAttendanceStatuses(current, savedIds));
       // Keep selected statuses when cancelled so unsaved rows are visible and retryable.
       if (failed.length === 0 && !cancelled) setBulkAttendanceStatuses({});
+      if (saved > 0) {
+        setAttendanceRefreshKey((key) => key + 1);
+        await onReload();
+      }
     } catch (error) { setBulkRosterError(error instanceof Error ? error.message : 'Unable to save class attendance.'); }
     finally { setBulkAttendanceSaving(false); }
   };
@@ -308,7 +326,7 @@ export function AdminOperationsPanels({
       try {
         const [studentsResult, teachersResult] = await Promise.allSettled([
           adminApi.getAdminUserOptions({ role: 'student', search: userOptionSearch, limit: 100 }),
-          adminApi.getAdminUserOptions({ role: 'teacher', activeOnly: true, search: userOptionSearch, limit: 100 }),
+          adminApi.getAdminUserOptions({ role: 'teacher', activeOnly: true, search: tab === 'attendance' ? '' : userOptionSearch, limit: 100 }),
         ]);
         if (active) {
           const errors: string[] = [];
@@ -334,9 +352,7 @@ export function AdminOperationsPanels({
     }, 250);
     return () => { active = false; window.clearTimeout(timer); };
   }, [adminApi, tab, userOptionSearch, userOptionsRefreshKey]);
-  const selectedAttendanceStudentId = (studentOptions ?? []).find(
-    (item) => item.email.toLowerCase() === attendanceStudentEmail.toLowerCase()
-  )?.uid || '';
+  const selectedAttendanceStudentId = attendanceSelectedStudent?.uid || '';
   useEffect(() => {
     if (tab !== 'attendance' || !selectedAttendanceStudentId) {
       setAttendanceStudentCourseIds([]);
@@ -367,12 +383,13 @@ export function AdminOperationsPanels({
   const [auditLogLoading, setAuditLogLoading] = useState(false);
   const [auditLogError, setAuditLogError] = useState<string | null>(null);
   const [auditLogClearBusy, setAuditLogClearBusy] = useState(false);
-  const [attendanceRows, setAttendanceRows] = useState<AttendanceRecord[]>(attendance);
+  const [attendanceRows, setAttendanceRows] = useState<AttendanceRecord[]>([]);
   const [attendanceSummary, setAttendanceSummary] = useState({ total: 0, present: 0, late: 0, absent: 0, excused: 0, online: 0, offline: 0, hybrid: 0 });
   const [attendancePage, setAttendancePage] = useState(1);
   const [attendanceTotal, setAttendanceTotal] = useState(0);
   const [attendancePages, setAttendancePages] = useState(1);
-  const [attendanceLoading, setAttendanceLoading] = useState(false);
+  const [attendanceLoading, setAttendanceLoading] = useState(true);
+  const [attendanceRefreshKey, setAttendanceRefreshKey] = useState(0);
   const [attendanceError, setAttendanceError] = useState<string | null>(null);
   const [attendanceSearch, setAttendanceSearch] = useState('');
   const [attendanceModeFilter, setAttendanceModeFilter] = useState<'all' | 'online' | 'offline' | 'hybrid'>('all');
@@ -380,6 +397,7 @@ export function AdminOperationsPanels({
   const [attendanceCourseFilter, setAttendanceCourseFilter] = useState('all');
   const [attendanceFromDate, setAttendanceFromDate] = useState('');
   const [attendanceToDate, setAttendanceToDate] = useState('');
+  const attendanceCourseTitle = courses.find((course) => course.id === attendanceCourseFilter)?.title || 'all';
   const [enrollmentRows, setEnrollmentRows] = useState<Enrollment[]>(enrollments);
   const [enrollmentPage, setEnrollmentPage] = useState(1);
   const [enrollmentTotal, setEnrollmentTotal] = useState(0);
@@ -428,20 +446,30 @@ export function AdminOperationsPanels({
     let cancelled = false;
     setAttendanceLoading(true);
     setAttendanceError(null);
-    void adminApi.getAdminAttendance({ page: attendancePage, limit: 25, search: attendanceSearch, mode: attendanceModeFilter, status: attendanceStatusFilter, courseTitle: attendanceCourseFilter, fromDate: attendanceFromDate, toDate: attendanceToDate })
+    const timer = window.setTimeout(() => { void adminApi.getAdminAttendance({ page: attendancePage, limit: 25, search: attendanceSearch, mode: attendanceModeFilter, status: attendanceStatusFilter, courseId: attendanceCourseFilter, courseTitle: attendanceCourseTitle, fromDate: attendanceFromDate, toDate: attendanceToDate })
       .then((result) => {
         if (cancelled) return;
+        if (attendancePage > Math.max(1, result.totalPages)) {
+          setAttendancePage(Math.max(1, result.totalPages));
+          return;
+        }
         setAttendanceRows(result.attendance);
         setAttendanceTotal(result.total);
         setAttendanceSummary(result.summary);
         setAttendancePages(Math.max(1, result.totalPages));
       })
       .catch((error) => {
-        if (!cancelled) setAttendanceError(error instanceof Error ? error.message : 'Unable to load attendance records.');
+        if (!cancelled) {
+          setAttendanceRows([]);
+          setAttendanceTotal(0);
+          setAttendancePages(1);
+          setAttendanceSummary({ total: 0, present: 0, late: 0, absent: 0, excused: 0, online: 0, offline: 0, hybrid: 0 });
+          setAttendanceError(error instanceof Error ? error.message : 'Unable to load attendance records.');
+        }
       })
-      .finally(() => { if (!cancelled) setAttendanceLoading(false); });
-    return () => { cancelled = true; };
-  }, [adminApi, tab, attendancePage, attendanceSearch, attendanceModeFilter, attendanceStatusFilter, attendanceCourseFilter, attendanceFromDate, attendanceToDate, attendance]);
+      .finally(() => { if (!cancelled) setAttendanceLoading(false); }); }, 200);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [adminApi, tab, attendancePage, attendanceSearch, attendanceModeFilter, attendanceStatusFilter, attendanceCourseFilter, attendanceCourseTitle, attendanceFromDate, attendanceToDate, attendance, attendanceRefreshKey]);
 
 
   const [branchManagerRows, setBranchManagerRows] = useState<BranchManagerProfile[]>(branchManagers);
@@ -1053,7 +1081,9 @@ export function AdminOperationsPanels({
   }
 
   if (tab === 'attendance') {
-    const students = (studentOptions ?? []).sort((a, b) => Number(b.active) - Number(a.active) || a.displayName.localeCompare(b.displayName));
+    const students = [...(studentOptions ?? [])];
+    if (attendanceSelectedStudent && !students.some((student) => student.uid === attendanceSelectedStudent.uid)) students.unshift(attendanceSelectedStudent);
+    students.sort((a, b) => Number(b.active) - Number(a.active) || a.displayName.localeCompare(b.displayName));
     const selectedStudent = students.find((item) => item.email.toLowerCase() === attendanceStudentEmail.toLowerCase());
     const enrolledCourseIds = new Set(attendanceStudentCourseIds);
     const eligibleCourses = courses.filter((course) => !course.trashed && enrolledCourseIds.has(course.id));
@@ -1068,7 +1098,7 @@ export function AdminOperationsPanels({
           { label: 'Absent', value: attendanceSummary.absent, tone: 'text-rose-500', detail: 'Not attended' },
           { label: 'Excused', value: attendanceSummary.excused, tone: 'text-sky-500', detail: 'Approved leave / excused' },
           { label: 'Online / Offline / Hybrid', value: attendanceSummary.online + ' / ' + attendanceSummary.offline + ' / ' + attendanceSummary.hybrid, tone: 'text-violet-500', detail: 'Session modes' },
-        ].map((stat) => <article key={stat.label} className={`rounded-xl border border-slate-500/15 p-3 ${panelCls}`}><p className={`text-[10px] font-semibold ${mutedText}`}>{stat.label}</p><p className={`mt-1 text-2xl font-black tabular-nums ${stat.tone}`}>{stat.value}</p><p className={`mt-1 text-[10px] ${mutedText}`}>{stat.detail}</p></article>)}
+        ].map((stat) => <article key={stat.label} className={`rounded-xl border border-slate-500/15 p-3 ${panelCls}`}><p className={`text-[10px] font-semibold ${mutedText}`}>{stat.label}</p><p className={`mt-1 text-2xl font-black tabular-nums ${stat.tone}`}>{attendanceLoading || attendanceError ? "—" : stat.value}</p><p className={`mt-1 text-[10px] ${mutedText}`}>{stat.detail}</p></article>)}
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         <div className="xl:col-span-12 flex flex-wrap gap-2">
@@ -1078,14 +1108,17 @@ export function AdminOperationsPanels({
         <form onSubmit={async (event) => {
           event.preventDefault();
           const form = event.currentTarget;
+          if (attendanceSingleSaving) return;
           const data = new FormData(form);
           const studentEmail = String(data.get('studentEmail') || '');
           const courseId = String(data.get('courseId') || '');
           const course = eligibleCourses.find((item) => item.id === courseId);
           if (!course) { onNotify('Select a course in which this student is actively enrolled.'); return; }
+          setAttendanceSingleSaving(true);
           try {
             await adminApi.recordAttendance({
               studentEmail,
+              courseId: course.id,
               courseTitle: course.title,
               sessionDate: String(data.get('sessionDate') || ''),
               mode: String(data.get('mode') || 'online') as 'online' | 'offline' | 'hybrid',
@@ -1096,17 +1129,21 @@ export function AdminOperationsPanels({
             onNotify('Attendance saved successfully.');
             form.reset();
             setAttendanceStudentEmail('');
+            setAttendanceSelectedStudent(null);
             setAttendanceCourseId('');
+            setAttendanceRefreshKey((key) => key + 1);
             await onReload();
           } catch (error) {
             onNotify(error instanceof Error ? error.message : 'Unable to save attendance.');
+          } finally {
+            setAttendanceSingleSaving(false);
           }
         }} className={`${attendanceEntryMode === 'single' ? '' : 'hidden'} xl:col-span-4 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div><h2 className="text-sm font-extrabold">Record Attendance</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Record a student's attendance for a course session.</p></div>
           {userOptionsError && <p role="alert" className="text-[11px] text-rose-500">{userOptionsError}</p>}
           <input aria-label="Search attendance students" value={userOptionSearch} onChange={(event) => setUserOptionSearch(event.target.value)} placeholder="Search student name, email or phone…" className={`w-full h-9 px-3 rounded-lg border text-xs ${inputCls}`} />
           <button type="button" onClick={() => setUserOptionsRefreshKey((key) => key + 1)} disabled={userOptionsLoading} className="text-xs font-bold text-blue-500 disabled:opacity-50">{userOptionsLoading ? 'Loading options…' : 'Refresh student/teacher options'}</button>
-          <select name="studentEmail" required value={attendanceStudentEmail} onChange={(event) => { setAttendanceStudentEmail(event.target.value); setAttendanceCourseId(''); }} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>{userOptionsLoading ? 'Loading students…' : 'Select student'}</option>{students.map((student) => <option key={student.uid} value={student.email}>{student.displayName} · {student.email}{student.active ? '' : ' · Inactive account'}</option>)}</select>
+          <select name="studentEmail" required value={attendanceStudentEmail} onChange={(event) => { setAttendanceStudentEmail(event.target.value); setAttendanceSelectedStudent(students.find((student) => student.email === event.target.value) || null); setAttendanceCourseId(''); }} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>{userOptionsLoading ? 'Loading students…' : 'Select student'}</option>{students.map((student) => <option key={student.uid} value={student.email}>{student.displayName} · {student.email}{student.active ? '' : ' · Inactive account'}</option>)}</select>
           <select name="courseId" required value={attendanceCourseId} onChange={(event) => setAttendanceCourseId(event.target.value)} disabled={!selectedStudent || attendanceStudentCoursesLoading || eligibleCourses.length === 0} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>{!selectedStudent ? 'Select student first' : attendanceStudentCoursesLoading ? 'Loading enrolled courses…' : eligibleCourses.length ? 'Select enrolled course' : 'No active course enrollment'}</option>{eligibleCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
           {attendanceStudentCoursesError && <p role="alert" className="text-[11px] text-rose-500">{attendanceStudentCoursesError}</p>}
           {selectedStudent && !attendanceStudentCoursesLoading && !attendanceStudentCoursesError && eligibleCourses.length === 0 && <p className={`text-[11px] ${mutedText}`}>This student has no active or completed course enrollment, so attendance cannot be recorded until a course is assigned.</p>}
@@ -1114,26 +1151,31 @@ export function AdminOperationsPanels({
           <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>Mode<select name="mode" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option><option value="hybrid">Hybrid</option></select></label><label className={`text-[11px] ${mutedText}`}>Status<select name="status" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option><option value="excused">Excused</option></select></label></div>
           <label className={`block text-[11px] ${mutedText}`}>Teacher<select name="teacherId" defaultValue="" className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="">Course instructor</option>{(teacherOptions || []).filter((teacher) => teacher.active).map((teacher) => <option key={teacher.uid} value={teacher.uid}>{teacher.displayName}</option>)}</select></label>
           <label className={`block text-[11px] ${mutedText}`}>Notes<textarea name="notes" maxLength={1000} rows={2} placeholder="Optional attendance note…" className={`mt-1 w-full px-3 py-2 rounded-lg border ${inputCls}`} /></label>
-          <button type="submit" disabled={!selectedStudent || eligibleCourses.length === 0} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Save Attendance</button>
+          <button type="submit" disabled={attendanceSingleSaving || !selectedStudent || !attendanceCourseId || eligibleCourses.length === 0} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">{attendanceSingleSaving ? 'Saving attendance…' : 'Save Attendance'}</button>
           {studentOptions !== null && students.length === 0 && !userOptionsLoading && !userOptionsError && <p className={`text-[11px] ${mutedText}`}>No registered student accounts are available. Create a student account first.</p>}
         </form>
         <section className={`${attendanceEntryMode === 'bulk' ? '' : 'hidden'} xl:col-span-4 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div><h2 className="text-sm font-extrabold">Bulk Class Attendance</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Load real enrolled students for one course and mark the class session together.</p></div>
-          <label className={`block text-[11px] ${mutedText}`}>Course<select value={bulkCourseId} onChange={(event) => { setBulkRosterSearch(''); void loadBulkAttendanceRoster(event.target.value, 1, ''); }} className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="">Select course</option>{courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
-          <input aria-label="Search enrolled students for bulk attendance" value={bulkRosterSearch} onChange={(event) => { const search = event.target.value; setBulkRosterSearch(search); void loadBulkAttendanceRoster(bulkCourseId, 1, search); }} disabled={!bulkCourseId} placeholder="Search enrolled student name, email or branch…" className={`w-full h-9 px-3 rounded-lg border text-xs ${inputCls} disabled:opacity-50`} />
-          <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>Session date<input type="date" value={bulkSessionDate} onChange={(event) => setBulkSessionDate(event.target.value)} className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`} /></label><label className={`text-[11px] ${mutedText}`}>Mode<select value={bulkAttendanceMode} onChange={(event) => setBulkAttendanceMode(event.target.value as 'online' | 'offline' | 'hybrid')} className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option><option value="hybrid">Hybrid</option></select></label></div>
-          <div className="flex flex-wrap items-center justify-between gap-2"><p className={`text-xs font-bold ${mutedText}`}>{bulkRosterTotal} matching students · Page {bulkRosterPage} of {bulkRosterTotalPages}</p><div className="flex items-center gap-2"><button type="button" disabled={bulkRosterLoading || bulkRosterPage <= 1 || bulkAttendanceSaving} onClick={() => void loadBulkAttendanceRoster(bulkCourseId, bulkRosterPage - 1, bulkRosterSearch)} className="rounded border px-2 py-1 text-[10px] font-bold disabled:opacity-40">Previous</button><button type="button" disabled={bulkRosterLoading || !bulkRosterHasMore || bulkAttendanceSaving} onClick={() => void loadBulkAttendanceRoster(bulkCourseId, bulkRosterPage + 1, bulkRosterSearch)} className="rounded border px-2 py-1 text-[10px] font-bold disabled:opacity-40">Next</button><button type="button" disabled={!bulkRoster.length || bulkAttendanceSaving} onClick={() => setBulkAttendanceStatuses(Object.fromEntries(bulkRoster.map((student) => [student.uid, 'present'])))} className="text-xs font-bold text-emerald-500 disabled:opacity-40">Mark page Present</button></div></div>
-          <p className={`text-[10px] ${mutedText}`}>Mark and save attendance one page at a time. Changing page or search clears the unsaved selections on the current page.</p>
+          <label className={`block text-[11px] ${mutedText}`}>Course<select value={bulkCourseId} disabled={bulkAttendanceSaving} onChange={(event) => {
+            bulkRosterRequestRef.current += 1; bulkStudentCache.current = {};
+            setBulkAttendanceStatuses({}); setBulkRoster([]); setBulkRosterSearch('');
+            setBulkRosterTotal(0); setBulkRosterTotalPages(1); setBulkRosterPage(1); setBulkRosterHasMore(false);
+            setBulkRosterError(null); setBulkAttendanceMessage(null); setBulkRosterLoading(false); setBulkCourseId(event.target.value);
+          }} className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="">Select course</option>{courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
+          <input aria-label="Search enrolled students for bulk attendance" value={bulkRosterSearch} onChange={(event) => { bulkRosterRequestRef.current += 1; setBulkRosterLoading(true); setBulkRosterSearch(event.target.value); }} disabled={!bulkCourseId || bulkAttendanceSaving} placeholder="Search enrolled student name, email or branch…" className={`w-full h-9 px-3 rounded-lg border text-xs ${inputCls} disabled:opacity-50`} />
+          <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>Session date<input type="date" value={bulkSessionDate} disabled={bulkAttendanceSaving} onChange={(event) => setBulkSessionDate(event.target.value)} className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`} /></label><label className={`text-[11px] ${mutedText}`}>Mode<select value={bulkAttendanceMode} disabled={bulkAttendanceSaving} onChange={(event) => setBulkAttendanceMode(event.target.value as 'online' | 'offline' | 'hybrid')} className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option><option value="hybrid">Hybrid</option></select></label></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><p className={`text-xs font-bold ${mutedText}`}>{bulkRosterTotal} matching students · Page {bulkRosterPage} of {bulkRosterTotalPages}</p><div className="flex items-center gap-2"><button type="button" disabled={bulkRosterLoading || bulkRosterPage <= 1 || bulkAttendanceSaving} onClick={() => void loadBulkAttendanceRoster(bulkCourseId, bulkRosterPage - 1, bulkRosterSearch)} className="rounded border px-2 py-1 text-[10px] font-bold disabled:opacity-40">Previous</button><button type="button" disabled={bulkRosterLoading || !bulkRosterHasMore || bulkAttendanceSaving} onClick={() => void loadBulkAttendanceRoster(bulkCourseId, bulkRosterPage + 1, bulkRosterSearch)} className="rounded border px-2 py-1 text-[10px] font-bold disabled:opacity-40">Next</button><button type="button" disabled={!bulkRoster.length || bulkAttendanceSaving} onClick={() => setBulkAttendanceStatuses((current) => markAttendancePagePresent(current, bulkRoster))} className="text-xs font-bold text-emerald-500 disabled:opacity-40">Mark page Present</button></div></div>
+          <p className={`text-[10px] ${mutedText}`}>Selections are kept when changing pages or searching. Changing the course clears the draft. All selected students use the session date and mode above.</p>
           {bulkRosterLoading && <p className={`text-xs ${mutedText}`}>Loading enrolled students…</p>}
           {bulkRosterError && <p role="alert" className="text-xs text-rose-500">{bulkRosterError}</p>}
           {bulkAttendanceMessage && <p role="status" className="text-xs text-emerald-500">{bulkAttendanceMessage}</p>}
-          <div className="max-h-[420px] overflow-y-auto space-y-2 pr-1">{bulkRoster.map((student) => <div key={student.uid} className={`flex items-center gap-2 rounded-lg border border-slate-500/15 p-2 ${subPanelCls}`}><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold">{student.displayName}</p><p className={`truncate text-[10px] ${mutedText}`}>{student.email} · {student.branchName}</p></div><select aria-label={`Attendance status for ${student.displayName}`} value={bulkAttendanceStatuses[student.uid] || ''} onChange={(event) => setBulkAttendanceStatuses((current) => ({ ...current, [student.uid]: event.target.value as 'present' | 'late' | 'absent' | 'excused' | '' }))} className={`h-8 w-24 rounded-lg border px-1 text-[11px] ${inputCls}`}><option value="">Skip</option><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option><option value="excused">Excused</option></select></div>)}</div>
-          <button type="button" disabled={bulkAttendanceSaving || bulkRosterLoading || !bulkSessionDate || !bulkRoster.length || !bulkRoster.some((student) => Boolean(bulkAttendanceStatuses[student.uid]))} onClick={() => void saveBulkAttendance()} className="w-full h-10 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold">{bulkAttendanceSaving ? 'Saving class attendance…' : 'Save ' + bulkRoster.filter((student) => Boolean(bulkAttendanceStatuses[student.uid])).length + ' selected records'}</button>
+          <div className="max-h-[420px] overflow-y-auto space-y-2 pr-1">{bulkRoster.map((student) => <div key={student.uid} className={`flex items-center gap-2 rounded-lg border border-slate-500/15 p-2 ${subPanelCls}`}><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold">{student.displayName}</p><p className={`truncate text-[10px] ${mutedText}`}>{student.email} · {student.branchName}</p></div><select aria-label={`Attendance status for ${student.displayName}`} value={bulkAttendanceStatuses[student.uid] || ''} disabled={bulkAttendanceSaving} onChange={(event) => setBulkAttendanceStatuses((current) => ({ ...current, [student.uid]: event.target.value as 'present' | 'late' | 'absent' | 'excused' | '' }))} className={`h-8 w-24 rounded-lg border px-1 text-[11px] ${inputCls}`}><option value="">Skip</option><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option><option value="excused">Excused</option></select></div>)}</div>
+          <button type="button" disabled={bulkAttendanceSaving || bulkRosterLoading || !bulkSessionDate || !Object.values(bulkAttendanceStatuses).some(Boolean)} onClick={() => void saveBulkAttendance()} className="w-full h-10 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold">{bulkAttendanceSaving ? 'Saving class attendance…' : 'Save ' + Object.values(bulkAttendanceStatuses).filter(Boolean).length + ' selected records'}</button>
         </section>
-        <section className={`xl:col-span-8 self-start rounded-2xl p-5 space-y-3 ${panelCls}`} data-testid="attendance-records-panel"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-sm font-extrabold">Attendance Records ({attendanceTotal})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Search and filter the complete attendance register.</p></div><div className="flex flex-wrap gap-2"><button type="button" disabled={attendanceLoading || attendanceTotal === 0} onClick={async () => { const printWindow = window.open('', '_blank'); if (!printWindow) { onNotify('Allow pop-ups to print the attendance report.'); return; } try { const records: AttendanceRecord[] = []; let page = 1; let totalPages = 1; do { const result = await adminApi.getAdminAttendance({ page, limit: 100, search: attendanceSearch, mode: attendanceModeFilter, status: attendanceStatusFilter, courseTitle: attendanceCourseFilter, fromDate: attendanceFromDate, toDate: attendanceToDate }); records.push(...result.attendance); totalPages = Math.max(1, result.totalPages); page += 1; } while (page <= totalPages); const cells = records.map((item) => `<tr><td>${escapeAttendancePrintHtml(item.studentName)}</td><td>${escapeAttendancePrintHtml(item.studentEmail)}</td><td>${escapeAttendancePrintHtml(item.courseTitle)}</td><td>${escapeAttendancePrintHtml(item.sessionDate)}</td><td>${escapeAttendancePrintHtml(item.mode)}</td><td>${escapeAttendancePrintHtml(item.status)}</td><td>${escapeAttendancePrintHtml(item.teacherName || '')}</td><td>${escapeAttendancePrintHtml(item.notes || '')}</td></tr>`).join(''); printWindow.document.open(); printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>AEC Attendance Report</title><style>body{font:12px Arial,sans-serif;color:#111;padding:24px}h1{font-size:20px;margin:0 0 6px}.meta{color:#555;margin-bottom:16px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:7px;text-align:left;vertical-align:top}th{background:#eee}tr{break-inside:avoid}@media print{body{padding:0}@page{size:landscape;margin:12mm}}</style></head><body><h1>Alom’s English Center — Attendance Report</h1><p class="meta">Period: ${escapeAttendancePrintHtml(attendanceFromDate || 'All dates')} to ${escapeAttendancePrintHtml(attendanceToDate || 'Present')} · Records: ${records.length} · Generated: ${escapeAttendancePrintHtml(new Date().toLocaleString())}</p><table><thead><tr><th>Student</th><th>Email</th><th>Course</th><th>Date</th><th>Mode</th><th>Status</th><th>Teacher</th><th>Notes</th></tr></thead><tbody>${cells}</tbody></table></body></html>`); printWindow.document.close(); printWindow.focus(); printWindow.print(); } catch (error) { printWindow.close(); onNotify(error instanceof Error ? error.message : 'Unable to prepare the attendance report.'); } }} className="text-xs font-bold text-blue-500 disabled:opacity-50">Print report</button><button type="button" disabled={attendanceLoading || attendanceTotal === 0} onClick={async () => { try { const exported: AttendanceRecord[] = []; let page = 1; let totalPages = 1; do { const result = await adminApi.getAdminAttendance({ page, limit: 100, search: attendanceSearch, mode: attendanceModeFilter, status: attendanceStatusFilter, courseTitle: attendanceCourseFilter, fromDate: attendanceFromDate, toDate: attendanceToDate }); exported.push(...result.attendance); totalPages = Math.max(1, result.totalPages); page += 1; } while (page <= totalPages); const quote = (value: unknown) => { const raw = String(value ?? ''); const safe = /^[=+@-]/.test(raw) ? "'" + raw : raw; return '"' + safe.replace(/"/g, '""') + '"'; }; const columns: Array<keyof AttendanceRecord> = ['studentName', 'studentEmail', 'courseTitle', 'branchName', 'sessionDate', 'mode', 'status', 'teacherName', 'notes', 'recordedBy']; const csv = '\uFEFF' + [columns.join(','), ...exported.map((item) => columns.map((key) => quote(item[key])).join(','))].join('\r\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); const link = document.createElement('a'); link.href = url; link.download = 'aec-attendance-records.csv'; document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); onNotify(`Exported ${exported.length} attendance records.`); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to export attendance records.'); } }} className="text-xs font-bold text-emerald-500 disabled:opacity-50">Export CSV</button><button type="button" onClick={() => { setAttendanceSearch(''); setAttendanceModeFilter('all'); setAttendanceStatusFilter('all'); setAttendanceCourseFilter('all'); setAttendanceFromDate(''); setAttendanceToDate(''); setAttendancePage(1); }} className="text-xs font-bold text-slate-400">Clear filters</button><button type="button" onClick={() => void onReload()} className="text-xs font-bold text-blue-500">Refresh</button></div></div>
-          <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => { const today = getDhakaDateKey(); const [year, month] = today.split('-'); setAttendanceFromDate(`${year}-${month}-01`); setAttendanceToDate(today); setAttendancePage(1); }} className="rounded-lg border border-slate-500/20 px-3 py-2 text-[11px] font-bold">This month</button><button type="button" onClick={() => { const year = getDhakaDateKey().slice(0, 4); setAttendanceFromDate(`${year}-01-01`); setAttendanceToDate(`${year}-12-31`); setAttendancePage(1); }} className="rounded-lg border border-slate-500/20 px-3 py-2 text-[11px] font-bold">This year</button><label className={`text-[11px] ${mutedText}`}>From<input aria-label="Attendance from date" type="date" value={attendanceFromDate} max={attendanceToDate || undefined} onChange={(event) => { setAttendanceFromDate(event.target.value); setAttendancePage(1); }} className={`ml-2 h-9 rounded-lg border px-2 text-xs ${inputCls}`} /></label><label className={`text-[11px] ${mutedText}`}>To<input aria-label="Attendance to date" type="date" value={attendanceToDate} min={attendanceFromDate || undefined} onChange={(event) => { setAttendanceToDate(event.target.value); setAttendancePage(1); }} className={`ml-2 h-9 rounded-lg border px-2 text-xs ${inputCls}`} /></label><button type="button" onClick={() => { setAttendanceFromDate(''); setAttendanceToDate(''); setAttendancePage(1); }} className="text-xs font-bold text-slate-400">Clear dates</button></div><div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2"><input aria-label="Search attendance records" value={attendanceSearch} onChange={(event) => { setAttendanceSearch(event.target.value); setAttendancePage(1); }} placeholder="Search student, email, course or branch…" className={`h-9 px-3 rounded-lg border text-xs ${inputCls}`} /><select aria-label="Filter attendance course" value={attendanceCourseFilter} onChange={(event) => { setAttendanceCourseFilter(event.target.value); setAttendancePage(1); }} className={`h-9 px-3 rounded-lg border text-xs ${inputCls}`}><option value="all">All courses</option>{courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.title}>{course.title}</option>)}</select><select aria-label="Filter attendance mode" value={attendanceModeFilter} onChange={(event) => { setAttendanceModeFilter(event.target.value as typeof attendanceModeFilter); setAttendancePage(1); }} className={`h-9 px-3 rounded-lg border text-xs ${inputCls}`}><option value="all">All modes</option><option value="online">Online</option><option value="offline">Offline</option><option value="hybrid">Hybrid</option></select><select aria-label="Filter attendance status" value={attendanceStatusFilter} onChange={(event) => { setAttendanceStatusFilter(event.target.value as typeof attendanceStatusFilter); setAttendancePage(1); }} className={`h-9 px-3 rounded-lg border text-xs ${inputCls}`}><option value="all">All statuses</option><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option><option value="excused">Excused</option></select></div>
-          <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className={`${mutedText} border-b border-slate-500/20`}><th className="py-2 pr-3">Student</th><th className="py-2 pr-3">Course</th><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Mode</th><th className="py-2 pr-3">Teacher / Notes</th><th className="py-2">Status</th></tr></thead><tbody>{attendanceRows.map((item) => <tr key={item.id} className="border-b border-slate-500/10"><td className="py-2 pr-3 font-semibold">{item.studentName}</td><td className="py-2 pr-3">{item.courseTitle}</td><td className="py-2 pr-3">{editingAttendanceId === item.id ? <input aria-label="Attendance date" type="date" value={attendanceEditForm.sessionDate} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, sessionDate: event.target.value })} className={`h-8 px-2 rounded border ${inputCls}`} /> : item.sessionDate}</td><td className="py-2 pr-3 capitalize">{editingAttendanceId === item.id ? <select aria-label="Attendance mode" value={attendanceEditForm.mode} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, mode: event.target.value as "online" | "offline" | "hybrid" })} className={`h-8 px-2 rounded border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option><option value="hybrid">Hybrid</option></select> : item.mode}</td><td className="py-2 pr-3">{editingAttendanceId === item.id ? <div className="min-w-40 space-y-1"><select aria-label="Attendance teacher" value={attendanceEditForm.teacherId} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, teacherId: event.target.value })} className={`h-8 w-full rounded border ${inputCls}`}><option value="">No teacher assigned</option>{(teacherOptions || []).filter((teacher) => teacher.active).map((teacher) => <option key={teacher.uid} value={teacher.uid}>{teacher.displayName}</option>)}</select><textarea aria-label="Attendance notes" value={attendanceEditForm.notes} maxLength={1000} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, notes: event.target.value })} rows={2} className={`w-full rounded border px-2 py-1 ${inputCls}`} /></div> : <div><div>{item.teacherName || '—'}</div>{item.notes && <p className={`max-w-48 truncate text-[10px] ${mutedText}`} title={item.notes}>{item.notes}</p>}</div>}</td><td className="py-2 capitalize">{editingAttendanceId === item.id ? <div className="flex items-center gap-2"><select aria-label="Attendance status" value={attendanceEditForm.status} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, status: event.target.value as "present" | "late" | "absent" | "excused" })} className={`h-8 px-2 rounded border ${inputCls}`}><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option><option value="excused">Excused</option></select><button type="button" onClick={async () => { try { await adminApi.updateAttendance(item.id, attendanceEditForm); setEditingAttendanceId(null); onNotify("Attendance record updated."); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : "Unable to update attendance."); } }} className="text-emerald-500 font-bold">Save</button><button type="button" onClick={() => setEditingAttendanceId(null)} className="text-slate-400 font-bold">Cancel</button></div> : <div className="flex items-center gap-2"><span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold capitalize ${item.status === 'present' ? 'bg-emerald-500/12 text-emerald-500' : item.status === 'late' ? 'bg-amber-500/12 text-amber-500' : 'bg-rose-500/12 text-rose-500'}`}>{item.status}</span><button type="button" onClick={() => { setEditingAttendanceId(item.id); setAttendanceEditForm({ sessionDate: item.sessionDate, mode: item.mode, status: item.status, teacherId: item.teacherId || '', notes: item.notes || '' }); }} className="text-sky-500 font-bold">Edit</button></div>}</td></tr>)}</tbody></table></div>
-          {attendanceRows.length === 0 && !attendanceLoading && <p className={`text-center py-6 text-xs ${mutedText}`}>{attendanceTotal > 0 ? "No attendance records match the selected filters." : "No attendance records yet."}</p>}
+        <section className={`xl:col-span-8 self-start rounded-2xl p-5 space-y-3 ${panelCls}`} data-testid="attendance-records-panel"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-sm font-extrabold">Attendance Records ({attendanceTotal})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Search and filter the complete attendance register.</p></div><div className="flex flex-wrap gap-2"><button type="button" disabled={attendanceLoading || attendanceTotal === 0} onClick={async () => { const printWindow = window.open('', '_blank'); if (!printWindow) { onNotify('Allow pop-ups to print the attendance report.'); return; } try { const records: AttendanceRecord[] = []; let page = 1; let totalPages = 1; do { const result = await adminApi.getAdminAttendance({ page, limit: 100, search: attendanceSearch, mode: attendanceModeFilter, status: attendanceStatusFilter, courseId: attendanceCourseFilter, courseTitle: attendanceCourseTitle, fromDate: attendanceFromDate, toDate: attendanceToDate }); records.push(...result.attendance); totalPages = Math.max(1, result.totalPages); page += 1; } while (page <= totalPages); const cells = records.map((item) => `<tr><td>${escapeAttendancePrintHtml(item.studentName)}</td><td>${escapeAttendancePrintHtml(item.studentEmail)}</td><td>${escapeAttendancePrintHtml(item.courseTitle)}</td><td>${escapeAttendancePrintHtml(item.sessionDate)}</td><td>${escapeAttendancePrintHtml(item.mode)}</td><td>${escapeAttendancePrintHtml(item.status)}</td><td>${escapeAttendancePrintHtml(item.teacherName || '')}</td><td>${escapeAttendancePrintHtml(item.notes || '')}</td></tr>`).join(''); printWindow.document.open(); printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>AEC Attendance Report</title><style>body{font:12px Arial,sans-serif;color:#111;padding:24px}h1{font-size:20px;margin:0 0 6px}.meta{color:#555;margin-bottom:16px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:7px;text-align:left;vertical-align:top}th{background:#eee}tr{break-inside:avoid}@media print{body{padding:0}@page{size:landscape;margin:12mm}}</style></head><body><h1>Alom’s English Center — Attendance Report</h1><p class="meta">Period: ${escapeAttendancePrintHtml(attendanceFromDate || 'All dates')} to ${escapeAttendancePrintHtml(attendanceToDate || 'Present')} · Records: ${records.length} · Generated: ${escapeAttendancePrintHtml(new Date().toLocaleString())}</p><table><thead><tr><th>Student</th><th>Email</th><th>Course</th><th>Date</th><th>Mode</th><th>Status</th><th>Teacher</th><th>Notes</th></tr></thead><tbody>${cells}</tbody></table></body></html>`); printWindow.document.close(); printWindow.focus(); printWindow.print(); } catch (error) { printWindow.close(); onNotify(error instanceof Error ? error.message : 'Unable to prepare the attendance report.'); } }} className="text-xs font-bold text-blue-500 disabled:opacity-50">Print report</button><button type="button" disabled={attendanceLoading || attendanceTotal === 0} onClick={async () => { try { const exported: AttendanceRecord[] = []; let page = 1; let totalPages = 1; do { const result = await adminApi.getAdminAttendance({ page, limit: 100, search: attendanceSearch, mode: attendanceModeFilter, status: attendanceStatusFilter, courseId: attendanceCourseFilter, courseTitle: attendanceCourseTitle, fromDate: attendanceFromDate, toDate: attendanceToDate }); exported.push(...result.attendance); totalPages = Math.max(1, result.totalPages); page += 1; } while (page <= totalPages); const quote = (value: unknown) => { const raw = String(value ?? ''); const safe = /^[=+@-]/.test(raw) ? "'" + raw : raw; return '"' + safe.replace(/"/g, '""') + '"'; }; const columns: Array<keyof AttendanceRecord> = ['studentName', 'studentEmail', 'courseTitle', 'branchName', 'sessionDate', 'mode', 'status', 'teacherName', 'notes', 'recordedBy']; const csv = '\uFEFF' + [columns.join(','), ...exported.map((item) => columns.map((key) => quote(item[key])).join(','))].join('\r\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); const link = document.createElement('a'); link.href = url; link.download = 'aec-attendance-records.csv'; document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); onNotify(`Exported ${exported.length} attendance records.`); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to export attendance records.'); } }} className="text-xs font-bold text-emerald-500 disabled:opacity-50">Export CSV</button><button type="button" onClick={() => { setAttendanceSearch(''); setAttendanceModeFilter('all'); setAttendanceStatusFilter('all'); setAttendanceCourseFilter('all'); setAttendanceFromDate(''); setAttendanceToDate(''); setAttendancePage(1); }} className="text-xs font-bold text-slate-400">Clear filters</button><button type="button" onClick={() => setAttendanceRefreshKey((key) => key + 1)} className="text-xs font-bold text-blue-500">Refresh</button></div></div>
+          <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => { const today = getDhakaDateKey(); const [year, month] = today.split('-'); setAttendanceFromDate(`${year}-${month}-01`); setAttendanceToDate(today); setAttendancePage(1); }} className="rounded-lg border border-slate-500/20 px-3 py-2 text-[11px] font-bold">This month</button><button type="button" onClick={() => { const year = getDhakaDateKey().slice(0, 4); setAttendanceFromDate(`${year}-01-01`); setAttendanceToDate(`${year}-12-31`); setAttendancePage(1); }} className="rounded-lg border border-slate-500/20 px-3 py-2 text-[11px] font-bold">This year</button><label className={`text-[11px] ${mutedText}`}>From<input aria-label="Attendance from date" type="date" value={attendanceFromDate} max={attendanceToDate || undefined} onChange={(event) => { setAttendanceFromDate(event.target.value); setAttendancePage(1); }} className={`ml-2 h-9 rounded-lg border px-2 text-xs ${inputCls}`} /></label><label className={`text-[11px] ${mutedText}`}>To<input aria-label="Attendance to date" type="date" value={attendanceToDate} min={attendanceFromDate || undefined} onChange={(event) => { setAttendanceToDate(event.target.value); setAttendancePage(1); }} className={`ml-2 h-9 rounded-lg border px-2 text-xs ${inputCls}`} /></label><button type="button" onClick={() => { setAttendanceFromDate(''); setAttendanceToDate(''); setAttendancePage(1); }} className="text-xs font-bold text-slate-400">Clear dates</button></div><div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2"><input aria-label="Search attendance records" value={attendanceSearch} onChange={(event) => { setAttendanceSearch(event.target.value); setAttendancePage(1); }} placeholder="Search student, email, course or branch…" className={`h-9 px-3 rounded-lg border text-xs ${inputCls}`} /><select aria-label="Filter attendance course" value={attendanceCourseFilter} onChange={(event) => { setAttendanceCourseFilter(event.target.value); setAttendancePage(1); }} className={`h-9 px-3 rounded-lg border text-xs ${inputCls}`}><option value="all">All courses</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.title}{course.trashed ? " · Archived" : ""}</option>)}</select><select aria-label="Filter attendance mode" value={attendanceModeFilter} onChange={(event) => { setAttendanceModeFilter(event.target.value as typeof attendanceModeFilter); setAttendancePage(1); }} className={`h-9 px-3 rounded-lg border text-xs ${inputCls}`}><option value="all">All modes</option><option value="online">Online</option><option value="offline">Offline</option><option value="hybrid">Hybrid</option></select><select aria-label="Filter attendance status" value={attendanceStatusFilter} onChange={(event) => { setAttendanceStatusFilter(event.target.value as typeof attendanceStatusFilter); setAttendancePage(1); }} className={`h-9 px-3 rounded-lg border text-xs ${inputCls}`}><option value="all">All statuses</option><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option><option value="excused">Excused</option></select></div>
+          <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className={`${mutedText} border-b border-slate-500/20`}><th className="py-2 pr-3">Student</th><th className="py-2 pr-3">Course</th><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Mode</th><th className="py-2 pr-3">Teacher / Notes</th><th className="py-2">Status</th></tr></thead><tbody>{attendanceRows.map((item) => <tr key={item.id} className="border-b border-slate-500/10"><td className="py-2 pr-3 font-semibold">{item.studentName}</td><td className="py-2 pr-3">{item.courseTitle}</td><td className="py-2 pr-3">{editingAttendanceId === item.id ? <input aria-label="Attendance date" type="date" value={attendanceEditForm.sessionDate} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, sessionDate: event.target.value })} className={`h-8 px-2 rounded border ${inputCls}`} /> : item.sessionDate}</td><td className="py-2 pr-3 capitalize">{editingAttendanceId === item.id ? <select aria-label="Attendance mode" value={attendanceEditForm.mode} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, mode: event.target.value as "online" | "offline" | "hybrid" })} className={`h-8 px-2 rounded border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option><option value="hybrid">Hybrid</option></select> : item.mode}</td><td className="py-2 pr-3">{editingAttendanceId === item.id ? <div className="min-w-40 space-y-1"><select aria-label="Attendance teacher" value={attendanceEditForm.teacherId} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, teacherId: event.target.value })} className={`h-8 w-full rounded border ${inputCls}`}><option value="">No teacher assigned</option>{(teacherOptions || []).filter((teacher) => teacher.active).map((teacher) => <option key={teacher.uid} value={teacher.uid}>{teacher.displayName}</option>)}</select><textarea aria-label="Attendance notes" value={attendanceEditForm.notes} maxLength={1000} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, notes: event.target.value })} rows={2} className={`w-full rounded border px-2 py-1 ${inputCls}`} /></div> : <div><div>{item.teacherName || '—'}</div>{item.notes && <p className={`max-w-48 truncate text-[10px] ${mutedText}`} title={item.notes}>{item.notes}</p>}</div>}</td><td className="py-2 capitalize">{editingAttendanceId === item.id ? <div className="flex items-center gap-2"><select aria-label="Attendance status" value={attendanceEditForm.status} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, status: event.target.value as "present" | "late" | "absent" | "excused" })} className={`h-8 px-2 rounded border ${inputCls}`}><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option><option value="excused">Excused</option></select><button type="button" onClick={async () => { try { await adminApi.updateAttendance(item.id, attendanceEditForm); setEditingAttendanceId(null); setAttendanceRefreshKey((key) => key + 1); onNotify("Attendance record updated."); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : "Unable to update attendance."); } }} className="text-emerald-500 font-bold">Save</button><button type="button" onClick={() => setEditingAttendanceId(null)} className="text-slate-400 font-bold">Cancel</button></div> : <div className="flex items-center gap-2"><span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold capitalize ${item.status === 'present' ? 'bg-emerald-500/12 text-emerald-500' : item.status === 'late' ? 'bg-amber-500/12 text-amber-500' : 'bg-rose-500/12 text-rose-500'}`}>{item.status}</span><button type="button" onClick={() => { setEditingAttendanceId(item.id); setAttendanceEditForm({ sessionDate: item.sessionDate, mode: item.mode, status: item.status, teacherId: item.teacherId || '', notes: item.notes || '' }); }} className="text-sky-500 font-bold">Edit</button></div>}</td></tr>)}</tbody></table></div>
+          {attendanceRows.length === 0 && !attendanceLoading && !attendanceError && <p className={`text-center py-6 text-xs ${mutedText}`}>{(attendanceSearch || attendanceModeFilter !== "all" || attendanceStatusFilter !== "all" || attendanceCourseFilter !== "all" || attendanceFromDate || attendanceToDate) ? "No attendance records match the selected filters." : "No attendance records yet."}</p>}
           {attendanceError && <p role="alert" className="text-xs text-rose-500">{attendanceError}</p>}
           {attendanceLoading && <p className={`text-center py-4 text-xs ${mutedText}`}>Loading attendance records…</p>}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-500/10 pt-3"><p className={`text-xs ${mutedText}`}>Page {attendancePage} of {attendancePages}</p><div className="flex gap-2"><button type="button" disabled={attendanceLoading || attendancePage <= 1} onClick={() => setAttendancePage((page) => Math.max(1, page - 1))} className="rounded-lg border border-slate-500/20 px-3 py-2 text-xs font-bold disabled:opacity-40">Previous</button><button type="button" disabled={attendanceLoading || attendancePage >= attendancePages} onClick={() => setAttendancePage((page) => page + 1)} className="rounded-lg border border-slate-500/20 px-3 py-2 text-xs font-bold disabled:opacity-40">Next</button></div></div>
@@ -2075,7 +2117,7 @@ export function AdminOperationsPanels({
       const date = new Date();
       date.setDate(1);
       date.setMonth(date.getMonth() - (5 - index));
-      return { key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` };
+      return { key: analyticsSummary?.userRegistrationsByMonth?.[index]?.month ?? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` };
     });
     const countByMonth = (items: Array<{ createdAt?: string }>) => trendMonths.map(({ key }) =>
       items.filter((item) => item.createdAt?.slice(0, 7) === key).length
@@ -2094,15 +2136,11 @@ export function AdminOperationsPanels({
       const change = Math.round(((current - previous) / previous) * 100);
       return `${change > 0 ? '+' : ''}${change}% ${lang === 'bn' ? 'গত মাসের তুলনায়' : 'vs last month'}`;
     };
-    const sparklinePoints = (values: number[]) => {
-      const max = Math.max(1, ...values);
-      return values.map((value, index) => `${index * 24 + 2},${27 - (value / max) * 23}`).join(' ');
-    };
     const statCards = [
-      { id: 'students' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount.toLocaleString(), hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Total registered students', trend: trendLabel(studentTrend), points: sparklinePoints(studentTrend), icon: <Users className="w-6 h-6" /> },
-      { id: 'teachers' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষক' : 'Total Teachers', value: teacherCount.toLocaleString(), hint: lang === 'bn' ? 'সক্রিয় শিক্ষক' : 'Active teachers', trend: trendLabel(teacherTrend), points: sparklinePoints(teacherTrend), icon: <GraduationCap className="w-6 h-6" /> },
-      { id: 'courses' as AdminTab, label: lang === 'bn' ? 'মোট কোর্স' : 'Total Courses', value: (analyticsSummary?.publishedCoursesCount ?? analytics.publishedCoursesCount).toLocaleString(), hint: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published learning programmes', trend: trendLabel(courseTrend), points: sparklinePoints(courseTrend), icon: <BookOpen className="w-6 h-6" /> },
-      { id: 'finance' as AdminTab, label: lang === 'bn' ? 'মোট আয়' : 'Total Revenue', value: formatLocalizedBdt(analyticsSummary?.verifiedRevenueBdt ?? 0, lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Verified payments only', trend: trendLabel(revenueTrend), points: sparklinePoints(revenueTrend), icon: <Wallet className="w-6 h-6" /> },
+      { id: 'students' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount.toLocaleString(), hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Total registered students', trend: trendLabel(studentTrend), values: studentTrend, icon: <Users className="w-6 h-6" /> },
+      { id: 'teachers' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষক' : 'Total Teachers', value: teacherCount.toLocaleString(), hint: lang === 'bn' ? 'সক্রিয় শিক্ষক' : 'Active teachers', trend: trendLabel(teacherTrend), values: teacherTrend, icon: <GraduationCap className="w-6 h-6" /> },
+      { id: 'courses' as AdminTab, label: lang === 'bn' ? 'মোট কোর্স' : 'Total Courses', value: (analyticsSummary?.publishedCoursesCount ?? analytics.publishedCoursesCount).toLocaleString(), hint: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published learning programmes', trend: trendLabel(courseTrend), values: courseTrend, icon: <BookOpen className="w-6 h-6" /> },
+      { id: 'finance' as AdminTab, label: lang === 'bn' ? 'মোট আয়' : 'Total Revenue', value: formatLocalizedBdt(analyticsSummary?.verifiedRevenueBdt ?? 0, lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Verified payments only', trend: trendLabel(revenueTrend), values: revenueTrend, icon: <Wallet className="w-6 h-6" /> },
     ];
     return (
       <div className="w-full min-w-0 space-y-4" data-testid="admin-analytics-dashboard">
@@ -2138,28 +2176,7 @@ export function AdminOperationsPanels({
           {statCards.map((card, index) => {
             const cardTones = ['blue', 'green', 'purple', 'orange'];
             return (
-              <Tilt3DCard key={card.label} className="h-full" maxTilt={9}>
-                <button
-                type="button"
-                onClick={() => onSelectTab(card.id)}
-                aria-label={`${card.label}: ${card.value}. ${lang === 'bn' ? 'বিস্তারিত দেখুন' : 'Open details'}`}
-                data-tone={cardTones[index]}
-                className={`aec-admin-stat-card aec-admin-stat-card--${cardTones[index]} animate-fade-up relative isolate h-full w-full overflow-hidden rounded-2xl border border-white/35 p-5 text-left text-white shadow-xl transition hover:-translate-y-1 hover:shadow-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300`} style={{ animationDelay: `${index * 75}ms` }}
-              >
-                <div className="aec-admin-stat-wave" aria-hidden="true" />
-                <div className="relative z-10 flex items-center justify-between gap-3">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full border border-white/35 bg-white/15 text-white shadow-[0_0_24px_rgba(255,255,255,.24)]">{card.icon}</span>
-                  <span className="text-[10px] font-extrabold tracking-wide text-white/80">{lang === 'bn' ? 'AEC LMS' : 'LIVE OVERVIEW'}</span>
-                </div>
-                <p className="relative z-10 mt-3 text-3xl font-black tabular-nums drop-shadow-sm sm:text-4xl">{card.value}</p>
-                <p className="relative z-10 mt-1 text-sm font-extrabold text-white">{card.label}</p>
-                <div className="relative z-10 mt-2 flex items-end justify-between gap-2">
-                  <div><p className="text-[10px] font-semibold text-white/75">{card.hint}</p><p className="mt-1 text-[10px] font-bold text-white/90">{card.trend}</p></div>
-                  <svg viewBox="0 0 124 30" role="img" aria-label={lang === 'bn' ? 'গত ছয় মাসের প্রবণতা' : 'Six-month activity sparkline'} className="h-8 w-24 shrink-0 overflow-visible"><polyline points={card.points} fill="none" stroke="rgba(255,255,255,.95)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                </div>
-                <span className="absolute right-3 top-3 text-sm text-white/80" aria-hidden="true">↗</span>
-                </button>
-              </Tilt3DCard>
+              <AdminStatCard key={card.id} label={card.label} value={card.value} hint={card.hint} trend={card.trend} icon={card.icon} values={card.values} months={trendMonths.map((month) => month.key)} revenue={card.id === 'finance'} lang={lang} tone={cardTones[index]} index={index} onOpen={() => onSelectTab(card.id)} />
             );
           })}
         </section>
@@ -2167,7 +2184,7 @@ export function AdminOperationsPanels({
         <AdminVisitorAnalyticsSummary lang={lang} panelCls={panelCls} mutedText={mutedText} onDetails={() => onSelectTab('visitor-analytics')} />
 
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-          <div className="min-w-0 xl:col-span-5"><AdminAnalyticsOverviewPanel lang={lang} panelCls={panelCls} mutedText={mutedText} /></div>
+          <div className="min-w-0 xl:col-span-5"><AdminAnalyticsOverviewPanel lang={lang} panelCls={panelCls} mutedText={mutedText} isDark={isDark} /></div>
           <div className={`aec-admin-glass-panel glow-panel min-w-0 rounded-2xl p-5 sm:p-6 ${panelCls} xl:col-span-4`}>
             <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'কোর্সের বিভাগ' : 'Course Distribution'}</h3><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'ক্যাটাগরি অনুযায়ী প্রকাশিত কোর্স' : 'Published courses by category'}</p></div><span className="font-mono text-[9px] tracking-wider text-cyan-300">LIVE TRACKS</span></div>
             <CourseDistributionDonut courses={courses} lang={lang} isDark={isDark} />
@@ -2214,36 +2231,7 @@ export function AdminOperationsPanels({
             {courses.filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)).length === 0 && <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'প্রকাশিত কোর্স নেই।' : 'No published courses yet.'}</p>}
           </div>
 
-          <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls} xl:col-span-3`}>
-            <h3 className="mb-3 text-sm font-extrabold">{lang === 'bn' ? 'সিস্টেমের অবস্থা' : 'System Health'}</h3>
-            <div className="mb-4 flex items-center gap-3">
-              <div role="img" aria-label={systemHealth?.ok ? (lang === 'bn' ? 'সার্ভার স্বাস্থ্য পরীক্ষা সফল' : 'Server health check passed') : systemHealthError ? (lang === 'bn' ? 'সার্ভার স্বাস্থ্য পরীক্ষা ব্যর্থ' : 'Server health check failed') : (lang === 'bn' ? 'সার্ভার পরীক্ষা চলছে' : 'Checking server health')} className="aec-admin-health-gauge relative flex h-28 w-28 shrink-0 items-center justify-center">
-                <svg viewBox="0 0 112 112" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true"><defs><linearGradient id="aec-health-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#22D3EE" /><stop offset="100%" stopColor="#34D399" /></linearGradient></defs><circle cx="56" cy="56" r="46" fill="none" stroke="rgba(148,163,184,.18)" strokeWidth="10" /><circle cx="56" cy="56" r="46" fill="none" stroke={systemHealth?.ok ? 'url(#aec-health-ring)' : '#F59E0B'} strokeWidth="10" strokeLinecap="round" strokeDasharray={systemHealth?.ok ? '289 289' : systemHealthError ? '72 289' : '0 289'} /></svg>
-                <span className={`relative text-center text-lg font-black ${systemHealth?.ok ? 'text-emerald-300' : systemHealthError ? 'text-amber-300' : 'text-slate-300'}`}>{systemHealth?.ok ? 'OK' : systemHealthError ? '!' : '…'}<small className="block text-[8px] font-bold uppercase tracking-wider text-slate-400">API CHECK</small></span>
-              </div>
-              <div className="min-w-0 flex-1 space-y-2 text-[10px] font-semibold">
-                <p className={systemHealth?.ok ? 'text-emerald-300' : 'text-amber-300'}>Server: {systemHealth?.ok ? 'Online' : systemHealthError ? 'Check failed' : 'Checking'}</p>
-                <p className="text-cyan-200">Database: {systemHealth?.ok ? systemHealth.dbClient : 'Unconfirmed'}</p>
-                <p className={backupStatusError ? 'text-amber-300' : backupStatus?.backups?.length ? 'text-emerald-300' : 'text-amber-300'}>
-                  Backup: {backupStatusError
-                    ? (lang === 'bn' ? 'অবস্থা পাওয়া যায়নি' : 'Status unavailable')
-                    : !backupStatus
-                      ? (lang === 'bn' ? 'যাচাই হচ্ছে…' : 'Checking…')
-                      : backupStatus.backups.length
-                        ? (lang === 'bn' ? `সর্বশেষ: ${new Date(backupStatus.backups[0].createdAt).toLocaleDateString('bn-BD')}` : `Latest: ${new Date(backupStatus.backups[0].createdAt).toLocaleDateString()}`)
-                        : (lang === 'bn' ? 'কোনো ব্যাকআপ নেই' : 'No backup found')}
-                </p>
-                <p className="text-violet-200">
-                  Security: {lang === 'bn' ? `অডিট রেকর্ড: ${logs.length}` : `Audit entries: ${logs.length}`}
-                </p>
-              </div>
-            </div>
-            <div className="aec-admin-equalizer mb-3" aria-hidden="true">{Array.from({ length: 20 }, (_, index) => <i key={index} style={{ animationDelay: `${(index % 6) * 0.18}s`, height: `${8 + ((index * 7) % 18)}px` }} />)}</div>
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => onSelectTab('updates')} className="rounded-lg border border-cyan-300/25 bg-cyan-400/10 px-2 py-2 text-[10px] font-bold text-cyan-200 hover:bg-cyan-400/20">{lang === 'bn' ? 'ব্যাকআপ খুলুন →' : 'Backup & Restore →'}</button>
-              <button type="button" onClick={() => onSelectTab('audit-logs')} className="rounded-lg border border-violet-300/25 bg-violet-400/10 px-2 py-2 text-[10px] font-bold text-violet-200 hover:bg-violet-400/20">{lang === 'bn' ? 'অডিট লগ খুলুন →' : 'Audit Logs →'}</button>
-            </div>
-          </div>
+          <AdminSystemStatusPanel lang={lang} isDark={isDark} panelCls={panelCls} health={systemHealth} healthError={systemHealthError} backup={backupStatus} backupError={backupStatusError} auditCount={logs.length} onBackup={()=> onSelectTab('updates')} onAudit={()=> onSelectTab('audit-logs')} />
 
           <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls} xl:col-span-3`}>
             <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'আসন্ন ক্লাস' : 'Upcoming Classes'}</h3><button type="button" onClick={() => onSelectTab('live-classes')} className="text-[10px] font-bold text-cyan-300">View All →</button></div>

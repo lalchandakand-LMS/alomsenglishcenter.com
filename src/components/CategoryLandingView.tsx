@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Award, BookOpen, CheckCircle2, Clock3, FileText,
 import type { Course, CourseBatch, Enrollment, SiteSettings } from '../types/lms';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
-import { isSafeImageSrc, normalizeHexColor, resolveCdnImageUrl } from '../utils/lmsLogic';
+import { filterCourses, isSafeImageSrc, normalizeHexColor, resolveCdnImageUrl } from '../utils/lmsLogic';
 import { getVisibleHeroSlides } from '../utils/heroSliderSchedule';
 
 interface CategoryLandingViewProps {
@@ -12,6 +12,8 @@ interface CategoryLandingViewProps {
   courseBatches: CourseBatch[];
   enrollments: Enrollment[];
   settings: SiteSettings;
+  query: string;
+  onQueryChange: (query: string) => void;
   onBack: () => void;
   onOpenCourse: (course: Course) => void;
   onNavigateCategory: (slug: string) => void;
@@ -43,15 +45,14 @@ function safeImage(src: string | undefined, cdnBaseUrl?: string): string {
   return resolveCdnImageUrl(src, cdnBaseUrl);
 }
 
-export function CategoryLandingView({ categorySlug, courses, courseBatches, enrollments, settings, onBack, onOpenCourse, onNavigateCategory, lang }: CategoryLandingViewProps) {
-  const [query, setQuery] = useState('');
+export function CategoryLandingView({ categorySlug, courses, courseBatches, enrollments, settings, query, onQueryChange: setQuery, onBack, onOpenCourse, onNavigateCategory, lang }: CategoryLandingViewProps) {
   const [selectedLevel, setSelectedLevel] = useState<(typeof LEVELS)[number]>('All');
   const [selectedBatchKey, setSelectedBatchKey] = useState('All');
   const [selectedMonthKey, setSelectedMonthKey] = useState('All');
   useEffect(() => {
     setSelectedBatchKey('All');
     setSelectedMonthKey('All');
-  }, [categorySlug]);
+  }, [categorySlug, query, selectedLevel]);
   const categories = (settings.categories || SEED_SITE_SETTINGS.categories || []).filter((item) => item.active).sort((a, b) => a.order - b.order);
   const activeCategory = categories.find((item) => item.slug === categorySlug || categorySeoSlug(item.slug) === categorySlug);
   const allCourses = categorySlug === 'all';
@@ -61,13 +62,10 @@ export function CategoryLandingView({ categorySlug, courses, courseBatches, enro
   const accentTo = normalizeHexColor(activeCategory?.colorTo, '#0F766E');
   const cdnBaseUrl = settings.seoMeta?.cdnBaseUrl;
   const enrollmentMap = useMemo(() => new Map(enrollments.map((item) => [item.courseId, item])), [enrollments]);
-  const categoryCourses = courses.filter((course) => {
-    if (!course.published || course.trashed) return false;
-    if (!allCourses && course.category !== (activeCategory?.slug || categorySlug)) return false;
-    if (selectedLevel !== 'All' && course.level !== selectedLevel) return false;
-    const searchable = [course.title, course.titleBn, course.subtitle, course.subtitleBn, course.instructorName].filter(Boolean).join(' ').toLocaleLowerCase();
-    return searchable.includes(query.trim().toLocaleLowerCase());
-  });
+  const publishedCategoryCourses = courses.filter((course) =>
+    course.published && !course.trashed && (allCourses || course.category === (activeCategory?.slug || categorySlug))
+  );
+  const categoryCourses = filterCourses(publishedCategoryCourses, { level: selectedLevel, searchQuery: query });
   const categoryCourseIds = new Set(categoryCourses.map((course) => course.id));
   const categoryBatches = courseBatches.filter((batch) => batch.active && categoryCourseIds.has(batch.courseId));
   const monthKeyFor = (value?: string) => {
@@ -205,7 +203,7 @@ const monthKeysForBatch = (batch: CourseBatch) => {
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"><div><p className="text-[11px] font-black uppercase tracking-[0.18em]" style={{ color: accentFrom }}>{lang === 'bn' ? 'আপনার শেখার পথ' : 'YOUR LEARNING PATH'}</p><h2 id="category-courses-heading" className="mt-1 text-2xl font-black sm:text-3xl">{isIelts ? (lang === 'bn' ? 'IELTS প্রস্তুতির কোর্স ও ব্যাচ' : 'IELTS Courses & Batches') : (allCourses ? (lang === 'bn' ? 'প্রকাশিত কোর্সসমূহ' : 'Published Courses') : (lang === 'bn' ? title + ' কোর্সসমূহ' : title + ' Courses'))}</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{lang === 'bn' ? 'আপনার লক্ষ্য ও বর্তমান দক্ষতা অনুযায়ী উপযুক্ত কোর্সটি বেছে নিন।' : 'Choose a course that matches your goals and current skill level.'}</p></div>
             <label className="relative block w-full lg:max-w-xs"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder={lang === 'bn' ? 'কোর্স খুঁজুন...' : 'Search courses...'} className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15" /></label>
           </div>
-          <div className="flex flex-wrap items-center gap-2">{LEVELS.map((level) => <button key={level} type="button" onClick={() => setSelectedLevel(level)} className={'rounded-full px-4 py-2 text-xs font-extrabold transition ' + (selectedLevel === level ? 'bg-[#111827] text-white shadow-md' : 'border border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700')}>{level === 'All' ? (lang === 'bn' ? 'সব লেভেল' : 'All Levels') : level === 'Beginner' ? (lang === 'bn' ? 'বেসিক' : 'Beginner') : level === 'Intermediate' ? (lang === 'bn' ? 'মধ্যম' : 'Intermediate') : level === 'Advanced' ? (lang === 'bn' ? 'অ্যাডভান্সড' : 'Advanced') : (lang === 'bn' ? 'সকল লেভেল' : 'All Levels')}</button>)}<span className="ml-auto text-xs font-bold text-slate-500">{visibleCourses.length} {lang === 'bn' ? 'টি কোর্স' : 'courses'}</span></div>
+          <div className="flex flex-wrap items-center gap-2">{LEVELS.map((level) => <button key={level} type="button" onClick={() => setSelectedLevel(level)} className={'rounded-full px-4 py-2 text-xs font-extrabold transition ' + (selectedLevel === level ? 'bg-[#111827] text-white shadow-md' : 'border border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700')}>{level === 'All' ? (lang === 'bn' ? 'যেকোনো লেভেল' : 'Any level') : level === 'Beginner' ? (lang === 'bn' ? 'বেসিক' : 'Beginner') : level === 'Intermediate' ? (lang === 'bn' ? 'মধ্যম' : 'Intermediate') : level === 'Advanced' ? (lang === 'bn' ? 'অ্যাডভান্সড' : 'Advanced') : (lang === 'bn' ? 'সকল লেভেল' : 'All Levels')}</button>)}<span className="ml-auto text-xs font-bold text-slate-500">{visibleCourses.length} {lang === 'bn' ? 'টি কোর্স' : 'courses'}</span></div>
           {categoryBatches.length > 0 && <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-4" data-testid="category-batch-month-filters">
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => { setSelectedBatchKey('All'); setSelectedMonthKey('All'); }} aria-pressed={selectedBatchKey === 'All'} className={'rounded-full px-4 py-2 text-xs font-extrabold transition ' + (selectedBatchKey === 'All' ? 'bg-emerald-600 text-white' : 'border border-white/20 bg-white/5 text-slate-200 hover:bg-white/10')}>{lang === 'bn' ? 'সব ব্যাচ' : 'All Batches'}</button>
@@ -228,7 +226,27 @@ const monthKeysForBatch = (batch: CourseBatch) => {
                 <div className="relative aspect-[16/9] overflow-hidden bg-slate-100">{thumbnail ? <img src={thumbnail} alt={lang === 'bn' ? course.titleBn || course.title : course.title} loading="lazy" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center bg-gradient-to-br from-slate-100 to-emerald-50"><BookOpen className="h-10 w-10 text-emerald-600" /></div>}<span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-[10px] font-extrabold text-slate-800 shadow">{course.level}</span></div>
                 <div className="space-y-2 p-4"><h3 className="line-clamp-2 min-h-11 text-base font-extrabold text-slate-900">{lang === 'bn' ? course.titleBn || course.title : course.title}</h3><p className="line-clamp-2 min-h-10 text-xs leading-5 text-slate-500">{lang === 'bn' ? course.subtitleBn || course.subtitle : course.subtitle}</p><div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500"><span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" />{course.enrolledCount || 0} {lang === 'bn' ? 'শিক্ষার্থী' : 'learners'}</span><span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />{course.durationLabel || (lang === 'bn' ? 'নিজস্ব গতিতে' : 'Self-paced')}</span>{typeof course.rating === 'number' && <span className="inline-flex items-center gap-1"><Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />{course.rating.toFixed(1)}</span>}</div><div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3"><div><p className="text-sm font-black text-emerald-700">{course.priceBdt === 0 ? (lang === 'bn' ? 'ফ্রি' : 'Free') : formatLocalizedBdt(course.priceBdt, lang)}</p>{course.originalPriceBdt && course.originalPriceBdt > course.priceBdt && <p className="text-[10px] text-slate-400 line-through">{formatLocalizedBdt(course.originalPriceBdt, lang)}</p>}</div><span className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-extrabold text-white">{enrollment ? (lang === 'bn' ? 'শেখা চালিয়ে যান' : 'Continue') : (lang === 'bn' ? 'বিস্তারিত দেখুন' : 'View Details')} <ArrowRight className="h-3.5 w-3.5" /></span></div></div>
               </button></article>;
-            })}</div> : <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center"><BookOpen className="mx-auto mb-3 h-9 w-9 text-slate-400" /><h3 className="text-base font-extrabold text-slate-800">{categoryCourses.length > 0 ? (lang === 'bn' ? 'এই ব্যাচ বা মাসে কোনো কোর্স পাওয়া যায়নি' : 'No courses match this batch or month') : (lang === 'bn' ? 'এখনো কোনো কোর্স প্রকাশ করা হয়নি' : 'No courses published yet')}</h3><p className="mt-1 text-sm text-slate-500">{categoryCourses.length > 0 ? (lang === 'bn' ? 'ফিল্টার পরিবর্তন করুন অথবা সব ব্যাচ দেখুন।' : 'Change the filters or select all batches.') : (lang === 'bn' ? 'অন্য লেভেল দেখুন অথবা Admin Panel থেকে এই ক্যাটাগরির কোর্স প্রকাশ করুন।' : 'Try another level or publish a course in this category from the Admin Panel.')}</p><button type="button" onClick={() => { setQuery(''); setSelectedLevel('All'); }} className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white">{lang === 'bn' ? 'ফিল্টার রিসেট' : 'Reset filters'}</button></div>}
+            })}</div> : (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+                <BookOpen className="mx-auto mb-3 h-9 w-9 text-slate-400" />
+                <h3 className="text-base font-extrabold text-slate-800">
+                  {publishedCategoryCourses.length > 0
+                    ? (lang === 'bn' ? 'কোনো কোর্স মেলেনি' : 'No matching courses')
+                    : (lang === 'bn' ? 'এখনো কোনো কোর্স প্রকাশ করা হয়নি' : 'No courses published yet')}
+                </h3>
+                {publishedCategoryCourses.length > 0 && <>
+                  <p className="mt-1 text-sm text-slate-500">{lang === 'bn' ? 'সার্চ বা ফিল্টার পরিবর্তন করুন।' : 'Try changing your search or filters.'}</p>
+                  <button type="button" onClick={() => {
+                    setQuery('');
+                    setSelectedLevel('All');
+                    setSelectedBatchKey('All');
+                    setSelectedMonthKey('All');
+                  }} className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white">
+                    {lang === 'bn' ? 'ফিল্টার রিসেট' : 'Reset filters'}
+                  </button>
+                </>}
+              </div>
+            )}
           </div>
         </section>
 

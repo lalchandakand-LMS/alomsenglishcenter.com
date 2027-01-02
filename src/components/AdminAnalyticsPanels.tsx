@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { ChartPointTargets } from './ChartPointTargets';
 import { apiClient } from '../lib/apiClient';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
 
@@ -36,24 +37,29 @@ export function AdminVisitorAnalyticsSummary({ lang, panelCls, mutedText, onDeta
 
 type AdminAnalyticsRange = '7d' | '30d' | '3m' | '12m';
 
-export function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppLanguage; panelCls: string; mutedText: string }) {
+export function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText, isDark }: { lang: AppLanguage; panelCls: string; mutedText: string; isDark: boolean }) {
+  const chartId = useId().replace(/:/g, '');
   const [range, setRange] = useState<AdminAnalyticsRange>('30d');
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [data, setData] = useState<Awaited<ReturnType<typeof apiClient.getAdminAnalyticsOverview>> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const requestId = useRef(0);
   const refresh = useCallback(async (selectedRange: AdminAnalyticsRange) => {
+    const id = ++requestId.current;
     setLoading(true);
     setError('');
+    setHoverIndex(null);
     try {
-      setData(await apiClient.getAdminAnalyticsOverview(selectedRange));
+      const result = await apiClient.getAdminAnalyticsOverview(selectedRange);
+      if (id === requestId.current) setData(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Analytics could not be loaded.');
+      if (id === requestId.current) setError(err instanceof Error ? err.message : 'Analytics could not be loaded.');
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   }, []);
-  useEffect(() => { void refresh(range); }, [range, refresh]);
+  useEffect(() => { setData(null); void refresh(range); return () => { requestId.current++; }; }, [range, refresh]);
 
   const trend = data?.trend || [];
   const maxFor = (key: 'students' | 'enrollments' | 'revenue') => Math.max(1, ...trend.map((item) => item[key]));
@@ -88,9 +94,9 @@ export function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lan
     '12m': '1Y',
   };
   const series = [
-    { key: 'students' as const, label: lang === 'bn' ? 'নতুন শিক্ষার্থী' : 'New Students', color: '#22D3EE' },
-    { key: 'enrollments' as const, label: lang === 'bn' ? 'ভর্তি' : 'Enrollments', color: '#FBBF24' },
-    { key: 'revenue' as const, label: lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified Revenue', color: '#E879F9' },
+    { key: 'students' as const, label: lang === 'bn' ? 'নতুন শিক্ষার্থী' : 'New Students', color: isDark ? '#22D3EE' : '#087A91' },
+    { key: 'enrollments' as const, label: lang === 'bn' ? 'ভর্তি' : 'Enrollments', color: isDark ? '#FBBF24' : '#A65B08' },
+    { key: 'revenue' as const, label: lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified Revenue', color: isDark ? '#E879F9' : '#A323AE' },
   ];
   return (
     <section className={`aec-admin-glass-panel rounded-2xl p-5 sm:p-6 ${panelCls}`} data-testid="admin-analytics-overview">
@@ -121,17 +127,22 @@ export function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lan
           <div className="mb-2 flex flex-wrap gap-x-5 gap-y-2 text-[10px] font-semibold">
             {series.map((item) => <span key={item.key} className="inline-flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />{item.label}</span>)}
           </div>
-          <svg viewBox="0 0 640 244" role="img" aria-label={lang === 'bn' ? 'নতুন শিক্ষার্থী, ভর্তি এবং যাচাইকৃত আয়ের সময়ভিত্তিক চার্ট' : 'Time-series chart of new students, enrollments and verified revenue'} className={`h-56 w-full overflow-visible transition-opacity ${loading ? 'opacity-50' : 'opacity-100'}`} onMouseLeave={() => setHoverIndex(null)}>
+          <svg viewBox="0 0 640 244" role="group" aria-label={lang === 'bn' ? 'নতুন শিক্ষার্থী, ভর্তি এবং যাচাইকৃত আয়ের সময়ভিত্তিক চার্ট' : 'Time-series chart of new students, enrollments and verified revenue'} className={`h-56 w-full overflow-visible transition-opacity ${loading ? 'opacity-50' : 'opacity-100'}`} onMouseLeave={() => setHoverIndex(null)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setHoverIndex(null); }}>
             {[46, 96, 146, 196].map((y) => <line key={y} x1="36" y1={y} x2="604" y2={y} stroke="currentColor" opacity=".12" strokeDasharray="4 5" />)}
             {hoverIndex !== null && trend[hoverIndex] && <line x1={xFor(hoverIndex)} y1="38" x2={xFor(hoverIndex)} y2="202" stroke="#f8fafc" strokeOpacity=".72" strokeDasharray="4 5" strokeWidth="1.5" pointerEvents="none" />}
-            <defs><filter id="aec-neon-line-glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter><linearGradient id="aec-analytics-area-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#22D3EE" stopOpacity=".18" /><stop offset="100%" stopColor="#22D3EE" stopOpacity="0" /></linearGradient></defs>
-            {series.map((item) => <g key={item.key}><path d={pathFor(item.key) + ` L ${xFor(Math.max(0, trend.length - 1))} 202 L ${xFor(0)} 202 Z`} fill={item.key === 'students' ? 'url(#aec-analytics-area-cyan)' : item.color} opacity={item.key === 'students' ? 1 : .045} /><path d={pathFor(item.key)} fill="none" stroke={item.color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" filter="url(#aec-neon-line-glow)" /></g>)}
-            {trend.map((item, index) => <g key={item.bucket} onMouseEnter={() => setHoverIndex(index)} onFocus={() => setHoverIndex(index)} onBlur={() => setHoverIndex(null)} tabIndex={0} role="button" aria-label={formatBucket(item.bucket)}>
+            <defs><filter id={`${chartId}-glow`} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter><linearGradient id={`${chartId}-area`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#22D3EE" stopOpacity=".18" /><stop offset="100%" stopColor="#22D3EE" stopOpacity="0" /></linearGradient></defs>
+            {series.map((item) => <g key={item.key}><path d={pathFor(item.key) + ` L ${xFor(Math.max(0, trend.length - 1))} 202 L ${xFor(0)} 202 Z`} fill={item.key === 'students' ? `url(#${chartId}-area)` : item.color} opacity={item.key === 'students' ? 1 : .045} /><path d={pathFor(item.key)} fill="none" stroke={item.color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" filter={`url(#${chartId}-glow)`} /></g>)}
+            {trend.map((item, index) => <g key={item.bucket}>
               {series.map((line) => <circle key={line.key} cx={xFor(index)} cy={yFor(valueFor(line.key, index), line.key)} r={hoverIndex === index ? 5.5 : 3.5} fill="#0B1530" stroke={line.color} strokeWidth="2.5"><title>{line.label}: {line.key === 'revenue' ? formatLocalizedBdt(valueFor(line.key, index), lang) : valueFor(line.key, index).toLocaleString()} · {formatBucket(item.bucket)}</title></circle>)}
               {(index === 0 || index === trend.length - 1 || index % Math.max(1, Math.ceil(trend.length / 6)) === 0) && <text x={xFor(index)} y="229" textAnchor="middle" fill={hoverIndex === index ? "#f8fafc" : "currentColor"} opacity={hoverIndex === index ? 1 : .7} fontSize="10">{formatBucket(item.bucket)}</text>}
             </g>)}
+            <ChartPointTargets positions={trend.map((_, index) => xFor(index))} left={36} right={604} top={30} bottom={207} onActivate={setHoverIndex}
+              labels={trend.map((item) => `${formatBucket(item.bucket)} · ${series[0].label}: ${item.students.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')} · ${series[1].label}: ${item.enrollments.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')} · ${series[2].label}: ${formatLocalizedBdt(item.revenue, lang)}`)} />
           </svg>
-          {hoverIndex !== null && trend[hoverIndex] && <div className="pointer-events-none absolute right-2 top-2 z-10 rounded-xl border border-white/15 bg-slate-950/90 px-3 py-2 text-[10px] text-white shadow-xl backdrop-blur-md"><p className="mb-1 font-bold text-slate-300">{formatBucket(trend[hoverIndex].bucket)}</p><p className="font-bold text-cyan-300">{lang === 'bn' ? 'শিক্ষার্থী' : 'Students'}: {trend[hoverIndex].students.toLocaleString()}</p><p className="font-bold text-orange-300">{lang === 'bn' ? 'ভর্তি' : 'Enrollments'}: {trend[hoverIndex].enrollments.toLocaleString()}</p><p className="font-bold text-fuchsia-300">{lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified Revenue'}: {formatLocalizedBdt(trend[hoverIndex].revenue, lang)}</p></div>}
+          {hoverIndex !== null && trend[hoverIndex] && <div className={`pointer-events-none absolute right-2 top-2 z-10 rounded-xl border px-3 py-2 text-xs shadow-xl ${isDark ? 'border-white/15 bg-slate-950 text-white' : 'border-slate-300 bg-white text-slate-900'}`}>
+            <p className="mb-1 font-bold">{formatBucket(trend[hoverIndex].bucket)}</p>
+            {series.map((item) => <p key={item.key} className="font-bold" style={{ color: item.color }}>{item.label}: {item.key === 'revenue' ? formatLocalizedBdt(trend[hoverIndex][item.key], lang) : trend[hoverIndex][item.key].toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}</p>)}
+          </div>}
           {totals.students === 0 && totals.enrollments === 0 && totals.revenue === 0 && <p className={`text-center text-[10px] ${mutedText}`}>{lang === 'bn' ? 'নির্বাচিত সময়ে এখনো কোনো কার্যক্রম রেকর্ড হয়নি।' : 'No activity has been recorded in this period yet.'}</p>}
         </>}
         {error && !data && <p className={`py-10 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'ডেটা পাওয়া যায়নি। আবার চেষ্টা করুন।' : 'Analytics data unavailable. Please retry.'}</p>}
