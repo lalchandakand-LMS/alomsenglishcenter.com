@@ -517,6 +517,7 @@ adminRouter.get('/attendance', requireAdminPin, async (req: AuthenticatedRequest
     const mode = String(req.query.mode || 'all');
     const status = String(req.query.status || 'all');
     const courseTitle = String(req.query.courseTitle || 'all').trim().slice(0, 120);
+    const courseId = String(req.query.courseId || 'all').trim().slice(0, 191);
     const fromDate = String(req.query.fromDate || '').trim();
     const toDate = String(req.query.toDate || '').trim();
     const isValidDateKey = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(value + 'T00:00:00.000Z').getTime()) && new Date(value + 'T00:00:00.000Z').toISOString().slice(0, 10) === value;
@@ -533,7 +534,14 @@ adminRouter.get('/attendance', requireAdminPin, async (req: AuthenticatedRequest
     }
     if (mode !== 'all') { clauses.push('mode = ?'); params.push(mode); }
     if (status !== 'all') { clauses.push('status = ?'); params.push(status); }
-    if (courseTitle && courseTitle !== 'all') { clauses.push('course_title = ?'); params.push(courseTitle); }
+    if (courseId && courseId !== 'all') {
+      if (courseTitle && courseTitle !== 'all') {
+        clauses.push("(course_id = ? OR ((course_id IS NULL OR course_id = '') AND course_title = ?))");
+        params.push(courseId, courseTitle);
+      } else {
+        clauses.push('course_id = ?'); params.push(courseId);
+      }
+    } else if (courseTitle && courseTitle !== 'all') { clauses.push('course_title = ?'); params.push(courseTitle); }
     if (fromDate) { clauses.push('session_date >= ?'); params.push(fromDate); }
     if (toDate) { clauses.push('session_date <= ?'); params.push(toDate); }
     const where = clauses.length ? ' WHERE ' + clauses.join(' AND ') : '';

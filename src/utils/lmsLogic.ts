@@ -158,7 +158,7 @@ export function filterCourses(
       return false;
     }
     if (query) {
-      const haystack = `${course.title} ${course.titleBn || ''} ${course.subtitle} ${course.category} ${course.instructorName}`.toLowerCase();
+      const haystack = [course.title, course.titleBn, course.subtitle, course.subtitleBn, course.category, course.instructorName].filter(Boolean).join(' ').toLowerCase();
       if (!haystack.includes(query)) return false;
     }
     return true;

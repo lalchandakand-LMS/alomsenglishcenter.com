@@ -1795,7 +1795,8 @@ test('4b. Students cannot self-mark attendance; staff attendance is registered a
     token: adminToken,
     body: {
       studentEmail: 'NABILA.STUDENT@example.com',
-      courseTitle: course.title,
+      courseId: 'ielts-band-8-mastery',
+      courseTitle: course.title + ' (previous title)',
       sessionDate,
       mode: 'online',
       status: 'late',

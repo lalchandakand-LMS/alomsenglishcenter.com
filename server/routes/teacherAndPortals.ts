@@ -2428,9 +2428,12 @@ portalsRouter.post(
         : undefined;
       const branchName = branch?.name_en || (isAdmin ? (typeof body.branchName === 'string' ? body.branchName.trim().slice(0, 100) : 'Unassigned') : branchId);
 
+      const courseId = typeof body.courseId === 'string' ? body.courseId.trim() : '';
       const course = await db.get<{ id: string; title: string; instructor_id: string; branch_id: string }>(
-        'SELECT id, title, instructor_id, branch_id FROM courses WHERE LOWER(title) = LOWER(?) AND trashed = 0 LIMIT 1',
-        [courseTitle]
+        courseId
+          ? 'SELECT id, title, instructor_id, branch_id FROM courses WHERE id = ? AND trashed = 0 LIMIT 1'
+          : 'SELECT id, title, instructor_id, branch_id FROM courses WHERE LOWER(title) = LOWER(?) AND trashed = 0 LIMIT 1',
+        [courseId || courseTitle]
       );
       if (!course) {
         res.status(404).json({ error: 'Select an existing course from the course catalog.' });

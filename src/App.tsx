@@ -511,8 +511,9 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleNavigateCategory = (categorySlug: string) => {
+  const handleNavigateCategory = (categorySlug: string, preserveSearch = false) => {
     const safeSlug = categorySlug.trim() || 'all';
+    if (!preserveSearch) setSearchQuery('');
     setLandingCategorySlug(safeSlug);
     if (typeof window !== 'undefined') {
       const nextUrl = new URL(window.location.href);
@@ -617,22 +618,6 @@ export default function App() {
       return next;
     });
   };
-
-  if (installerState.checked && installerState.needsSetup) {
-    return (
-      <InstallerView
-        dbClient={installerState.dbClient}
-        defaultBrandName={installerState.brandName}
-        onInstalled={async (installedAdmin) => {
-          setUser(installedAdmin);
-          setInstallerState((prev) => ({ ...prev, needsSetup: false }));
-          await refreshBootstrap();
-          await refreshStudentOverview();
-          setActiveView('home');
-        }}
-      />
-    );
-  }
 
   const isAdmin = Boolean(user && user.role === 'admin');
   const isBranchManager = Boolean(user && user.role === 'branch_manager');
@@ -818,6 +803,22 @@ export default function App() {
     activeView === 'landing-free' ||
     activeView === 'landing-store';
 
+  if (installerState.checked && installerState.needsSetup) {
+    return (
+      <InstallerView
+        dbClient={installerState.dbClient}
+        defaultBrandName={installerState.brandName}
+        onInstalled={async (installedAdmin) => {
+          setUser(installedAdmin);
+          setInstallerState((prev) => ({ ...prev, needsSetup: false }));
+          await refreshBootstrap();
+          await refreshStudentOverview();
+          setActiveView('home');
+        }}
+      />
+    );
+  }
+
   if (bootstrapStatus !== 'ready' && !(installerState.checked && installerState.needsSetup)) {
     return (
       <div className="min-h-screen bg-[#030712] px-4 py-16 text-white" role="status" aria-live="polite">
@@ -976,7 +977,7 @@ export default function App() {
           onChangeLang={handleLanguageChange}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          onSearchSubmit={scrollToCatalog}
+          onSearchSubmit={() => handleNavigateCategory('all', true)}
           onSelectCategory={(cat) => setSelectedCategory(cat)}
           settings={siteSettings}
           notifications={notifications}
@@ -1029,6 +1030,8 @@ export default function App() {
             courseBatches={courseBatches}
             enrollments={enrollments}
             settings={siteSettings}
+            query={searchQuery}
+            onQueryChange={setSearchQuery}
             onBack={() => handleNavigateView('home')}
             onOpenCourse={openCourseDetail}
             onNavigateCategory={handleNavigateCategory}
