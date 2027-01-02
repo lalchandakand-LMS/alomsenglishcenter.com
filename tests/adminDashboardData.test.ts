@@ -300,3 +300,19 @@ test('Admin app viewport is constrained to the dynamic viewport to prevent conte
   assert.match(source, /activeView === ['"]admin['"] \? ['"]h-dvh min-h-0 overflow-hidden['"] : ['"]min-h-screen['"]/);
   assert.match(source, /data-testid=\{activeView === ['"]admin['"] \? ['"]admin-app-viewport['"] : undefined\}/);
 });
+
+
+test('course management KPI cards are actionable and open the matching filtered workspace', () => {
+  const panels = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminOperationsPanels.tsx'), 'utf8');
+  const start = panels.indexOf("if (tab === 'courses' || tab === 'store' || tab === 'trash')");
+  const end = panels.indexOf("\\n  if (tab === 'enrollments')", start);
+  assert.ok(start >= 0 && end > start, 'course management workspace must exist');
+  const workspace = panels.slice(start, end);
+  assert.match(workspace, /\.map\(\(metric\) => <button key=\{metric\.label\} type="button" onClick=\{metric\.onClick\}/);
+  assert.match(workspace, /setCourseStatusFilter\('all'\)/, 'Total Courses must reset the status filter');
+  assert.match(workspace, /setCourseStatusFilter\('published'\)/, 'Published must filter to published courses');
+  assert.match(workspace, /setCourseStatusFilter\('draft'\)/, 'Drafts must filter to draft courses');
+  assert.match(workspace, /setEnrollmentPage\(1\); setEnrollmentSearch\(''\); onSelectTab\('enrollments'\)/, 'Total Enrollments must open the enrollment directory');
+  assert.match(workspace, /aria-label=\{\x60Open \$\{metric\.label\}\x60\}/, 'KPI controls must have accessible names');
+  assert.match(workspace, /focus-visible:ring-2/, 'KPI controls must be keyboard-focus visible');
+});
