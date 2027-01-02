@@ -512,7 +512,7 @@ employeePortalRouter.patch('/employee/attendance/:attendanceId', requireRole('em
         'UPDATE attendance_records SET session_date = ?, mode = ?, status = ? WHERE id = ? AND branch_id = ?',
         [sessionDate, attendanceMode, attendanceStatus, req.params.attendanceId, branchId]
       );
-      if (result.changes !== 1) return false;
+      if (result.changes !== 1) throw new Error('ATTENDANCE_RECORD_NOT_FOUND');
       await tx.run(
         'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'employee', 'employee_attendance_corrected', `Employee ${req.user!.email} corrected attendance ${req.params.attendanceId}`, now]
