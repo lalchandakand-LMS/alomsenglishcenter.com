@@ -211,3 +211,50 @@ test('attendance entry reloads student options after the Admin switches into the
   assert.match(panels, /self-start rounded-2xl/);
   assert.ok(panels.includes('No attendance records match the selected filters.'), 'filtered empty state must be explicit');
 });
+
+
+test('every operational Admin dashboard KPI card is an accessible button with a matching module destination', () => {
+  const panels = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminOperationsPanels.tsx'), 'utf8');
+  const card = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminModuleDashboard.tsx'), 'utf8');
+  assert.match(card, /<button key=\{stat\.label\} type="button" onClick=\{stat\.onClick\}/);
+  assert.match(card, /aria-label=\{\x60\$\{stat\.label\}: \$\{stat\.value\}/);
+  assert.match(card, /focus-visible:ring-2/);
+
+  const expectedDashboards = [
+    ['course-dashboard', 8],
+    ['payments-dashboard', 7],
+    ['marketing-dashboard', 6],
+    ['admissions-dashboard', 7],
+    ['attendance-dashboard', 9],
+    ['live-classes-dashboard', 4],
+    ['employee-dashboard', 4],
+  ];
+  for (const [tab, expectedCount] of expectedDashboards) {
+    const start = panels.indexOf(`if (tab === '${tab}')`);
+    const next = panels.indexOf('\n  if (tab === ', start + 1);
+    assert.ok(start >= 0 && next > start, `${tab} dashboard must exist`);
+    const dashboard = panels.slice(start, next);
+    const statsStart = dashboard.indexOf('stats={[');
+    const statsEnd = dashboard.indexOf(']}', statsStart);
+    assert.ok(statsStart >= 0 && statsEnd > statsStart, `${tab} KPI list must exist`);
+    const stats = dashboard.slice(statsStart, statsEnd);
+    const entries = [...stats.matchAll(/\{\s*label:[\s\S]*?\},/g)];
+    assert.equal(entries.length, expectedCount, `${tab} should expose all expected KPI cards`);
+    for (const entry of entries) {
+      assert.match(entry[0], /onClick: \(\) => onSelectTab\('[a-z-]+'\)/, `${tab} KPI "${entry[0].slice(0, 100)}" must navigate to a real module`);
+    }
+  }
+
+  const paymentStart = panels.indexOf("if (tab === 'payments-dashboard')");
+  const paymentEnd = panels.indexOf("if (tab === 'trial-bookings')", paymentStart);
+  const payments = panels.slice(paymentStart, paymentEnd);
+  assert.equal((payments.match(/onClick: \(\) => onSelectTab\('payments'\)/g) || []).length, 5);
+  assert.equal((payments.match(/onClick: \(\) => onSelectTab\('finance'\)/g) || []).length, 2);
+
+  const courseStart = panels.indexOf("if (tab === 'course-dashboard')");
+  const courseEnd = panels.indexOf("if (tab === 'payments-dashboard')", courseStart);
+  const courses = panels.slice(courseStart, courseEnd);
+  for (const destination of ['courses', 'trash', 'store', 'categories', 'live-classes']) {
+    assert.ok(courses.includes(`onClick: () => onSelectTab('${destination}')`), `Course KPI cards must link to ${destination}`);
+  }
+});
