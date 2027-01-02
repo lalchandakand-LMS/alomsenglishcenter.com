@@ -172,7 +172,10 @@ test('Admin sidebar groups every operational workspace beneath its owning dashbo
     'live-classes-dashboard-menu',
   ];
   for (const parent of dashboardParents) {
-    assert.match(nav, new RegExp(`id: '\\${parent}',[\\s\\S]*?children: \\\\\\\\[`), `${parent} must own a nested task menu`);
+    const parentStart = nav.indexOf(`id: '${parent}'`);
+    assert.ok(parentStart >= 0, `${parent} must be present`);
+    const parentEnd = nav.indexOf('\n        },', parentStart);
+    assert.ok(parentEnd > parentStart && nav.slice(parentStart, parentEnd).includes('children: ['), `${parent} must own a nested task menu`);
   }
   const ownedTasks = [
     'course-dashboard', 'courses', 'categories', 'lessons', 'batches', 'store',
@@ -186,8 +189,7 @@ test('Admin sidebar groups every operational workspace beneath its owning dashbo
     'live-classes-dashboard', 'live-classes', 'exams', 'assignments', 'certificates',
   ];
   for (const taskId of ownedTasks) {
-    const matches = nav.match(new RegExp(`id: '\\${taskId}'`, 'g')) || [];
-    assert.equal(matches.length, 1, `${taskId} must appear exactly once under its dashboard`);
+    assert.equal(nav.split(`id: '${taskId}'`).length - 1, 1, `${taskId} must appear exactly once under its dashboard`);
   }
   assert.match(nav, /groupLabel: lang === 'bn' \? 'কাজভিত্তিক ড্যাশবোর্ড' : 'Work Dashboards'/);
   assert.match(nav, /groupLabel: lang === 'bn' \? 'ওয়েবসাইট ও সিস্টেম' : 'Website & System'/);
