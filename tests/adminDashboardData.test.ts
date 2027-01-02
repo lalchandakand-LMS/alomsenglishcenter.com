@@ -200,6 +200,7 @@ test('Admin sidebar groups every operational workspace beneath its owning dashbo
   assert.match(settingsMenu, /children: \[/);
   assert.match(settingsMenu, /id: 'app-control', label: lang === 'bn' \? 'সাধারণ সেটিংস' : 'Admin Setting'/, 'General Settings must be labelled Admin Setting in English');
   assert.match(settingsMenu, /id: 'cms', label: lang === 'bn' \? 'ওয়েবসাইট সেটিংস' : 'Website Settings'/, 'Website & Slider must be renamed Website Settings');
+  assert.ok(settingsMenu.indexOf("id: 'cms'") < settingsMenu.indexOf("id: 'app-control'"), 'Website Settings must appear above Admin Setting');
   assert.equal(nav.split("id: 'cms'").length - 1, 1, 'Website Settings must appear only once');
 });
 
