@@ -194,7 +194,7 @@ test('Admin sidebar groups every operational workspace beneath its owning dashbo
   assert.match(nav, /groupLabel: lang === 'bn' \? 'কাজভিত্তিক ড্যাশবোর্ড' : 'Work Dashboards'/);
   assert.match(nav, /groupLabel: lang === 'bn' \? 'ওয়েবসাইট ও সিস্টেম' : 'Website & System'/);
   const settingsStart = nav.indexOf("id: 'settings-menu'");
-  const settingsEnd = nav.indexOf("\\n        },", settingsStart);
+  const settingsEnd = nav.indexOf("        { id: 'media'", settingsStart);
   assert.ok(settingsStart >= 0 && settingsEnd > settingsStart, 'Settings must be a parent menu');
   const settingsMenu = nav.slice(settingsStart, settingsEnd);
   assert.match(settingsMenu, /children: \[/);
