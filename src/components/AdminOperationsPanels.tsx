@@ -1063,7 +1063,7 @@ export function AdminOperationsPanels({
         {[
           { label: 'Total records', value: attendanceSummary.total, tone: 'text-sky-500', detail: 'All recorded sessions' },
           { label: 'Attendance rate', value: Math.max(0, attendanceSummary.total - attendanceSummary.excused) ? Math.round(((attendanceSummary.present + attendanceSummary.late) / Math.max(1, attendanceSummary.total - attendanceSummary.excused)) * 100) + '%' : '0%', tone: 'text-cyan-500', detail: 'Present + Late; excludes excused' },
-          { label: 'Present', value: attendanceSummary.present, tone: 'text-emerald-500', detail: 'On-time attendance' },
+          { label: 'Present', value: attendanceSummary.present, tone: 'text-emerald-500', detail: 'On-time attendance', onClick: () => onSelectTab('attendance') },
           { label: 'Late', value: attendanceSummary.late, tone: 'text-amber-500', detail: 'Late arrivals' },
           { label: 'Absent', value: attendanceSummary.absent, tone: 'text-rose-500', detail: 'Not attended' },
           { label: 'Excused', value: attendanceSummary.excused, tone: 'text-sky-500', detail: 'Approved leave / excused' },
@@ -1736,14 +1736,14 @@ export function AdminOperationsPanels({
       title={lang === 'bn' ? 'কোর্স মডিউল ড্যাশবোর্ড' : 'Course Module Dashboard'}
       description={lang === 'bn' ? 'কোর্স, ক্যাটাগরি, লেকচার, ব্যাচ ও একাডেমিক কার্যক্রম এক জায়গা থেকে পর্যবেক্ষণ করুন।' : 'Monitor courses, categories, lessons, batches and academic activity from one workspace.'}
       stats={[
-        { label: lang === 'bn' ? 'মোট কোর্স' : 'Total courses', value: courseStats?.totalCourses ?? '—', detail: lang === 'bn' ? 'ট্র্যাশে থাকা কোর্স বাদে সার্ভার গণনা' : 'Server-reported course count' },
-        { label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published courses', value: courseStats?.publishedCount ?? '—', detail: lang === 'bn' ? 'শিক্ষার্থীদের জন্য দৃশ্যমান' : 'Visible to learners' },
-        { label: lang === 'bn' ? 'খসড়া কোর্স' : 'Draft courses', value: courseStats?.draftCount ?? '—', detail: lang === 'bn' ? 'এখনো প্রকাশিত হয়নি' : 'Not published yet' },
-        { label: lang === 'bn' ? 'ট্র্যাশে' : 'Trashed courses', value: courseStats?.trashedCount ?? '—', detail: lang === 'bn' ? 'পুনরুদ্ধার বা স্থায়ীভাবে মুছুন' : 'Restore or permanently remove' },
-        { label: lang === 'bn' ? 'কম স্টকের বই' : 'Low-stock books', value: courseStats?.lowStockCount ?? '—', detail: lang === 'bn' ? 'স্টক থ্রেশহোল্ডের সমান বা কম' : 'At or below configured stock threshold' },
-        { label: lang === 'bn' ? 'কম ভর্তি কোর্স' : 'Low-enrolment courses', value: courseStats?.lowEnrolmentCount ?? '—', detail: lang === 'bn' ? 'প্রকাশিত কোর্সে ৫ বা কম সক্রিয় ভর্তি' : `Published courses with ${courseStats?.lowEnrolmentThreshold ?? 5} or fewer active enrollments` },
-        { label: lang === 'bn' ? 'ক্যাটাগরি' : 'Categories', value: categories.length, detail: lang === 'bn' ? 'কোর্স সাজানোর বিভাগ' : 'Course organization groups' },
-        { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClassCount, detail: lang === 'bn' ? 'সক্রিয় লাইভ ক্লাসের সার্ভার গণনা' : 'Server count of active live classes' },
+        { label: lang === 'bn' ? 'মোট কোর্স' : 'Total courses', value: courseStats?.totalCourses ?? '—', detail: lang === 'bn' ? 'ট্র্যাশে থাকা কোর্স বাদে সার্ভার গণনা' : 'Server-reported course count', onClick: () => onSelectTab('courses') },
+        { label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published courses', value: courseStats?.publishedCount ?? '—', detail: lang === 'bn' ? 'শিক্ষার্থীদের জন্য দৃশ্যমান' : 'Visible to learners', onClick: () => onSelectTab('courses') },
+        { label: lang === 'bn' ? 'খসড়া কোর্স' : 'Draft courses', value: courseStats?.draftCount ?? '—', detail: lang === 'bn' ? 'এখনো প্রকাশিত হয়নি' : 'Not published yet', onClick: () => onSelectTab('courses') },
+        { label: lang === 'bn' ? 'ট্র্যাশে' : 'Trashed courses', value: courseStats?.trashedCount ?? '—', detail: lang === 'bn' ? 'পুনরুদ্ধার বা স্থায়ীভাবে মুছুন' : 'Restore or permanently remove', onClick: () => onSelectTab('trash') },
+        { label: lang === 'bn' ? 'কম স্টকের বই' : 'Low-stock books', value: courseStats?.lowStockCount ?? '—', detail: lang === 'bn' ? 'স্টক থ্রেশহোল্ডের সমান বা কম' : 'At or below configured stock threshold', onClick: () => onSelectTab('store') },
+        { label: lang === 'bn' ? 'কম ভর্তি কোর্স' : 'Low-enrolment courses', value: courseStats?.lowEnrolmentCount ?? '—', detail: lang === 'bn' ? 'প্রকাশিত কোর্সে ৫ বা কম সক্রিয় ভর্তি' : `Published courses with ${courseStats?.lowEnrolmentThreshold ?? 5} or fewer active enrollments`, onClick: () => onSelectTab('courses') },
+        { label: lang === 'bn' ? 'ক্যাটাগরি' : 'Categories', value: categories.length, detail: lang === 'bn' ? 'কোর্স সাজানোর বিভাগ' : 'Course organization groups', onClick: () => onSelectTab('categories') },
+        { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClassCount, detail: lang === 'bn' ? 'সক্রিয় লাইভ ক্লাসের সার্ভার গণনা' : 'Server count of active live classes', onClick: () => onSelectTab('live-classes') },
       ]}
       actions={[
         { label: lang === 'bn' ? 'কোর্স পরিচালনা' : 'Manage courses', onClick: () => onSelectTab('courses') },
@@ -1797,13 +1797,13 @@ export function AdminOperationsPanels({
       title={lang === 'bn' ? 'পেমেন্ট মডিউল ড্যাশবোর্ড' : 'Payments Module Dashboard'}
       description={lang === 'bn' ? 'লেনদেন যাচাই, বকেয়া পর্যবেক্ষণ, আয় ও রসিদ ব্যবস্থাপনার কেন্দ্রীয় জায়গা।' : 'A central workspace for transaction verification, pending dues, revenue and receipts.'}
       stats={[
-        { label: lang === 'bn' ? 'মোট লেনদেন' : 'Total transactions', value: analyticsSummary?.totalPaymentTransactions ?? '—', detail: lang === 'bn' ? 'সব লেনদেনের সার্ভার গণনা' : 'Server count across all transactions' },
-        { label: lang === 'bn' ? 'অপেক্ষমাণ পেমেন্ট' : 'Pending payments', value: analyticsSummary?.pendingPaymentCount ?? '—', detail: lang === 'bn' ? 'যাচাই প্রয়োজন' : 'Require verification' },
-        { label: lang === 'bn' ? 'অপেক্ষমাণ অর্থ' : 'Pending amount', value: pendingAmount == null ? '—' : formatLocalizedBdt(pendingAmount, lang), detail: lang === 'bn' ? 'সার্ভারের সব অপেক্ষমাণ লেনদেনের যোগফল' : 'Server total across all pending transactions' },
-        { label: lang === 'bn' ? 'যাচাইকৃত' : 'Verified', value: analyticsSummary?.verifiedPaymentCount ?? '—', detail: lang === 'bn' ? 'অনুমোদিত পেমেন্ট' : 'Approved transactions' },
-        { label: lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified revenue', value: analyticsSummary?.verifiedRevenueBdt == null ? '—' : formatLocalizedBdt(analyticsSummary.verifiedRevenueBdt, lang), detail: lang === 'bn' ? 'সব যাচাইকৃত পেমেন্টের যোগফল' : 'Verified revenue across all transactions' },
-        { label: lang === 'bn' ? 'আজকের আয়' : "Today's revenue", value: todayRevenue == null ? '—' : formatLocalizedBdt(todayRevenue, lang), detail: lang === 'bn' ? 'সার্ভারের সম্পূর্ণ আজকের হিসাব' : 'Server total for all verified payments created today' },
-        { label: lang === 'bn' ? 'বাতিল পেমেন্ট' : 'Rejected payments', value: rejectedPaymentCount ?? '—', detail: lang === 'bn' ? 'সার্ভারের সব বাতিল লেনদেন' : 'Server count across all rejected transactions' },
+        { label: lang === 'bn' ? 'মোট লেনদেন' : 'Total transactions', value: analyticsSummary?.totalPaymentTransactions ?? '—', detail: lang === 'bn' ? 'সব লেনদেনের সার্ভার গণনা' : 'Server count across all transactions', onClick: () => onSelectTab('payments') },
+        { label: lang === 'bn' ? 'অপেক্ষমাণ পেমেন্ট' : 'Pending payments', value: analyticsSummary?.pendingPaymentCount ?? '—', detail: lang === 'bn' ? 'যাচাই প্রয়োজন' : 'Require verification', onClick: () => onSelectTab('payments') },
+        { label: lang === 'bn' ? 'অপেক্ষমাণ অর্থ' : 'Pending amount', value: pendingAmount == null ? '—' : formatLocalizedBdt(pendingAmount, lang), detail: lang === 'bn' ? 'সার্ভারের সব অপেক্ষমাণ লেনদেনের যোগফল' : 'Server total across all pending transactions', onClick: () => onSelectTab('payments') },
+        { label: lang === 'bn' ? 'যাচাইকৃত' : 'Verified', value: analyticsSummary?.verifiedPaymentCount ?? '—', detail: lang === 'bn' ? 'অনুমোদিত পেমেন্ট' : 'Approved transactions', onClick: () => onSelectTab('payments') },
+        { label: lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified revenue', value: analyticsSummary?.verifiedRevenueBdt == null ? '—' : formatLocalizedBdt(analyticsSummary.verifiedRevenueBdt, lang), detail: lang === 'bn' ? 'সব যাচাইকৃত পেমেন্টের যোগফল' : 'Verified revenue across all transactions', onClick: () => onSelectTab('finance') },
+        { label: lang === 'bn' ? 'আজকের আয়' : "Today's revenue", value: todayRevenue == null ? '—' : formatLocalizedBdt(todayRevenue, lang), detail: lang === 'bn' ? 'সার্ভারের সম্পূর্ণ আজকের হিসাব' : 'Server total for all verified payments created today', onClick: () => onSelectTab('finance') },
+        { label: lang === 'bn' ? 'বাতিল পেমেন্ট' : 'Rejected payments', value: rejectedPaymentCount ?? '—', detail: lang === 'bn' ? 'সার্ভারের সব বাতিল লেনদেন' : 'Server count across all rejected transactions', onClick: () => onSelectTab('payments') },
       ]}
       actions={[
         { label: lang === 'bn' ? 'পেমেন্ট যাচাই' : 'Review payments', onClick: () => onSelectTab('payments') },
@@ -1877,12 +1877,12 @@ export function AdminOperationsPanels({
       title={lang === 'bn' ? 'মার্কেটিং মডিউল ড্যাশবোর্ড' : 'Marketing Module Dashboard'}
       description={lang === 'bn' ? 'SEO, প্রচারণার পরিকল্পনা, ক্যাম্পেইন ও অনুমোদনের কাজ এক জায়গায় পরিচালনা করুন।' : 'Manage SEO, promotion planning, campaigns and approvals in one workspace.'}
       stats={[
-        { label: lang === 'bn' ? 'ক্যাম্পেইন' : 'Campaigns', value: marketingSnapshot.loading ? '…' : marketingSnapshot.error ? '—' : marketingSnapshot.campaignCount, detail: lang === 'bn' ? 'মার্কেটিং API থেকে' : 'Loaded from marketing API' },
-        { label: lang === 'bn' ? 'কোর্স' : 'Courses', value: courseStats?.totalCourses ?? '—', detail: lang === 'bn' ? 'প্রমোশনের জন্য কোর্স ক্যাটালগ' : 'Courses available to promote' },
-        { label: lang === 'bn' ? 'ভর্তি আবেদন' : 'Admission enquiries', value: analyticsSummary?.totalAdmissionApplications ?? '—', detail: lang === 'bn' ? 'ফলো-আপের সম্ভাব্য লিড' : 'Potential follow-up leads' },
-        { label: lang === 'bn' ? 'সক্রিয় কুপন' : 'Active coupons', value: marketingSnapshot.loading ? '…' : marketingSnapshot.error ? '—' : marketingSnapshot.activeCouponCount, detail: lang === 'bn' ? 'কুপন API থেকে' : 'Active coupon records' },
-        { label: lang === 'bn' ? 'আজকের ভিজিটর' : "Today's visitors", value: marketingSnapshot.loading ? '…' : marketingSnapshot.error ? '—' : marketingSnapshot.todayVisitors, detail: lang === 'bn' ? 'আজকের ইউনিক ভিজিটর' : 'Unique visitors today' },
-        { label: lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free trial bookings', value: marketingSnapshot.loading ? '…' : marketingSnapshot.error ? '—' : marketingSnapshot.trialBookingCount, detail: lang === 'bn' ? 'ডেটাবেজে সংরক্ষিত সব বুকিং' : 'All persisted trial booking requests' },
+        { label: lang === 'bn' ? 'ক্যাম্পেইন' : 'Campaigns', value: marketingSnapshot.loading ? '…' : marketingSnapshot.error ? '—' : marketingSnapshot.campaignCount, detail: lang === 'bn' ? 'মার্কেটিং API থেকে' : 'Loaded from marketing API', onClick: () => onSelectTab('marketing') },
+        { label: lang === 'bn' ? 'কোর্স' : 'Courses', value: courseStats?.totalCourses ?? '—', detail: lang === 'bn' ? 'প্রমোশনের জন্য কোর্স ক্যাটালগ' : 'Courses available to promote', onClick: () => onSelectTab('courses') },
+        { label: lang === 'bn' ? 'ভর্তি আবেদন' : 'Admission enquiries', value: analyticsSummary?.totalAdmissionApplications ?? '—', detail: lang === 'bn' ? 'ফলো-আপের সম্ভাব্য লিড' : 'Potential follow-up leads', onClick: () => onSelectTab('enrollments') },
+        { label: lang === 'bn' ? 'সক্রিয় কুপন' : 'Active coupons', value: marketingSnapshot.loading ? '…' : marketingSnapshot.error ? '—' : marketingSnapshot.activeCouponCount, detail: lang === 'bn' ? 'কুপন API থেকে' : 'Active coupon records', onClick: () => onSelectTab('coupons') },
+        { label: lang === 'bn' ? 'আজকের ভিজিটর' : "Today's visitors", value: marketingSnapshot.loading ? '…' : marketingSnapshot.error ? '—' : marketingSnapshot.todayVisitors, detail: lang === 'bn' ? 'আজকের ইউনিক ভিজিটর' : 'Unique visitors today', onClick: () => onSelectTab('visitor-analytics') },
+        { label: lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free trial bookings', value: marketingSnapshot.loading ? '…' : marketingSnapshot.error ? '—' : marketingSnapshot.trialBookingCount, detail: lang === 'bn' ? 'ডেটাবেজে সংরক্ষিত সব বুকিং' : 'All persisted trial booking requests', onClick: () => onSelectTab('trial-bookings') },
       ]}
       actions={[
         { label: lang === 'bn' ? 'SEO ও ক্যাম্পেইন' : 'SEO & campaigns', onClick: () => onSelectTab('marketing') },
@@ -1928,13 +1928,13 @@ export function AdminOperationsPanels({
       title={lang === 'bn' ? 'ভর্তি মডিউল ড্যাশবোর্ড' : 'Admissions Module Dashboard'}
       description={lang === 'bn' ? 'ভর্তি আবেদন, এনরোলমেন্ট ও শিক্ষার্থী রূপান্তরের অগ্রগতি পর্যবেক্ষণ করুন।' : 'Track admission applications, enrollments and student conversion progress.'}
       stats={[
-        { label: lang === 'bn' ? 'মোট আবেদন' : 'Applications', value: analyticsSummary?.totalAdmissionApplications ?? '—', detail: lang === 'bn' ? 'সব সংরক্ষিত ভর্তি আবেদন' : 'All recorded admission applications' },
-        { label: lang === 'bn' ? 'অপেক্ষমাণ আবেদন' : 'Pending applications', value: analyticsSummary?.pendingAdmissionApplications ?? '—', detail: lang === 'bn' ? 'পর্যালোচনা প্রয়োজন' : 'Awaiting review' },
-        { label: lang === 'bn' ? 'অনুমোদিত' : 'Approved', value: approvedApplications ?? '—', detail: lang === 'bn' ? 'সার্ভারের সব অনুমোদিত আবেদন' : 'Server count of approved applications' },
-        { label: lang === 'bn' ? 'বাতিল' : 'Rejected', value: rejectedApplications ?? '—', detail: lang === 'bn' ? 'সার্ভারের সব বাতিল আবেদন' : 'Server count of rejected applications' },
-        { label: lang === 'bn' ? 'রূপান্তর হার' : 'Conversion rate', value: conversionRate == null ? '—' : conversionRate + '%', detail: lang === 'bn' ? 'সার্ভারের মোট আবেদনের মধ্যে অনুমোদিত' : 'Approved out of all server-recorded applications' },
-        { label: lang === 'bn' ? 'সক্রিয় এনরোলমেন্ট' : 'Active enrollments', value: analyticsSummary?.activeEnrollments ?? '—', detail: lang === 'bn' ? 'সক্রিয় কোর্স ভর্তি' : 'Active course enrollments' },
-        { label: lang === 'bn' ? 'শিক্ষার্থী' : 'Students', value: analyticsSummary?.studentCount ?? 0, detail: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Registered student accounts' },
+        { label: lang === 'bn' ? 'মোট আবেদন' : 'Applications', value: analyticsSummary?.totalAdmissionApplications ?? '—', detail: lang === 'bn' ? 'সব সংরক্ষিত ভর্তি আবেদন' : 'All recorded admission applications', onClick: () => onSelectTab('enrollments') },
+        { label: lang === 'bn' ? 'অপেক্ষমাণ আবেদন' : 'Pending applications', value: analyticsSummary?.pendingAdmissionApplications ?? '—', detail: lang === 'bn' ? 'পর্যালোচনা প্রয়োজন' : 'Awaiting review', onClick: () => onSelectTab('enrollments') },
+        { label: lang === 'bn' ? 'অনুমোদিত' : 'Approved', value: approvedApplications ?? '—', detail: lang === 'bn' ? 'সার্ভারের সব অনুমোদিত আবেদন' : 'Server count of approved applications', onClick: () => onSelectTab('enrollments') },
+        { label: lang === 'bn' ? 'বাতিল' : 'Rejected', value: rejectedApplications ?? '—', detail: lang === 'bn' ? 'সার্ভারের সব বাতিল আবেদন' : 'Server count of rejected applications', onClick: () => onSelectTab('enrollments') },
+        { label: lang === 'bn' ? 'রূপান্তর হার' : 'Conversion rate', value: conversionRate == null ? '—' : conversionRate + '%', detail: lang === 'bn' ? 'সার্ভারের মোট আবেদনের মধ্যে অনুমোদিত' : 'Approved out of all server-recorded applications', onClick: () => onSelectTab('enrollments') },
+        { label: lang === 'bn' ? 'সক্রিয় এনরোলমেন্ট' : 'Active enrollments', value: analyticsSummary?.activeEnrollments ?? '—', detail: lang === 'bn' ? 'সক্রিয় কোর্স ভর্তি' : 'Active course enrollments', onClick: () => onSelectTab('enrollments') },
+        { label: lang === 'bn' ? 'শিক্ষার্থী' : 'Students', value: analyticsSummary?.studentCount ?? 0, detail: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Registered student accounts', onClick: () => onSelectTab('students') },
       ]}
       actions={[
         { label: lang === 'bn' ? 'ভর্তি ও এনরোলমেন্ট' : 'Admissions & enrollments', onClick: () => onSelectTab('enrollments') },
@@ -1963,15 +1963,15 @@ export function AdminOperationsPanels({
       title={lang === 'bn' ? 'উপস্থিতি মডিউল ড্যাশবোর্ড' : 'Attendance Module Dashboard'}
       description={lang === 'bn' ? 'শিক্ষার্থী ও ক্লাসের উপস্থিতির রেকর্ড এবং দৈনিক কার্যক্রম পর্যবেক্ষণ করুন।' : 'Monitor student and class attendance records and daily activity.'}
       stats={[
-        { label: lang === 'bn' ? 'আজকের রেকর্ড' : "Today's records", value: todayTotal ?? '—', detail: lang === 'bn' ? 'সার্ভারের আজকের গণনা' : 'Server-reported records today' },
-        { label: lang === 'bn' ? 'যেসব কোর্সে উপস্থিতি হয়েছে' : 'Courses with attendance today', value: analyticsSummary?.attendanceCourseCountToday ?? '—', detail: lang === 'bn' ? 'আজকের রেকর্ডে স্বতন্ত্র কোর্স' : 'Distinct courses represented in today’s records' },
-        { label: lang === 'bn' ? 'সক্রিয় কোর্স' : 'Active courses', value: courseStats?.totalCourses ?? '—', detail: lang === 'bn' ? 'প্রকাশিত ও খসড়া; ট্র্যাশ ও বুক স্টোর বাদ' : 'Published and draft; excludes trash and store products' },
-        { label: lang === 'bn' ? 'আজকের উপস্থিতির হার' : "Today's attendance rate", value: attendanceRate, detail: lang === 'bn' ? 'দেরিসহ উপস্থিত; এক্সকিউজড বাদ' : 'Present plus late; excused records excluded' },
-        { label: lang === 'bn' ? 'উপস্থিত' : 'Present', value: todayPresent ?? '—', detail: lang === 'bn' ? 'সময়ে উপস্থিত' : 'On-time attendance' },
-        { label: lang === 'bn' ? 'দেরি' : 'Late', value: todayLate ?? '—', detail: lang === 'bn' ? 'দেরিতে উপস্থিত' : 'Arrived late' },
-        { label: lang === 'bn' ? 'অনুপস্থিত' : 'Absent', value: todayAbsent ?? '—', detail: lang === 'bn' ? 'অনুপস্থিতির রেকর্ড' : 'Absent records' },
-        { label: lang === 'bn' ? 'ছুটি / এক্সকিউজড' : 'Excused', value: todayExcused ?? '—', detail: lang === 'bn' ? 'অনুমোদিত ছুটি' : 'Approved excused records' },
-        { label: lang === 'bn' ? 'সর্বমোট রেকর্ড' : 'All-time records', value: analyticsSummary?.totalAttendanceRecords ?? '—', detail: lang === 'bn' ? 'সার্ভার গণনা' : 'Server-reported total records' },
+        { label: lang === 'bn' ? 'আজকের রেকর্ড' : "Today's records", value: todayTotal ?? '—', detail: lang === 'bn' ? 'সার্ভারের আজকের গণনা' : 'Server-reported records today', onClick: () => onSelectTab('attendance') },
+        { label: lang === 'bn' ? 'যেসব কোর্সে উপস্থিতি হয়েছে' : 'Courses with attendance today', value: analyticsSummary?.attendanceCourseCountToday ?? '—', detail: lang === 'bn' ? 'আজকের রেকর্ডে স্বতন্ত্র কোর্স' : 'Distinct courses represented in today’s records', onClick: () => onSelectTab('attendance') },
+        { label: lang === 'bn' ? 'সক্রিয় কোর্স' : 'Active courses', value: courseStats?.totalCourses ?? '—', detail: lang === 'bn' ? 'প্রকাশিত ও খসড়া; ট্র্যাশ ও বুক স্টোর বাদ' : 'Published and draft; excludes trash and store products', onClick: () => onSelectTab('courses') },
+        { label: lang === 'bn' ? 'আজকের উপস্থিতির হার' : "Today's attendance rate", value: attendanceRate, detail: lang === 'bn' ? 'দেরিসহ উপস্থিত; এক্সকিউজড বাদ' : 'Present plus late; excused records excluded', onClick: () => onSelectTab('attendance') },
+        { label: lang === 'bn' ? 'উপস্থিত' : 'Present', value: todayPresent ?? '—', detail: lang === 'bn' ? 'সময়ে উপস্থিত' : 'On-time attendance', onClick: () => onSelectTab('attendance') },
+        { label: lang === 'bn' ? 'দেরি' : 'Late', value: todayLate ?? '—', detail: lang === 'bn' ? 'দেরিতে উপস্থিত' : 'Arrived late', onClick: () => onSelectTab('attendance') },
+        { label: lang === 'bn' ? 'অনুপস্থিত' : 'Absent', value: todayAbsent ?? '—', detail: lang === 'bn' ? 'অনুপস্থিতির রেকর্ড' : 'Absent records', onClick: () => onSelectTab('attendance') },
+        { label: lang === 'bn' ? 'ছুটি / এক্সকিউজড' : 'Excused', value: todayExcused ?? '—', detail: lang === 'bn' ? 'অনুমোদিত ছুটি' : 'Approved excused records', onClick: () => onSelectTab('attendance') },
+        { label: lang === 'bn' ? 'সর্বমোট রেকর্ড' : 'All-time records', value: analyticsSummary?.totalAttendanceRecords ?? '—', detail: lang === 'bn' ? 'সার্ভার গণনা' : 'Server-reported total records', onClick: () => onSelectTab('attendance') },
       ]}
       actions={[
         { label: lang === 'bn' ? 'উপস্থিতি পরিচালনা' : 'Manage attendance', onClick: () => onSelectTab('attendance') },
@@ -2025,10 +2025,10 @@ export function AdminOperationsPanels({
       title={lang === 'bn' ? 'লাইভ ক্লাস ও পরীক্ষা ড্যাশবোর্ড' : 'Live Classes & Exams Dashboard'}
       description={lang === 'bn' ? 'লাইভ ক্লাস, পরীক্ষা, অ্যাসাইনমেন্ট ও উপস্থিতির কাজ এক জায়গা থেকে পর্যবেক্ষণ করুন।' : 'Monitor live classes, exams, assignments and attendance from one focused workspace.'}
       stats={[
-        { label: lang === 'bn' ? 'আজকের লাইভ ক্লাস' : "Today's live classes", value: analyticsSummary?.todayLiveClassCount ?? '—', detail: lang === 'bn' ? 'সার্ভারের আজকের পূর্ণ গণনা' : 'Complete server count for today' },
-        { label: lang === 'bn' ? 'গ্রেডিং অপেক্ষমাণ' : 'Pending grading', value: teachingOverviewStatus.loading ? '…' : teachingOverviewStatus.error ? '—' : pendingGradingCount, detail: lang === 'bn' ? 'জমা পড়েছে, মূল্যায়ন হয়নি' : 'Submitted work awaiting review' },
-        { label: lang === 'bn' ? 'সক্রিয় পরীক্ষা' : 'Active exams', value: upcomingExamCount, detail: lang === 'bn' ? 'সক্রিয় পরীক্ষার সংখ্যা' : 'Active exams available' },
-        { label: lang === 'bn' ? 'মোট অ্যাসাইনমেন্ট' : 'Assignments', value: teachingOverviewStatus.loading ? '…' : teachingOverviewStatus.error ? '—' : assignments.length, detail: lang === 'bn' ? 'শিক্ষার্থীদের কাজ' : 'Student coursework' },
+        { label: lang === 'bn' ? 'আজকের লাইভ ক্লাস' : "Today's live classes", value: analyticsSummary?.todayLiveClassCount ?? '—', detail: lang === 'bn' ? 'সার্ভারের আজকের পূর্ণ গণনা' : 'Complete server count for today', onClick: () => onSelectTab('live-classes') },
+        { label: lang === 'bn' ? 'গ্রেডিং অপেক্ষমাণ' : 'Pending grading', value: teachingOverviewStatus.loading ? '…' : teachingOverviewStatus.error ? '—' : pendingGradingCount, detail: lang === 'bn' ? 'জমা পড়েছে, মূল্যায়ন হয়নি' : 'Submitted work awaiting review', onClick: () => onSelectTab('assignments') },
+        { label: lang === 'bn' ? 'সক্রিয় পরীক্ষা' : 'Active exams', value: upcomingExamCount, detail: lang === 'bn' ? 'সক্রিয় পরীক্ষার সংখ্যা' : 'Active exams available', onClick: () => onSelectTab('exams') },
+        { label: lang === 'bn' ? 'মোট অ্যাসাইনমেন্ট' : 'Assignments', value: teachingOverviewStatus.loading ? '…' : teachingOverviewStatus.error ? '—' : assignments.length, detail: lang === 'bn' ? 'শিক্ষার্থীদের কাজ' : 'Student coursework', onClick: () => onSelectTab('assignments') },
       ]}
       actions={[
         { label: lang === 'bn' ? 'লাইভ ক্লাস পরিচালনা' : 'Manage live classes', onClick: () => onSelectTab('live-classes') },
@@ -2049,10 +2049,10 @@ export function AdminOperationsPanels({
       title={lang === 'bn' ? 'কর্মী মডিউল ড্যাশবোর্ড' : 'Employee Module Dashboard'}
       description={lang === 'bn' ? 'একজন Admin-এর অধীনে শিক্ষক, ম্যানেজার, মার্কেটিং অফিসার ও অ্যাকাউন্টেন্টদের অ্যাক্সেস পরিচালনা করুন।' : 'Manage teacher, manager, marketing officer and accountant access under the single Admin account.'}
       stats={[
-        { label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', value: analyticsSummary?.teacherCount ?? '—', detail: lang === 'bn' ? 'শিক্ষক অ্যাকাউন্ট' : 'Teacher accounts' },
-        { label: lang === 'bn' ? 'কর্মচারী' : 'Employees', value: analyticsSummary?.employeeCount ?? 0, detail: lang === 'bn' ? 'কর্মচারী অ্যাকাউন্ট' : 'Employee accounts' },
-        { label: lang === 'bn' ? 'শাখা ম্যানেজার' : 'Branch managers', value: employeeSnapshot.loading ? '…' : employeeSnapshot.error ? '—' : employeeSnapshot.branchManagerTotal ?? branchManagerCount ?? '—', detail: employeeSnapshot.error ? (lang === 'bn' ? 'তথ্য লোড হয়নি — আবার চেষ্টা করুন' : 'Could not load — retry') : (lang === 'bn' ? 'সার্ভার থেকে পাওয়া মোট ম্যানেজার' : 'Server-reported branch manager total') },
-        { label: lang === 'bn' ? 'ক্যাম্পাস / শাখা' : 'Campuses / branches', value: campuses.length, detail: lang === 'bn' ? 'প্রতিষ্ঠানের শাখা' : 'Institution branches' },
+        { label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', value: analyticsSummary?.teacherCount ?? '—', detail: lang === 'bn' ? 'শিক্ষক অ্যাকাউন্ট' : 'Teacher accounts', onClick: () => onSelectTab('teachers') },
+        { label: lang === 'bn' ? 'কর্মচারী' : 'Employees', value: analyticsSummary?.employeeCount ?? 0, detail: lang === 'bn' ? 'কর্মচারী অ্যাকাউন্ট' : 'Employee accounts', onClick: () => onSelectTab('employees') },
+        { label: lang === 'bn' ? 'শাখা ম্যানেজার' : 'Branch managers', value: employeeSnapshot.loading ? '…' : employeeSnapshot.error ? '—' : employeeSnapshot.branchManagerTotal ?? branchManagerCount ?? '—', detail: employeeSnapshot.error ? (lang === 'bn' ? 'তথ্য লোড হয়নি — আবার চেষ্টা করুন' : 'Could not load — retry') : (lang === 'bn' ? 'সার্ভার থেকে পাওয়া মোট ম্যানেজার' : 'Server-reported branch manager total'), onClick: () => onSelectTab('branches') },
+        { label: lang === 'bn' ? 'ক্যাম্পাস / শাখা' : 'Campuses / branches', value: campuses.length, detail: lang === 'bn' ? 'প্রতিষ্ঠানের শাখা' : 'Institution branches', onClick: () => onSelectTab('branches') },
       ]}
       actions={[
         { label: lang === 'bn' ? 'কর্মচারী ও অনুমতি' : 'Employees & permissions', onClick: () => onSelectTab('employees') },
