@@ -4917,6 +4917,11 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   assert.equal(employeeAttendanceDuplicate.status, 200);
   assert.equal(employeeAttendanceDuplicate.data.id, employeeAttendanceCreate.data.id, 'duplicate attendance must update the existing record');
   assert.equal(employeeAttendanceDuplicate.data.updated, true);
+  const duplicateAttendanceAudit = await db.get<{ total: number | string }>(
+    "SELECT COUNT(*) AS total FROM activity_logs WHERE actor_email = ? AND action_type = 'employee_attendance_recorded' AND summary LIKE ?",
+    [email, `%attendance record ${employeeAttendanceCreate.data.id}%`],
+  );
+  assert.equal(Number(duplicateAttendanceAudit?.total || 0), 2, 'Attendance creation and duplicate update must each create an attributable activity log.');
 
   if (otherBranch?.id) {
     const foreignDedupAttendanceId = 'att-employee-foreign-dedup-' + crypto.randomUUID();
