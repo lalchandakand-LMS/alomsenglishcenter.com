@@ -300,3 +300,25 @@ test('Admin app viewport is constrained to the dynamic viewport to prevent conte
   assert.match(source, /activeView === ['"]admin['"] \? ['"]h-dvh min-h-0 overflow-hidden['"] : ['"]min-h-screen['"]/);
   assert.match(source, /data-testid=\{activeView === ['"]admin['"] \? ['"]admin-app-viewport['"] : undefined\}/);
 });
+
+
+test('Admin Record Attendance supports catalog courses when a student has no enrollment row', () => {
+  const panels = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminOperationsPanels.tsx'), 'utf8');
+  const portalRoutes = fs.readFileSync(path.resolve(process.cwd(), 'server/routes/teacherAndPortals.ts'), 'utf8');
+  assert.match(panels, /const eligibleCourses = courses\.filter\(\(course\) => !course\.trashed && !isStoreProductCategory\(course\.category\)\)/);
+  assert.match(panels, /Admin attendance override/);
+  assert.match(panels, /attendanceStudentCourseIds\.length === 0/);
+  assert.match(portalRoutes, /if \(!enrollment && !isAdmin\)/, 'non-admin attendance must remain restricted to enrolled students');
+  assert.match(portalRoutes, /const adminEnrollmentOverride = isAdmin && !enrollment/);
+  assert.match(portalRoutes, /attendance_enrollment_override/);
+  assert.match(portalRoutes, /no enrollment was created/);
+});
+
+test('Record Attendance options refresh retries student and teacher directories independently', () => {
+  const panels = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminOperationsPanels.tsx'), 'utf8');
+  assert.match(panels, /Promise\.allSettled\(\[/);
+  assert.match(panels, /getAdminUserOptions\(\{ role: 'student', search: userOptionSearch, limit: 100 \}\)/);
+  assert.match(panels, /getAdminUserOptions\(\{ role: 'teacher', activeOnly: true, search: userOptionSearch, limit: 100 \}\)/);
+  assert.match(panels, /setUserOptionsRefreshKey\(\(key\) => key \+ 1\)/);
+  assert.match(panels, /getAdminAttendanceStudentCourses\(selectedAttendanceStudentId\)/);
+});
