@@ -198,9 +198,9 @@ test('Admin sidebar groups every operational workspace beneath its owning dashbo
   assert.ok(settingsStart >= 0 && settingsEnd > settingsStart, 'Settings must be a parent menu');
   const settingsMenu = nav.slice(settingsStart, settingsEnd);
   assert.match(settingsMenu, /children: \[/);
-  assert.match(settingsMenu, /id: 'app-control'/);
-  assert.match(settingsMenu, /id: 'cms'/, 'Website & Slider must be nested under Settings');
-  assert.equal(nav.split("id: 'cms'").length - 1, 1, 'Website & Slider must appear only once');
+  assert.match(settingsMenu, /id: 'app-control', label: lang === 'bn' \? 'সাধারণ সেটিংস' : 'Admin Setting'/, 'General Settings must be labelled Admin Setting in English');
+  assert.match(settingsMenu, /id: 'cms', label: lang === 'bn' \? 'ওয়েবসাইট সেটিংস' : 'Website Settings'/, 'Website & Slider must be renamed Website Settings');
+  assert.equal(nav.split("id: 'cms'").length - 1, 1, 'Website Settings must appear only once');
 });
 
 
